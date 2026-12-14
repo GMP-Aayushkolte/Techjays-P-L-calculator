@@ -6,6 +6,8 @@ import { ALL_AREAS, DEFAULT_SETTINGS, USE_CASES, calculateRange, type CalcResult
 import {
   AreaSteps,
   CostPerEmployeeStep,
+  CostStep,
+  ThreeYearStep,
   Footnotes,
   Legend,
   PnlStep,
@@ -14,6 +16,7 @@ import {
 import { inputTone, staffSummary, type Tone } from "@/components/dashboard/tones";
 import { PoweredByDrg, TechJaysLogo } from "@/components/brand/logos";
 import { PrintButton } from "@/components/cxo/print-button";
+import { NetChart } from "@/components/cxo/net-chart";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -125,22 +128,22 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       <section className="avoid-break">
         <p className="section-label">Prepared for {company}</p>
         <h1 className="mt-2 max-w-4xl font-heading text-3xl font-black leading-tight tracking-tight text-ink md:text-[2.6rem]">
-          {money(r.year1Profit)} net gain in year 1 from a {money(r.price)} investment.
+          {money(r.year1Profit)} net gain in year 1, {money(r.threeYearNet)} over three years.
         </h1>
         <p className="mt-3 max-w-3xl text-base leading-relaxed text-ink-muted md:text-lg">
           TechJays AI gives {company} back about <strong className="text-ink">{intl(hoursBack)} hours a year</strong>
           {people >= 1 && <> (the work of {people.toFixed(0)} full-time people)</>}
-          {r.profitNewRevenue > 0 && <> and wins more of the bids it already makes</>}. It pays for itself in{" "}
-          <strong className="text-ink">{payback(r)}</strong>, including {r.monthsToLive} months to go live.
+          {r.profitNewRevenue > 0 && <> and wins more of the bids it already makes</>}. With every cost counted, it
+          pays for itself in <strong className="text-ink">{payback(r)}</strong>, including {r.monthsToLive} months to go live.
         </p>
       </section>
 
       {/* Four headline numbers */}
       <section className="avoid-break grid gap-3 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
-        <Kpi hot value={money(r.year1Profit)} label="Net gain, year 1" sub={`${money(r.year1Value)} of value − ${money(r.price)} investment`} />
-        <Kpi value={roi(r)} label="Return on investment, year 1" sub={`Every $1 invested returns $${(r.roiYear1 ?? 0).toFixed(2)} on top`} />
-        <Kpi value={payback(r)} label="Payback" sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue)} a month`} />
-        <Kpi value={money(r.annualValue)} label="Value every year once live" sub={`${money(r.costSavings)} cost savings${r.profitNewRevenue > 0 ? ` + ${money(r.profitNewRevenue)} profit from more wins` : ""}`} />
+        <Kpi hot value={money(r.year1Profit)} label="Net gain, year 1" sub={`${money(r.year1Value)} of value − ${money(r.year1Cost)} all-in cost`} />
+        <Kpi value={roi(r)} label="Return on investment, year 1" sub={`Every $1 spent returns $${(r.roiYear1 ?? 0).toFixed(2)} on top`} />
+        <Kpi value={payback(r)} label="Payback" sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue - r.runningCostYear / 12)} a month after running costs`} />
+        <Kpi value={money(r.threeYearNet)} label="Net gain over 3 years" sub={`${money(r.threeYearValue)} of value − ${money(r.threeYearCost)} of cost · ${r.roi3y == null ? "–" : `${r.roi3y.toFixed(1)}×`} ROI`} />
       </section>
 
       {/* Range */}
@@ -167,6 +170,75 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
           />
         </div>
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] print:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        {/* Three years */}
+        <section className="avoid-break card">
+          <h2 className="font-heading text-xl font-extrabold text-ink">Three years at a glance</h2>
+          <p className="mt-1 text-sm text-ink-muted">Running total: every cost paid, every month of value counted</p>
+          <div className="mt-3">
+            <NetChart
+              oneTimeCost={r.oneTimeCost}
+              monthlyNet={r.monthlyValue - r.runningCostYear / 12}
+              monthsToLive={r.monthsToLive}
+              paybackMonths={r.paybackMonths}
+            />
+          </div>
+          <table className="mt-3 w-full text-sm tnum">
+            <thead>
+              <tr className="border-b border-line text-left text-xs text-ink-muted">
+                <th className="py-1.5 font-medium" />
+                {r.years.map((y) => (
+                  <th key={y.year} className="py-1.5 text-right font-medium">Year {y.year}</th>
+                ))}
+                <th className="py-1.5 text-right font-semibold text-ink">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-b border-line">
+                <td className="py-1.5 text-ink-muted">Value</td>
+                {r.years.map((y) => <td key={y.year} className="py-1.5 text-right text-ink">{money(y.value)}</td>)}
+                <td className="py-1.5 text-right font-semibold text-ink">{money(r.threeYearValue)}</td>
+              </tr>
+              <tr className="border-b border-line">
+                <td className="py-1.5 text-ink-muted">Cost</td>
+                {r.years.map((y) => <td key={y.year} className="py-1.5 text-right text-ink">−{money(y.cost)}</td>)}
+                <td className="py-1.5 text-right font-semibold text-ink">−{money(r.threeYearCost)}</td>
+              </tr>
+              <tr>
+                <td className="py-1.5 font-semibold text-ink">Net gain</td>
+                {r.years.map((y) => <td key={y.year} className="py-1.5 text-right font-semibold text-ink">{money(y.net)}</td>)}
+                <td className="py-1.5 text-right font-heading font-black text-ink">{money(r.threeYearNet)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-ink-muted">Years 2 and 3 assume no growth and no price rises: the same value and running cost as a full year 1.</p>
+        </section>
+
+        {/* Full cost */}
+        <section className="avoid-break card">
+          <h2 className="font-heading text-xl font-extrabold text-ink">What it costs, all in</h2>
+          <p className="mt-1 text-sm text-ink-muted">Every cost counted in the numbers above</p>
+          <dl className="mt-4 divide-y divide-line text-sm">
+            <CostRow label="TechJays build" note="One-time, at the start" value={money(r.price)} />
+            <CostRow
+              label="Your team's time"
+              note={`${intl(r.internalHours)} hours to set it up, at $${r.costPerHour.toFixed(2)} an hour`}
+              value={money(r.internalCost)}
+            />
+            <CostRow
+              label="Running cost"
+              note={`Licence, support and hosting, from go-live (${Math.round((r.price > 0 ? r.runningCostYear / r.price : 0) * 100)}% of the build a year)`}
+              value={`${money(r.runningCostYear)} / yr`}
+            />
+            <CostRow label="Total, year 1" note={`Build + team time + ${12 - r.monthsToLive} months of running cost`} value={money(r.year1Cost)} strong />
+            <CostRow label="Total, 3 years" note="Year 1 + two full years of running cost" value={money(r.threeYearCost)} strong />
+          </dl>
+          <p className="mt-3 text-xs text-ink-muted">
+            Value per dollar over 3 years: every $1 of total cost returns ${(r.threeYearCost > 0 ? r.threeYearValue / r.threeYearCost : 0).toFixed(2)} of value.
+          </p>
+        </section>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] print:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         {/* Where the value comes from */}
@@ -211,6 +283,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
                 <li><Tick /> Extra sales count as profit only ({Math.round(settings.gross_margin * 100)}% margin), never more than the cost savings.</li>
               )}
               <li><Tick /> Year 1 counts no value for the {r.monthsToLive} months it takes to go live.</li>
+              <li><Tick /> Every cost is counted: the build, your team&apos;s time and the yearly running cost.</li>
             </ul>
           </section>
 
@@ -241,9 +314,11 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         <div className="mt-4 space-y-3">
           <Legend />
           <AreaSteps r={r} staffTone={staffTone} scenario="base" />
-          <PnlStep r={r} n={stepCount + 2} />
-          <RoiStep r={r} n={stepCount + 3} />
-          <CostPerEmployeeStep r={r} n={stepCount + 4} />
+          <CostStep r={r} n={stepCount + 2} />
+          <PnlStep r={r} n={stepCount + 3} />
+          <RoiStep r={r} n={stepCount + 4} />
+          <ThreeYearStep r={r} n={stepCount + 5} />
+          <CostPerEmployeeStep r={r} n={stepCount + 6} />
           <Footnotes r={r} company={company} staffLine={staffSummary(values)} />
         </div>
       </details>
@@ -306,7 +381,22 @@ function Case({ name, r, note, main }: { name: string; r: CalcResult; note: stri
           <p className="text-xs text-ink-muted">payback</p>
         </div>
       </div>
+      <p className="mt-2 text-sm text-ink">
+        <strong className="font-heading font-extrabold tnum">{money(r.threeYearNet)}</strong> <span className="text-xs text-ink-muted">net over 3 years</span>
+      </p>
       <p className="mt-3 text-xs leading-snug text-ink-muted">{note}</p>
+    </div>
+  );
+}
+
+function CostRow({ label, note, value, strong }: { label: string; note: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <div>
+        <dt className={cn("text-ink", strong ? "font-extrabold" : "font-semibold")}>{label}</dt>
+        <dd className="text-xs text-ink-muted">{note}</dd>
+      </div>
+      <dd className={cn("shrink-0 font-heading tnum text-ink", strong ? "text-lg font-black" : "font-extrabold")}>{value}</dd>
     </div>
   );
 }
