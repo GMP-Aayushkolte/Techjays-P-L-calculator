@@ -294,7 +294,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
               <NextStep n={1} title="Confirm the numbers together">
                 A 30-minute working session to replace any estimate with {company}&apos;s own figures.
               </NextStep>
-              <NextStep n={2} title={`Start with ${firstTwo.map((x) => nameOf(x.id).replace(/^./, (c) => c.toLowerCase())).join(" and ")}`}>
+              <NextStep n={2} title={`Start with ${firstTwo.map((x) => nameOf(x.id).replace(/^./, (c) => c.toLowerCase())).join(", then ")}`}>
                 The two biggest {firstTwo.every((x) => x.kind === "hours") ? "cost savings" : "areas"}: {money(firstTwo.reduce((a, x) => a + x.counted, 0))} of value a year.
               </NextStep>
               <NextStep n={3} title={`Live in ${r.monthsToLive} months`}>
