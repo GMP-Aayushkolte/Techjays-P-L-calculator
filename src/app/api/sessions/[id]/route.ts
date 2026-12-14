@@ -1,5 +1,5 @@
 import { requireUser, json } from "@/lib/http";
-import { fillFromSources, loadSession } from "@/lib/session-data";
+import { cleanOverrides, fillFromSources, loadSession } from "@/lib/session-data";
 import { ALL_INPUT_KEYS } from "@/lib/fields";
 import { calculate, resolveSettings, selectedAreas, USE_CASES, type Inputs } from "@/lib/calculator";
 
@@ -59,14 +59,19 @@ export async function PATCH(req: Request, { params }: Ctx) {
       if (!Array.isArray(body.areas) || body.areas.some((a) => !USE_CASES.some((u) => u.id === a))) return json({ error: "Unknown area." }, 400);
       patch.areas = body.areas;
     }
+    if (body.overrides !== undefined) {
+      const clean = cleanOverrides(body.overrides);
+      if (Object.keys(clean).length !== Object.keys((body.overrides as object) ?? {}).length) return json({ error: "Enter a number of 0 or more." }, 400);
+      patch.overrides = clean;
+    }
     if (body.price !== undefined) {
       const p = Number(body.price);
       if (!Number.isFinite(p) || p < 0) return json({ error: "Price must be 0 or more." }, 400);
       patch.price_usd = p;
     }
     const { error } = await supabase.from("calculator_sessions").update(patch).eq("id", id);
-    if (error && /project_name|areas/.test(error.message)) {
-      return json({ error: "Project name and areas can't be saved yet: run supabase/calculator-v2.sql in the Supabase SQL editor once." }, 400);
+    if (error && /project_name|areas|overrides/.test(error.message)) {
+      return json({ error: "This change can't be saved yet: run supabase/calculator-v2.sql in the Supabase SQL editor once." }, 400);
     }
     if (error) return json({ error: error.message }, 400);
   } else {
@@ -92,7 +97,7 @@ export async function POST(req: Request, { params }: Ctx) {
   if (!data) return json({ error: "Session not found." }, 404);
 
   const inputs: Inputs = Object.fromEntries(data.inputs.map((i) => [i.field_key, i.value_num]));
-  const settings = resolveSettings(data.settings);
+  const settings = { ...resolveSettings(data.settings), ...data.session.overrides };
   const outputs = calculate({
     inputs,
     settings,
@@ -108,6 +113,7 @@ export async function POST(req: Request, { params }: Ctx) {
       inputs: {
         pitch: data.session.pitch,
         project_name: data.session.project_name,
+        overrides: data.session.overrides,
         areas: selectedAreas(data.session.areas, data.session.pitch),
         scenario: data.session.scenario,
         price_usd: data.session.price_usd,

@@ -197,6 +197,8 @@ export interface CalcResult {
   costPerHour: number;
   costPerEmployee: number;
   safety: number;
+  /** Multiplier the scenario put on every AI %, so an edited % can be stored unscaled. */
+  scenarioFactor: number;
   costSavings: number;
   newRevenue: number;
   profitNewRevenue: number;
@@ -297,6 +299,7 @@ export function calculate(p: CalcParams): CalcResult {
     costPerHour: s.cost_per_hour,
     costPerEmployee,
     safety,
+    scenarioFactor: scen,
     costSavings,
     newRevenue,
     profitNewRevenue,

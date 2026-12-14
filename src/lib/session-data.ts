@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from "@/lib/calculator";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DbSource, ProviderSource } from "./fields";
@@ -15,6 +16,8 @@ export interface SessionRow {
   /** Null until supabase/calculator-v2.sql has run, or until the AE sets them. */
   project_name: string | null;
   areas: string[] | null;
+  /** Settings changed for this calculator only. Empty until supabase/calculator-v2.sql has run. */
+  overrides: Record<string, number>;
   scenario: "low" | "base" | "high";
   price_usd: number | null;
   status: "draft" | "shared" | "archived";
@@ -96,14 +99,16 @@ const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export async function loadSession(supabase: SupabaseClient, id: string): Promise<SessionData | null> {
   const cols = "id, company_id, lookup_id, name, pitch, scenario, price_usd, status, created_at, updated_at";
-  const first = await supabase.from("calculator_sessions").select(`${cols}, project_name, areas`).eq("id", id).maybeSingle();
-  let session = first.data;
-  if (first.error) {
-    // project_name / areas don't exist until supabase/calculator-v2.sql runs.
-    ({ data: session } = await supabase.from("calculator_sessions").select(cols).eq("id", id).maybeSingle());
-    if (session) session = { ...session, project_name: null, areas: null };
+  // project_name, areas and overrides don't exist until supabase/calculator-v2.sql runs: fall back step by step.
+  let session: Record<string, unknown> | null = null;
+  for (const extra of [", project_name, areas, overrides", ", project_name, areas", ""]) {
+    const res = await supabase.from("calculator_sessions").select(`${cols}${extra}`).eq("id", id).maybeSingle();
+    if (res.error) continue;
+    session = res.data ? { project_name: null, areas: null, overrides: {}, ...(res.data as unknown as Record<string, unknown>) } : null;
+    break;
   }
   if (!session) return null;
+  session.overrides = cleanOverrides(session.overrides);
 
   const companyId = session.company_id as string;
   const [company, inputs, facts, best, snaps, settings, edits, lookup] = await Promise.all([
@@ -150,7 +155,7 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
   });
 
   return {
-    session: { ...(session as SessionRow), price_usd: num(session.price_usd) },
+    session: { ...(session as unknown as SessionRow), price_usd: num(session.price_usd) },
     company: company.data as CompanyRow,
     inputs: (inputs.data ?? []).map((r) => ({ ...r, value_num: num(r.value_num), source_value: num(r.source_value) })) as SessionInput[],
     facts: (facts.data ?? []).map((r) => ({ ...r, value_num: num(r.value_num) })) as Fact[],
@@ -191,4 +196,15 @@ export async function fillFromSources(supabase: SupabaseClient, sessionId: strin
   if (!missing.length) return false;
   await Promise.all(missing.map((k) => supabase.rpc("reset_input", { p_session: sessionId, p_field: k, p_user: userId })));
   return true;
+}
+
+/** Keeps only known setting keys with non-negative numbers. */
+export function cleanOverrides(v: unknown): Record<string, number> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out: Record<string, number> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    const n = Number(x);
+    if (k in DEFAULT_SETTINGS && Number.isFinite(n) && n >= 0) out[k] = n;
+  }
+  return out;
 }
