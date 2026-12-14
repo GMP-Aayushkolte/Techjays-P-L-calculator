@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Building2, MapPin, Search, Users, AlertTriangle, Info } from "lucide-react";
+import { ArrowRight, Building2, Globe, Link2, Mail, MapPin, Search, Users, AlertTriangle, Info } from "lucide-react";
+import { LookupResults } from "@/components/lookup-results";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceBadge } from "@/components/source-badge";
 import { cn, fmt, timeAgo } from "@/lib/utils";
-import { detectInput, KIND_LABEL } from "@/lib/input-kind";
+import { detectInput } from "@/lib/input-kind";
 
 export interface Candidate {
   name: string;
@@ -56,6 +57,40 @@ const STATUS_LABEL: Record<string, string> = {
   error: "Error",
 };
 
+interface Fields {
+  email: string;
+  linkedin: string;
+  website: string;
+  name: string;
+}
+const EMPTY: Fields = { email: "", linkedin: "", website: "", name: "" };
+
+// Order is also the search priority: the most precise identifier wins.
+const FIELD_DEFS = [
+  { key: "email", label: "Work email", icon: Mail, placeholder: "jane@company.com", hint: "Enter a full email address.", valid: (v: string) => detectInput(v).kind === "email" },
+  { key: "linkedin", label: "LinkedIn URL", icon: Link2, placeholder: "linkedin.com/in/… or linkedin.com/company/…", hint: "Paste a LinkedIn profile or company page link.", valid: (v: string) => /linkedin\.com\/(in|company)\//i.test(v) },
+  { key: "website", label: "Company website", icon: Globe, placeholder: "company.com", hint: "Enter a website such as company.com.", valid: (v: string) => detectInput(v).kind === "domain" },
+  { key: "name", label: "Company name", icon: Building2, placeholder: "Acme Construction", hint: "", valid: (v: string) => v.length > 1 },
+] as const;
+
+function pickPrimary(f: Fields): { key: keyof Fields; value: string } | null {
+  for (const d of FIELD_DEFS) {
+    const v = f[d.key].trim();
+    if (v && d.valid(v)) return { key: d.key, value: v };
+  }
+  return null;
+}
+
+/** A ?q= link from the header or a recent lookup fills the matching field. */
+function fieldsFromQuery(q: string): Fields {
+  if (!q) return EMPTY;
+  const k = detectInput(q).kind;
+  if (k === "email") return { ...EMPTY, email: q };
+  if (k === "linkedin_person" || k === "linkedin_company") return { ...EMPTY, linkedin: q };
+  if (k === "domain") return { ...EMPTY, website: q };
+  return { ...EMPTY, name: q };
+}
+
 const TABS = [
   { key: "all", label: "All", match: () => true },
   { key: "ready", label: "Ready", match: (r: RecentLookup) => r.status === "done" || r.status === "partial" },
@@ -75,8 +110,7 @@ export function SearchPanel({
   tiles?: React.ReactNode;
   overview?: React.ReactNode;
 }) {
-  const router = useRouter();
-  const [input, setInput] = useState(initialQuery);
+  const [fields, setFields] = useState<Fields>(() => fieldsFromQuery(initialQuery));
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LookupResponse | null>(null);
   const [lastInput, setLastInput] = useState("");
@@ -94,13 +128,7 @@ export function SearchPanel({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ input: raw, choose_domain: chooseDomain }),
       });
-      const data = (await res.json()) as LookupResponse;
-      if (data.status === "done") {
-        const pending = data.pending_sources?.length ? `?pending=${data.pending_sources.join(",")}` : "";
-        router.push(`/sessions/${data.session_id}${pending}`);
-        return; // keep the loading state until the dashboard opens
-      }
-      setResult(data);
+      setResult((await res.json()) as LookupResponse);
     } catch {
       setResult({ status: "error", message: "Could not reach the app server. Check your connection." });
     }
@@ -112,58 +140,76 @@ export function SearchPanel({
       ran.current = true;
       lookup(initialQuery);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery]);
 
-  const detected = input.trim() ? detectInput(input) : null;
+  const primary = pickPrimary(fields);
   const f = filter.trim().toLowerCase();
   const active = TABS.find((t) => t.key === tab)!;
   const shown = recent.filter(
     (r) => active.match(r) && (!f || [r.raw_input, r.company?.name, r.company?.domain].some((v) => v?.toLowerCase().includes(f))),
   );
+  const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) => setFields((x) => ({ ...x, [k]: e.target.value }));
 
   return (
     <div className="space-y-6">
       <section className="card">
         <p className="section-label">Prospect lookup</p>
         <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-ink md:text-4xl">Who are you talking to?</h1>
+        <p className="mt-2 text-sm text-ink-muted">Fill in any one field. Apollo, Clay and MoltSets fill in the rest, and the results appear below.</p>
         <form
           className="mt-5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (input.trim() && !busy) lookup(input.trim());
+            if (primary && !busy) lookup(primary.value);
           }}
         >
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <label className="relative flex-1">
-              <span className="sr-only">Email, LinkedIn URL, website or company name</span>
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-muted" />
-              <input
-                autoFocus
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Email, LinkedIn URL, website or company name"
-                className="h-14 w-full rounded-card border border-line bg-bg pl-12 pr-4 text-base text-ink outline-none focus:border-ink focus:bg-card focus:ring-2 focus:ring-accent/40"
-              />
-            </label>
-            <Button type="submit" size="lg" className="h-14 px-8" disabled={busy || !input.trim()}>
-              {busy ? "Looking up…" : "Look up"}
-            </Button>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {FIELD_DEFS.map((d) => {
+              const v = fields[d.key].trim();
+              const bad = v && !d.valid(v);
+              return (
+                <label key={d.key} className="block">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <d.icon className="h-4 w-4 text-ink-muted" /> {d.label}
+                    {primary?.key === d.key && (
+                      <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-ink">Used for search</span>
+                    )}
+                  </span>
+                  <input
+                    value={fields[d.key]}
+                    onChange={set(d.key)}
+                    placeholder={d.placeholder}
+                    inputMode={d.key === "email" ? "email" : "url"}
+                    autoComplete="off"
+                    className={cn(
+                      "mt-1.5 h-12 w-full rounded-btn border bg-bg px-3.5 text-base text-ink outline-none focus:bg-card focus:ring-2 focus:ring-accent/40",
+                      bad ? "border-bad focus:border-bad" : "border-line focus:border-ink",
+                    )}
+                  />
+                  {bad && <span className="mt-1 block text-xs text-bad">{d.hint}</span>}
+                </label>
+              );
+            })}
           </div>
-          <p className="mt-3 text-sm text-ink-muted">
-            Accepts a work email, a LinkedIn person or company URL, a website or domain, or a company name.
-            {detected && detected.kind !== "unknown" && (
-              <span className="ml-2 inline-flex items-center rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent-ink">
-                Detected: {KIND_LABEL[detected.kind]}
-                {detected.freeEmail && " (personal email)"}
-              </span>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Button type="submit" size="lg" className="h-12 px-8" disabled={busy || !primary}>
+              <Search className="h-4 w-4" /> {busy ? "Searching…" : "Search"}
+            </Button>
+            {Object.values(fields).some((v) => v.trim()) && (
+              <Button type="button" variant="ghost" onClick={() => { setFields(EMPTY); setResult(null); }} disabled={busy}>
+                Clear
+              </Button>
             )}
-          </p>
+            <p className="text-xs text-ink-muted">
+              Several fields filled? The most precise one is used: work email, then LinkedIn, then website, then company name.
+            </p>
+          </div>
         </form>
       </section>
 
       {busy && <LookupProgress />}
-      {!busy && result && <ResultView result={result} lastInput={lastInput} onChoose={(d) => lookup(lastInput, d)} />}
+      {!busy && result?.status === "done" && <LookupResults sessionId={result.session_id} pending={result.pending_sources ?? []} />}
+      {!busy && result && result.status !== "done" && <ResultView result={result} lastInput={lastInput} onChoose={(d) => lookup(lastInput, d)} />}
 
       {tiles}
       {overview}
