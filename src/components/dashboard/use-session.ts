@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionData } from "@/lib/session-data";
-import { calculate, resolveSettings, type Inputs } from "@/lib/calculator";
+import { calculate, resolveSettings, selectedAreas, type Inputs } from "@/lib/calculator";
 import type { PitchKey, Scenario } from "@/lib/fields";
 
 const CLAY_WAIT_MS = 45_000; // stop showing "loading" if Clay hasn't called back in 45 seconds
@@ -15,14 +15,14 @@ const POLL_MS = 5_000;
 export function useSession(initial: SessionData, pendingFromLookup: string[]) {
   const [data, setData] = useState(initial);
   const [drafts, setDrafts] = useState<Record<string, number | null>>({});
-  const [meta, setMeta] = useState({ pitch: initial.session.pitch, scenario: initial.session.scenario, price: initial.session.price_usd ?? 0 });
+  const [meta, setMeta] = useState(metaOf(initial));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const startedAt = useRef(Date.now());
 
   const apply = useCallback((d: SessionData) => {
     setData(d);
-    setMeta({ pitch: d.session.pitch, scenario: d.session.scenario, price: d.session.price_usd ?? 0 });
+    setMeta(metaOf(d));
   }, []);
 
   const send = useCallback(
@@ -68,9 +68,10 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
     await send({ action: "reset", field });
     clearDraft(field);
   };
-  const updateMeta = async (patch: Partial<{ pitch: PitchKey; scenario: Scenario; price: number }>) => {
+  const updateMeta = async (patch: Partial<{ pitch: PitchKey; scenario: Scenario; price: number; projectName: string; areas: string[] }>) => {
     setMeta((m) => ({ ...m, ...patch }));
-    await send({ action: "meta", ...patch });
+    const { projectName, ...rest } = patch;
+    await send({ action: "meta", ...rest, ...(projectName !== undefined && { project_name: projectName }) });
   };
   /** Recalculate while typing without saving (saved on blur through updateMeta). */
   const updateMetaLocal = (patch: Partial<{ price: number }>) => setMeta((m) => ({ ...m, ...patch }));
@@ -83,7 +84,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
 
   const settings = useMemo(() => resolveSettings(data.settings), [data.settings]);
   const result = useMemo(
-    () => calculate({ inputs, settings, pitch: meta.pitch, scenario: meta.scenario, price: meta.price }),
+    () => calculate({ inputs, settings, areas: meta.areas, scenario: meta.scenario, price: meta.price }),
     [inputs, settings, meta],
   );
 
@@ -153,3 +154,15 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
 }
 
 export type SessionApi = ReturnType<typeof useSession>;
+
+function metaOf(d: SessionData) {
+  const s = d.session;
+  return {
+    pitch: s.pitch,
+    scenario: s.scenario,
+    price: s.price_usd ?? 0,
+    projectName: s.project_name ?? "",
+    // Older calculators have no areas yet: start from their pitch's rows.
+    areas: selectedAreas(s.areas, s.pitch),
+  };
+}

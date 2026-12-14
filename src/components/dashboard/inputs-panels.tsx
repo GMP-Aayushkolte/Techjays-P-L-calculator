@@ -4,8 +4,10 @@ import { SourceBadge } from "@/components/source-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt, timeAgo } from "@/lib/utils";
-import { DEPARTMENTS, DISCOVERY_FIELDS, PITCHES, SOURCE_LABEL, type ProviderSource, type Scenario } from "@/lib/fields";
-import { outputsForDept } from "@/lib/calculator";
+import { DEPARTMENTS, DISCOVERY_FIELDS, SOURCE_LABEL, type ProviderSource, type Scenario } from "@/lib/fields";
+import { outputsForDept, USE_CASES } from "@/lib/calculator";
+
+const DEPT_NAME: Record<string, string> = Object.fromEntries(DEPARTMENTS.map((d) => [d.key, d.label]));
 import type { SourceStatus } from "@/lib/session-data";
 import { ValueField, formatValue, conflictsFor } from "./value-field";
 import type { SessionApi } from "./use-session";
@@ -289,34 +291,78 @@ export function DiscoveryPanel({ api }: { api: SessionApi }) {
   );
 }
 
-// ---------- Pitch, scenario, price ------------------------------------------
+// ---------- Project, scenario, price ----------------------------------------
 
 export function ControlsPanel({ api }: { api: SessionApi }) {
   const scenarios: Scenario[] = ["low", "base", "high"];
+  const chosen = new Set(api.meta.areas);
+  const toggle = (id: string) => {
+    const next = USE_CASES.map((u) => u.id).filter((x) => (x === id ? !chosen.has(x) : chosen.has(x)));
+    api.updateMeta({ areas: next });
+  };
   return (
     <section className="card">
-      <p className="section-label">Pitch</p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Pitch">
-        {PITCHES.map((p) => {
-          const on = api.meta.pitch === p.key;
+      <label className="block">
+        <span className="section-label">Project name</span>
+        <input
+          key={api.data.session.project_name ?? ""}
+          defaultValue={api.meta.projectName}
+          placeholder="Name this project"
+          maxLength={120}
+          onBlur={(e) => {
+            const v = e.currentTarget.value.trim();
+            if (v !== api.meta.projectName) api.updateMeta({ projectName: v });
+          }}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="mt-2 h-11 w-full rounded-btn border border-line bg-card px-3 text-sm font-semibold text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+        />
+      </label>
+
+      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
+        <p className="section-label">What the project covers</p>
+        <div className="flex gap-3 text-xs font-semibold">
+          <button type="button" className="text-accent-ink hover:underline" onClick={() => api.updateMeta({ areas: USE_CASES.map((u) => u.id) })}>
+            Select all
+          </button>
+          <button type="button" className="text-ink-muted hover:text-ink hover:underline" onClick={() => api.updateMeta({ areas: [] })}>
+            Clear
+          </button>
+        </div>
+      </div>
+      <p className="mt-1 text-xs text-ink-muted">Only ticked areas count toward the savings.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="What the project covers">
+        {USE_CASES.map((u) => {
+          const on = chosen.has(u.id);
           return (
             <button
-              key={p.key}
-              role="radio"
+              key={u.id}
+              type="button"
+              role="checkbox"
               aria-checked={on}
-              onClick={() => api.updateMeta({ pitch: p.key })}
+              onClick={() => toggle(u.id)}
               className={cn(
-                "rounded-btn border p-3 text-left transition-colors",
+                "flex items-center gap-2.5 rounded-btn border px-3 py-2.5 text-left text-sm transition-colors",
                 on ? "border-accent bg-accent/[0.06] ring-1 ring-accent" : "border-line hover:border-accent/60",
               )}
             >
-              <span className={cn("text-xs font-semibold", on ? "text-accent-ink" : "text-ink-muted")}>{p.key}</span>
-              <span className="block font-heading text-sm font-bold text-ink">{p.name}</span>
-              <span className="block text-xs text-ink-muted">{p.blurb}</span>
+              <span
+                className={cn(
+                  "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                  on ? "border-accent bg-accent text-black" : "border-ink-muted/50",
+                )}
+                aria-hidden
+              >
+                {on && <Check className="h-3 w-3" strokeWidth={3} />}
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-ink">{u.name}</span>
+                <span className="block text-xs text-ink-muted">{DEPT_NAME[u.dept] ?? u.dept}</span>
+              </span>
             </button>
           );
         })}
       </div>
+      {chosen.size === 0 && <p className="mt-2 text-xs text-bad">Tick at least one area to see savings.</p>}
 
       <div className="mt-5 flex flex-wrap items-end gap-6">
         <div>

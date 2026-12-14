@@ -2,7 +2,7 @@
 import { SourceBadge } from "@/components/source-badge";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt } from "@/lib/utils";
-import { DEPARTMENTS, PITCHES } from "@/lib/fields";
+import { DEPARTMENTS } from "@/lib/fields";
 import { DEFAULT_SETTINGS, type CalcResult, type SettingKey } from "@/lib/calculator";
 import type { SettingRow } from "@/lib/session-data";
 import type { SessionApi } from "./use-session";
@@ -47,14 +47,14 @@ export function formatSetting(key: string, value: number, unit?: string | null) 
 
 export function HeadlineCard({ api }: { api: SessionApi }) {
   const r = api.result;
-  const pitch = PITCHES.find((p) => p.key === api.meta.pitch)!;
+  const n = api.meta.areas.length;
   const negative = r.netValue3y < 0;
   return (
     <section className="rounded-card border-2 border-accent bg-tj-navy p-5 text-white md:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">3-year net value · hard savings</p>
         <p className="text-xs text-white/70">
-          {pitch.key} {pitch.name} · <span className="capitalize">{api.meta.scenario}</span> scenario
+          {api.meta.projectName || "Unnamed project"} · {n} {n === 1 ? "area" : "areas"} · <span className="capitalize">{api.meta.scenario}</span> scenario
         </p>
       </div>
       <p className={cn("mt-2 font-heading text-5xl font-extrabold tnum md:text-6xl", negative ? "text-bad" : "text-accent")}>
@@ -190,7 +190,7 @@ export function OutputsTable({ r }: { r: CalcResult }) {
     <section className="card p-0 md:p-0">
       <div className="p-5 pb-3 md:p-6 md:pb-3">
         <p className="section-label">Outputs</p>
-        <p className="mt-1 text-xs text-ink-muted">Rows in the selected pitch count toward the results and are marked in green.</p>
+        <p className="mt-1 text-xs text-ink-muted">Rows in the chosen areas count toward the results and are marked in green.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
@@ -236,7 +236,7 @@ export function OutputsTable({ r }: { r: CalcResult }) {
           </tbody>
           <tfoot>
             <tr className="font-semibold text-ink">
-              <td className="px-5 py-3 md:px-6">Selected pitch</td>
+              <td className="px-5 py-3 md:px-6">Project areas</td>
               <td className="num px-3 py-3">{fmt.int(r.totals.hoursFreed)}</td>
               <td className="num px-3 py-3">{fmt.one(r.totals.peopleFreed)}</td>
               <td className="num px-3 py-3">{fmt.one(r.totals.hiresPlanned)}</td>
