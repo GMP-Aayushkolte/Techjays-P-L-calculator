@@ -99,7 +99,8 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
   const hoursRows = counted.filter((x) => x.kind === "hours");
   const hoursBack = hoursRows.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
   const people = hoursRows.reduce((a, x) => a + x.people * x.capFactor, 0);
-  const firstTwo = counted.slice(0, 2);
+  // Start with the two biggest cost-saving areas: hard savings are the easiest first win to prove.
+  const firstTwo = (hoursRows.length >= 2 ? hoursRows : counted).slice(0, 2);
   const stepCount = r.rows.filter((x) => x.inPitch).length;
   const safetyPct = Math.round(r.safety * 100);
   const empty = r.annualValue <= 0;
@@ -145,7 +146,11 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       {/* Range */}
       <section className="avoid-break card">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-heading text-xl font-extrabold text-ink">Even in the conservative case, it pays back in year 1</h2>
+          <h2 className="font-heading text-xl font-extrabold text-ink">
+            {range.conservative.year1Profit > 0
+              ? "Even in the conservative case, it pays back in year 1"
+              : "The range: from conservative to upside"}
+          </h2>
           <p className="text-sm text-ink-muted">Three cases, from the same company numbers</p>
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
@@ -217,7 +222,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
                 A 30-minute working session to replace any estimate with {company}&apos;s own figures.
               </NextStep>
               <NextStep n={2} title={`Start with ${firstTwo.map((x) => nameOf(x.id).toLowerCase()).join(" and ")}`}>
-                The two biggest areas: {money(firstTwo.reduce((a, x) => a + x.counted, 0))} of value a year.
+                The two biggest {firstTwo.every((x) => x.kind === "hours") ? "cost savings" : "areas"}: {money(firstTwo.reduce((a, x) => a + x.counted, 0))} of value a year.
               </NextStep>
               <NextStep n={3} title={`Live in ${r.monthsToLive} months`}>
                 Value starts in month {r.monthsToLive + 1}; the investment is repaid by month {Math.ceil(r.paybackMonths ?? 12)}.
