@@ -60,7 +60,7 @@ const TONE: Record<Tone, string> = {
 };
 
 export const LEGEND: { tone: Tone; label: string }[] = [
-  { tone: "prospect", label: "Prospect fact (Apollo / Clay / MoltSets)" },
+  { tone: "prospect", label: "Prospect fact (company data)" },
   { tone: "ae", label: "Entered by the AE" },
   { tone: "public", label: "Public fact (US government, BLS)" },
   { tone: "techjays", label: "TechJays fact (published or internal)" },
@@ -701,7 +701,7 @@ export function ResultCards({ r }: { r: CalcResult }) {
 /** Small print under the results: where every kind of number comes from. */
 export function Footnotes({ r, company, staffLine }: { r: CalcResult; company: string; staffLine: string }) {
   const notes: [string, string][] = [
-    [staffLine, `Department counts for ${company}: Apollo / Clay / MoltSets, or entered by the AE`],
+    [staffLine, `Department counts for ${company}: company data, or entered by the AE`],
     [fmt.usd(r.costPerEmployee), `BLS: $${r.costPerHour.toFixed(2)} per hour × ${fmt.int(r.hoursYear)} hours`],
     [fmt.int(r.hoursYear), "Standard full-time year: 40 hours × 52 weeks"],
     ["70%, 27%, 80%, 72.7%", "TechJays published results and internal workbook"],

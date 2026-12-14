@@ -101,12 +101,10 @@ export function SearchPanel({
   initialQuery,
   recent,
   tiles,
-  overview,
 }: {
   initialQuery: string;
   recent: RecentLookup[];
   tiles?: React.ReactNode;
-  overview?: React.ReactNode;
 }) {
   const [fields, setFields] = useState<Fields>(() => fieldsFromQuery(initialQuery));
   const [busy, setBusy] = useState(false);
@@ -153,7 +151,7 @@ export function SearchPanel({
       <section className="card">
         <p className="section-label">Prospect lookup</p>
         <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-ink md:text-4xl">Who are you talking to?</h1>
-        <p className="mt-2 text-sm text-ink-muted">Fill in any one field. Apollo, Clay and MoltSets fill in the rest, and the results appear below.</p>
+        <p className="mt-2 text-sm text-ink-muted">Fill in any one field. We find the rest, and the results appear below.</p>
         <form
           className="mt-5"
           onSubmit={(e) => {
@@ -210,7 +208,6 @@ export function SearchPanel({
       {!busy && result && result.status !== "done" && <ResultView result={result} lastInput={lastInput} onChoose={(d) => lookup(lastInput, d)} />}
 
       {tiles}
-      {overview}
 
       <section className="card p-0 md:p-0">
         <div className="space-y-4 p-5 md:p-6">

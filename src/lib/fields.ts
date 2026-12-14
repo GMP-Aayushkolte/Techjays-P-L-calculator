@@ -6,10 +6,10 @@ export type ProviderSource = "apollo" | "clay" | "moldsets";
 
 /** What the AE sees for each database source value. */
 export const SOURCE_LABEL: Record<DbSource, string> = {
-  apollo: "Apollo",
-  clay: "Clay",
-  // The database enum is spelled "moldsets"; the product is shown as MoltSets.
-  moldsets: "MoltSets",
+  // Data providers are not named in the app: every looked-up value is "Company data".
+  apollo: "Company data",
+  clay: "Company data",
+  moldsets: "Company data",
   manual: "Manual",
   default: "Empty",
 };

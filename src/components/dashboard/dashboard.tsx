@@ -195,7 +195,7 @@ export function Dashboard({
         open={panel === "call"}
         onOpenChange={(o) => setPanel(o ? "call" : null)}
         title="Call inputs and company facts"
-        description="Numbers from the call replace the matching assumptions. Company facts come from Apollo, Clay and MoltSets; any can be edited."
+        description="Numbers from the call replace the matching assumptions. Company facts are filled in from the lookup; any can be edited."
       >
         <div className="space-y-4">
           <DiscoveryPanel api={api} />

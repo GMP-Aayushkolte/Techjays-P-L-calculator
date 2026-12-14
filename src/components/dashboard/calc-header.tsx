@@ -15,7 +15,7 @@ const BORDER: Record<Tone, string> = {
 };
 
 const SOURCE_TEXT: Record<Tone, string> = {
-  prospect: "Apollo / Clay",
+  prospect: "Company data",
   ae: "entered by the AE",
   public: "public fact",
   techjays: "TechJays",

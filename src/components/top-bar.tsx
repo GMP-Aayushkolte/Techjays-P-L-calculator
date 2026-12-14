@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Moon, Plus, Settings, Sun } from "lucide-react";
-import { TechJaysLogo } from "@/components/brand/logos";
+import { PoweredByDrg, TechJaysLogo } from "@/components/brand/logos";
 import { Button } from "@/components/ui/button";
 import { cn, timeAgo } from "@/lib/utils";
 
@@ -45,12 +45,13 @@ export function TopBar({ last }: { last: LastLookup | null }) {
           <span className="min-w-0">
             <span className="block truncate font-heading text-lg font-extrabold leading-tight md:text-xl">Prospect lookup &amp; ROI calculator</span>
             <span className="block truncate text-xs text-white/60 md:text-sm">
-              TechJays · Apollo, Clay &amp; MoltSets enrichment · Year-1 ROI &amp; payback · Powered by DRG
+              TechJays · Company lookup · Year-1 ROI &amp; payback
             </span>
           </span>
         </Link>
 
         <div className="ml-auto flex flex-wrap items-center gap-2.5 md:gap-3">
+          <PoweredByDrg className="mr-2 hidden lg:inline-flex" />
           <span className="inline-flex h-9 items-center gap-2 rounded-full bg-white/10 px-3.5 text-xs text-white/80 md:text-sm">
             <span className={cn("h-2 w-2 rounded-full", ok ? "bg-accent" : "bg-bad")} aria-hidden />
             {statusText}

@@ -24,10 +24,9 @@
   --bad: 214 69 69;
   --assumption: 191 115 10;
 
-  /* DRG signature gradient. PLACEHOLDER values: replace with the first and last
-     stop colours of public/brand/drg-logo-gradient.svg (see README > Brand). */
-  --drg-grad-start: #FF7A45;
-  --drg-grad-end: #B44CFF;
+  /* DRG signature gradient: the green-to-lime of the DRG logo (public/brand/drg-logo-gradient.png). */
+  --drg-grad-start: #1EE650;
+  --drg-grad-end: #D4E021;
 }
 
 /* Dark theme: near-black canvas, same green accent. */
