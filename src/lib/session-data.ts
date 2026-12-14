@@ -160,3 +160,28 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
     lookupCreatedAt,
   };
 }
+
+/**
+ * Puts every value the sources found into the session's empty fields.
+ * A field the AE edited (origin "manual") is left alone, even if blank.
+ * Returns true when anything was filled.
+ */
+export async function fillFromSources(supabase: SupabaseClient, sessionId: string, userId: string): Promise<boolean> {
+  const { data: session } = await supabase.from("calculator_sessions").select("company_id").eq("id", sessionId).maybeSingle();
+  if (!session) return false;
+  const [inputs, best] = await Promise.all([
+    supabase.from("v_session_inputs").select("field_key, value_num, origin").eq("session_id", sessionId),
+    supabase.from("v_company_best_facts").select("field_key, value_num").eq("company_id", session.company_id),
+  ]);
+  const have = new Map((inputs.data ?? []).map((r) => [r.field_key as string, r]));
+  const missing = (best.data ?? [])
+    .filter((f) => f.value_num != null)
+    .map((f) => f.field_key as string)
+    .filter((k) => {
+      const r = have.get(k);
+      return !r || (r.value_num == null && r.origin !== "manual");
+    });
+  if (!missing.length) return false;
+  await Promise.all(missing.map((k) => supabase.rpc("reset_input", { p_session: sessionId, p_field: k, p_user: userId })));
+  return true;
+}
