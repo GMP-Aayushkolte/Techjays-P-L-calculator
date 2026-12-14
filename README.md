@@ -4,7 +4,7 @@ Prospect lookup and ROI / P&L calculator for TechJays account executives. An AE 
 
 Powered by Dollar Revenue Group.
 
-**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui-style components (Radix), Supabase (Postgres, Auth, row-level security).
+**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui-style components (Radix), Supabase (Postgres). There is no sign-in: the app is open to anyone with the URL, and the server talks to Supabase with the project's secret key.
 
 ## How it fits together
 
@@ -12,7 +12,7 @@ Powered by Dollar Revenue Group.
 AE ──► /api/lookup ──► n8n  POST {N8N_URL}/webhook/techjays-lookup
                          │   Apollo · Clay · MoltSets → Supabase functions
                          ◄── { status: done | needs_choice | not_found | error, session_id, … }
-AE ──► /sessions/[id] ──► Supabase (as the signed-in AE, RLS on)
+AE ──► /sessions/[id] ──► Supabase (server-side, secret key)
          edit   → edit_input()     reset → reset_input()
          read   → v_session_inputs, v_company_best_facts, company_facts, source_snapshots
          save   → calculator_results
@@ -27,14 +27,10 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 ### 1. Supabase
 
 1. In the SQL editor, run `supabase-full-setup.sql` (the project's existing setup; it is not in this repo and the app doesn't recreate it).
-2. Run **`supabase/security-hardening.sql`** (recommended). The full setup lets every signed-in user write every table, so without this file any AE could promote themselves to admin or change calculator constants through the Supabase API.
+2. Optional: run `supabase/security-hardening.sql`. The app itself doesn't need it (the server's secret key bypasses RLS), but it stops anyone who signs up through the Supabase API from writing to `app_users` or the settings.
 3. Optional: run `supabase/extra-settings.sql` so admins can edit the remaining assumptions (time-on-task shares and scenario multipliers). Without it the app uses built-in defaults and still tags them as assumptions.
 4. Optional: run `supabase/seed-gprs-demo.sql` for the GPRS demo company (980 employees, 35 locations, 6.25% growth, with an Apollo/Clay conflict and MoltSets "not found"). The script prints the demo session ID.
-5. **Auth:** Authentication → Providers → Email: on. Under URL Configuration, set the Site URL to your app URL and add `https://YOUR-APP/auth/callback` to the redirect URLs.
-6. **Admins:** AEs get an `app_users` row (role `ae`) on first sign-in. To make someone an admin:
-   ```sql
-   update app_users set role = 'admin' where email = 'name@techjays.com';
-   ```
+5. **Users:** there is no sign-in. On first use the app creates one shared `app_users` row, `guest@p-l-calculator.app` ("Guest", role `admin`), and records every lookup, edit and saved result against it. Settings is open to everyone.
 
 ### 2. n8n
 
@@ -53,14 +49,13 @@ Copy `.env.example` to `.env.local` (locally) or set these in your host:
 
 | Variable | Where it's used | Notes |
 |---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Supabase → Settings → API |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | Safe to expose: RLS protects the data |
+| `NEXT_PUBLIC_SUPABASE_URL` | server | Supabase → Settings → API |
+| `SUPABASE_SECRET_KEY` | server only | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
 | `N8N_URL` | server only | e.g. `https://n8n.example.com` (no trailing path) |
 | `N8N_WEBHOOK_SECRET` | server only | Same value as the n8n Header Auth credential |
 | `N8N_WEBHOOK_SECRET_HEADER` | server only | Defaults to `x-techjays-secret` |
-| `NEXT_PUBLIC_SITE_URL` | browser | Used in magic-link emails |
 
-No service-role key is needed: every database call runs as the signed-in AE.
+**The app is public.** Anyone with the URL can run lookups (each one can spend Apollo and n8n credits) and see every company and saved result. Keep the URL private, or put the site behind your host's password protection.
 
 ### 4. Run it
 
@@ -73,15 +68,14 @@ npm run build
 
 ### 5. Deploy
 
-The app needs a host that runs Next.js server code (the `/api` routes keep the n8n URL and secret off the browser, and middleware handles sign-in). A static-only host such as GitHub Pages can't run it.
+The app needs a host that runs Next.js server code (the `/api` routes keep the n8n URL and secret off the browser, and the Supabase secret key). A static-only host such as GitHub Pages can't run it.
 
 **Netlify (recommended):**
 
 1. Netlify → **Add new site → Import an existing project → GitHub** → pick `Techjays-P-L-calculator`. `netlify.toml` already sets the build; Netlify applies its Next.js runtime automatically.
-2. **Site configuration → Environment variables:** add every variable from step 3. Set `NEXT_PUBLIC_SITE_URL` to the Netlify URL, e.g. `https://techjays-roi.netlify.app`.
+2. **Site configuration → Environment variables:** add every variable from step 3.
 3. Deploy. Each push to `main` redeploys.
-4. In Supabase → Authentication → URL Configuration, set the Site URL to the Netlify URL and add `https://YOUR-SITE.netlify.app/auth/callback` to the redirect URLs.
-5. Optional: add a custom domain under **Domain management**, then update `NEXT_PUBLIC_SITE_URL` and the Supabase URLs to match.
+4. Optional: add a custom domain under **Domain management**.
 
 **Time limit:** `/api/lookup` waits for the n8n workflow, which answers only after Apollo and MoltSets return. Netlify caps how long a server request can run, and the cap depends on your plan, so check it. If lookups time out, raise the limit or make the n8n workflow answer sooner.
 

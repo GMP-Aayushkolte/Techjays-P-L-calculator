@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getAppUser } from "@/lib/app-user";
 import { SettingsTable } from "@/components/settings-table";
 import type { SettingRow } from "@/lib/session-data";
@@ -7,7 +7,7 @@ import type { SettingRow } from "@/lib/session-data";
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const user = await getAppUser(supabase);
   if (user?.role !== "admin") redirect("/");
   const { data } = await supabase.from("calculator_settings").select("key, value, unit, source_note, is_assumption, updated_at").order("is_assumption").order("key");

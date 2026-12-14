@@ -1,13 +1,13 @@
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getAppUser } from "@/lib/app-user";
 import { TopBar } from "@/components/top-bar";
 import { PoweredByDrg } from "@/components/brand/logos";
 
+export const dynamic = "force-dynamic";
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const user = await getAppUser(supabase);
-  if (!user) redirect("/login");
 
   return (
     <div className="flex min-h-screen flex-col">
