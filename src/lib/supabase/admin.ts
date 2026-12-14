@@ -12,9 +12,10 @@ export function createAdminClient(): SupabaseClient {
   if (cached) return cached;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) {
-    throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY must be set on the server.");
+  const missing = [!url && "NEXT_PUBLIC_SUPABASE_URL", !key && "SUPABASE_SECRET_KEY"].filter(Boolean);
+  if (missing.length) {
+    throw new Error(`Missing on the server: ${missing.join(", ")}. Check the variable's scopes include Functions and Runtime.`);
   }
-  cached = createSupabaseClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  cached = createSupabaseClient(url!, key!, { auth: { persistSession: false, autoRefreshToken: false } });
   return cached;
 }
