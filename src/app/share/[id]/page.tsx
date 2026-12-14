@@ -10,10 +10,8 @@ import {
   Legend,
   PnlStep,
   RoiStep,
-  inputTone,
-  staffSummary,
-  type Tone,
 } from "@/components/dashboard/outcomes-panels";
+import { inputTone, staffSummary, type Tone } from "@/components/dashboard/tones";
 import { PoweredByDrg, TechJaysLogo } from "@/components/brand/logos";
 import { PrintButton } from "@/components/cxo/print-button";
 import { cn } from "@/lib/utils";

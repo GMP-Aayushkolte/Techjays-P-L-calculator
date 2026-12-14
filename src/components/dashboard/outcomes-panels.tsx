@@ -1,7 +1,6 @@
 "use client";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { cn, fmt } from "@/lib/utils";
-import { DEPARTMENTS } from "@/lib/fields";
 import { DEFAULT_SETTINGS, SETTING_KIND, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
 
 export const SETTING_LABEL: Record<string, string> = {
@@ -50,8 +49,8 @@ export function formatSetting(key: string, value: number, unit?: string | null) 
 
 // ---------- Colour by source --------------------------------------------------
 
-/** Where a number comes from. Every chip is coloured by this. */
-export type Tone = "prospect" | "ae" | "public" | "techjays" | "assumption" | "result" | "final" | "missing";
+import { inputTone, staffSummary, type Tone } from "./tones";
+export { inputTone, staffSummary, type Tone };
 
 const TONE: Record<Tone, string> = {
   prospect: "border-blue-500 bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100",
@@ -75,13 +74,6 @@ export const LEGEND: { tone: Tone; label: string }[] = [
 
 export const settingTone = (key: SettingKey): Tone => SETTING_KIND[key];
 
-/** Origin of a calculator input → chip colour. */
-export function inputTone(origin: string | null | undefined, value: number | null | undefined): Tone {
-  if (value == null) return "missing";
-  if (origin === "apollo" || origin === "clay" || origin === "moldsets") return "prospect";
-  if (origin === "manual") return "ae";
-  return "assumption";
-}
 
 export function Swatch({ tone }: { tone: Tone }) {
   return <span className={cn("inline-block h-3 w-3 shrink-0 rounded-[3px] border", TONE[tone])} aria-hidden />;
@@ -769,7 +761,3 @@ export function Footnotes({ r, company, staffLine }: { r: CalcResult; company: s
 }
 
 /** "39, 88, 59 …" for the footnotes. */
-export function staffSummary(inputs: Record<string, number | null | undefined>) {
-  const vals = DEPARTMENTS.map((d) => inputs[d.key]).filter((v): v is number => typeof v === "number");
-  return vals.length ? `${vals.slice(0, 3).map((v) => fmt.int(v)).join(", ")}${vals.length > 3 ? " …" : ""}` : "Staff counts";
-}
