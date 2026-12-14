@@ -2,9 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Moon, Search, Sun, LogOut, Settings } from "lucide-react";
+import { Moon, Search, Sun, Settings } from "lucide-react";
 import { TechJaysLogo, PoweredByDrg } from "@/components/brand/logos";
-import { createClient } from "@/lib/supabase/client";
 
 export function TopBar({ user }: { user: { email: string; full_name: string | null; role: string } }) {
   const router = useRouter();
@@ -20,11 +19,6 @@ export function TopBar({ user }: { user: { email: string; full_name: string | nu
     try {
       localStorage.setItem("tj-theme", next ? "dark" : "light");
     } catch {}
-  }
-
-  async function signOut() {
-    await createClient().auth.signOut();
-    router.push("/login");
   }
 
   const initials = (user.full_name || user.email)
@@ -83,9 +77,6 @@ export function TopBar({ user }: { user: { email: string; full_name: string | nu
                     <Settings className="h-4 w-4" /> Settings
                   </Link>
                 )}
-                <button onClick={signOut} className="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left hover:bg-bg">
-                  <LogOut className="h-4 w-4" /> Sign out
-                </button>
               </div>
             )}
           </div>

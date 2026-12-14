@@ -1,7 +1,6 @@
 import { requireUser, json } from "@/lib/http";
 
-// PATCH { key, value }: admins only. RLS lets any signed-in user write, so the role check lives here
-// (and in supabase/optional-admin-settings-policy.sql if you want the database to enforce it too).
+// PATCH { key, value }: admins only. The app has no sign-in, so the shared guest user is an admin.
 export async function PATCH(req: Request) {
   const auth = await requireUser();
   if (auth.error) return auth.error;
