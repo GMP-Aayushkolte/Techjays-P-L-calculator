@@ -17,23 +17,20 @@ import {
   StaffTable,
 } from "./inputs-panels";
 import {
-  AreaSteps,
+  CalcSteps,
   CostPerEmployeeStep,
   EditContext,
   type Editor,
   Footnotes,
+  Legend,
   PctSources,
-  PnlStep,
-  ResultCards,
+  ResultStrip,
   CredibilityPanel,
-  CostStep,
-  ThreeYearStep,
-  RoiStep,
   inputTone,
   staffSummary,
   type Tone,
 } from "./outcomes-panels";
-import { CalcHeader } from "./calc-header";
+import { CalcHeader, FactTiles, SectionTitle } from "./calc-header";
 
 export function Dashboard({
   initial,
@@ -57,7 +54,7 @@ export function Dashboard({
     setPrice: (v) => api.updateMeta({ price: v }),
     overridden: new Set(Object.keys(api.meta.overrides)),
   };
-  const stepCount = api.result.rows.filter((r) => r.inPitch).length;
+  const changed = Object.keys(api.meta.overrides).length;
   const staffTone: Record<string, Tone> = Object.fromEntries(
     DEPARTMENTS.map(({ key }) => {
       if (api.drafts[key] !== undefined)
@@ -123,85 +120,92 @@ export function Dashboard({
   }
 
   return (
-    <div className="space-y-4">
-      <CompanyBar
-        api={api}
-        onRefresh={refresh}
-        refreshing={refreshing}
-        onCall={() => setPanel("call")}
-        onHistory={() => setHistoryOpen(true)}
-        onSave={() => save("save")}
-        onShare={() => save("share")}
-      />
-      {(api.error || notice) && (
-        <p
-          role="status"
-          className={api.error ? "text-sm text-bad" : "text-sm text-ink"}
-        >
-          {api.error ?? notice}
-        </p>
-      )}
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <CompanyBar
+          api={api}
+          onRefresh={refresh}
+          refreshing={refreshing}
+          onCall={() => setPanel("call")}
+          onHistory={() => setHistoryOpen(true)}
+          onSave={() => save("save")}
+          onShare={() => save("share")}
+        />
+        {(api.error || notice) && (
+          <p
+            role="status"
+            className={api.error ? "text-sm text-bad" : "text-sm text-ink"}
+          >
+            {api.error ?? notice}
+          </p>
+        )}
+      </div>
 
-      <CalcHeader api={api} />
-      <CredibilityPanel r={api.result} />
+      <section className="space-y-4">
+        <CalcHeader api={api} />
+        <ResultStrip r={api.result} />
+        <CredibilityPanel r={api.result} />
+      </section>
 
       <EditContext.Provider value={editor}>
-        <p className="text-xs text-ink-muted">
-          Click any coloured number in the steps to change it for this
-          calculator. Clear it to go back to the default. Black and pink numbers
-          are results and update by themselves.
-          {Object.keys(api.meta.overrides).length > 0 && (
-            <>
-              {" "}
-              <button
-                type="button"
-                className="font-semibold text-accent-ink hover:underline"
-                onClick={() => api.updateMeta({ overrides: {} })}
-              >
-                Undo all {Object.keys(api.meta.overrides).length} changed{" "}
-                {Object.keys(api.meta.overrides).length === 1
-                  ? "value"
-                  : "values"}
-              </button>
-            </>
-          )}
-        </p>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="space-y-4">
+        <section className="space-y-3">
+          <SectionTitle
+            title="Starting facts"
+            note="What the case is built on. Blue comes from the company data or the AE; orange is an assumption to confirm."
+          />
+          <FactTiles api={api} />
+        </section>
+
+        <section className="space-y-3">
+          <SectionTitle
+            title="How the return is calculated"
+            note={
+              <>
+                Click any coloured number to change it for this prospect;
+                clear it to go back to the default.
+                {changed > 0 && (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      className="font-semibold text-accent-ink hover:underline"
+                      onClick={() => api.updateMeta({ overrides: {} })}
+                    >
+                      Undo {changed} changed {changed === 1 ? "value" : "values"}
+                    </button>
+                  </>
+                )}
+              </>
+            }
+          />
+          <Legend />
+          <CalcSteps
+            r={api.result}
+            staffTone={staffTone}
+            scenario={api.meta.scenario}
+          />
+        </section>
+
+        <section className="space-y-3">
+          <SectionTitle
+            title="Inputs and sources"
+            note="Where every number comes from."
+          />
+          <div className="grid items-start gap-4 xl:grid-cols-2">
             <StaffTable api={api} />
             <PctSources
               settings={settingsMap}
               company={api.data.company.name}
             />
           </div>
-          <div className="space-y-3">
-            <AreaSteps
-              r={api.result}
-              staffTone={staffTone}
-              scenario={api.meta.scenario}
-            />
-            {stepCount > 0 && (
-              <>
-                <CostStep r={api.result} n={stepCount + 2} />
-                <PnlStep r={api.result} n={stepCount + 3} />
-                <RoiStep r={api.result} n={stepCount + 4} />
-                <ThreeYearStep r={api.result} n={stepCount + 5} />
-              </>
-            )}
-            <CostPerEmployeeStep
-              r={api.result}
-              n={stepCount > 0 ? stepCount + 6 : 2}
-            />
-          </div>
-        </div>
+          <CostPerEmployeeStep r={api.result} />
+          <Footnotes
+            r={api.result}
+            company={api.data.company.name}
+            staffLine={staffSummary(api.inputs)}
+          />
+        </section>
       </EditContext.Provider>
-
-      <ResultCards r={api.result} />
-      <Footnotes
-        r={api.result}
-        company={api.data.company.name}
-        staffLine={staffSummary(api.inputs)}
-      />
 
       <Sheet
         open={panel === "call"}

@@ -1,6 +1,6 @@
 "use client";
 import { cn, fmt } from "@/lib/utils";
-import { Legend, Swatch, inputTone, type Tone } from "./outcomes-panels";
+import { Swatch, inputTone, type Tone } from "./outcomes-panels";
 import type { SessionApi } from "./use-session";
 
 const BORDER: Record<Tone, string> = {
@@ -25,9 +25,34 @@ const SOURCE_TEXT: Record<Tone, string> = {
   missing: "not found yet",
 };
 
-/** Title, the four facts the case starts from, and the colour legend. */
+/** Page title: the company and what the page is. */
 export function CalcHeader({ api }: { api: SessionApi }) {
-  const company = api.data.company.name;
+  const c = api.data.company;
+  const hq = [c.hq_city, c.hq_country].filter(Boolean).join(", ");
+  return (
+    <div>
+      <p className="section-label">ROI business case</p>
+      <h1 className="mt-1.5 font-heading text-3xl font-black tracking-tight text-ink">{c.name}</h1>
+      <p className="mt-1 text-sm text-ink-muted">
+        {[c.industry, hq].filter(Boolean).join(" · ")}
+        {(c.industry || hq) && " · "}Year-1 and 3-year return, with every cost counted
+      </p>
+    </div>
+  );
+}
+
+/** Heading for each part of the page, with a one-line note. */
+export function SectionTitle({ title, note }: { title: string; note?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line pb-2">
+      <h2 className="font-heading text-xl font-extrabold text-ink">{title}</h2>
+      {note && <p className="text-xs text-ink-muted">{note}</p>}
+    </div>
+  );
+}
+
+/** The four facts the case starts from, coloured by source. */
+export function FactTiles({ api }: { api: SessionApi }) {
   const tone = (field: string): Tone => {
     if (api.drafts[field] !== undefined) return api.drafts[field] == null ? "missing" : "ae";
     const i = api.data.inputs.find((x) => x.field_key === field);
@@ -39,36 +64,24 @@ export function CalcHeader({ api }: { api: SessionApi }) {
     { value: fmt.int(api.inputs.locations), label: "Locations", tone: tone("locations"), note: SOURCE_TEXT[tone("locations")] },
     {
       value: growth == null ? "–" : `${fmt.one(growth)}%`,
-      label: "1-year headcount growth",
+      label: "Headcount growth, 1 year",
       tone: tone("growth_12m_pct"),
       note: SOURCE_TEXT[tone("growth_12m_pct")],
     },
     { value: fmt.usdShort(api.meta.price).replace("K", "k"), label: "TechJays price", tone: "assumption", note: "AE's quote" },
   ];
-
   return (
-    <section className="space-y-3">
-      <div>
-        <h1 className="font-heading text-2xl font-extrabold text-ink">
-          {company}: how the ROI is calculated
-        </h1>
-        <p className="mt-1 text-xs text-ink-muted">
-          Every number in every formula is coloured by where it comes from. Orange dashed numbers are assumptions still to be replaced with facts.
-          Team sizes come from real department counts, with no percentage split.
-        </p>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {tiles.map((t) => (
-          <div key={t.label} className={cn("rounded-card border-2 px-4 py-2.5", BORDER[t.tone])}>
-            <p className="font-heading text-xl font-extrabold text-ink tnum">{t.value}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted">
-              <Swatch tone={t.tone} />
-              {t.label} · {t.note}
-            </p>
-          </div>
-        ))}
-      </div>
-      <Legend />
-    </section>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className={cn("rounded-card border-[1.5px] px-4 py-3", BORDER[t.tone])}>
+          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">{t.label}</p>
+          <p className="mt-1 font-heading text-2xl font-black text-ink tnum">{t.value}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
+            <Swatch tone={t.tone} />
+            {t.note.replace(/^./, (x) => x.toUpperCase())}
+          </p>
+        </div>
+      ))}
+    </div>
   );
 }
