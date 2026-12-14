@@ -50,10 +50,10 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
       }
       const d = (await res.json()) as LookupSummary;
       setData(d);
-      // Clay answers after the dashboard opens: poll for up to about a minute.
+      // Clay answers after the dashboard opens: poll for up to 45 seconds.
       const still = pending.filter((p) => d.sources.find((s) => s.source === p)?.state === "none");
       setWaiting(still);
-      if (still.length && tries++ < 12) setTimeout(load, 5000);
+      if (still.length && tries++ < 9) setTimeout(load, 5000);
     }
     load();
     return () => {
