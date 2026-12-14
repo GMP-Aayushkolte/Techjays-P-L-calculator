@@ -1,7 +1,7 @@
 import { requireUser, json } from "@/lib/http";
 import { fillFromSources, loadSession } from "@/lib/session-data";
 import { ALL_INPUT_KEYS } from "@/lib/fields";
-import { calculate, resolveSettings, type Inputs } from "@/lib/calculator";
+import { calculate, resolveSettings, selectedAreas, USE_CASES, type Inputs } from "@/lib/calculator";
 
 type Ctx = { params: Promise<{ id: string }> };
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -21,7 +21,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 // PATCH: edit a field, reset it to its source, or change pitch / scenario / price.
 //   { action: "edit",  field, value, note? }   -> edit_input()
 //   { action: "reset", field }                 -> reset_input()
-//   { action: "meta",  pitch?, scenario?, price? }
+//   { action: "meta",  pitch?, scenario?, price?, project_name?, areas? }
 export async function PATCH(req: Request, { params }: Ctx) {
   const { id } = await params;
   if (!UUID.test(id)) return json({ error: "Bad session id." }, 400);
@@ -54,12 +54,20 @@ export async function PATCH(req: Request, { params }: Ctx) {
       if (!["low", "base", "high"].includes(String(body.scenario))) return json({ error: "Unknown scenario." }, 400);
       patch.scenario = body.scenario;
     }
+    if (body.project_name !== undefined) patch.project_name = String(body.project_name).trim().slice(0, 120) || null;
+    if (body.areas !== undefined) {
+      if (!Array.isArray(body.areas) || body.areas.some((a) => !USE_CASES.some((u) => u.id === a))) return json({ error: "Unknown area." }, 400);
+      patch.areas = body.areas;
+    }
     if (body.price !== undefined) {
       const p = Number(body.price);
       if (!Number.isFinite(p) || p < 0) return json({ error: "Price must be 0 or more." }, 400);
       patch.price_usd = p;
     }
     const { error } = await supabase.from("calculator_sessions").update(patch).eq("id", id);
+    if (error && /project_name|areas/.test(error.message)) {
+      return json({ error: "Project name and areas can't be saved yet: run supabase/project-areas.sql in the Supabase SQL editor once." }, 400);
+    }
     if (error) return json({ error: error.message }, 400);
   } else {
     return json({ error: "Unknown action." }, 400);
@@ -88,7 +96,7 @@ export async function POST(req: Request, { params }: Ctx) {
   const outputs = calculate({
     inputs,
     settings,
-    pitch: data.session.pitch,
+    areas: selectedAreas(data.session.areas, data.session.pitch),
     scenario: data.session.scenario,
     price: data.session.price_usd ?? 0,
   });
@@ -99,6 +107,8 @@ export async function POST(req: Request, { params }: Ctx) {
       session_id: id,
       inputs: {
         pitch: data.session.pitch,
+        project_name: data.session.project_name,
+        areas: selectedAreas(data.session.areas, data.session.pitch),
         scenario: data.session.scenario,
         price_usd: data.session.price_usd,
         company: { name: data.company.name, domain: data.company.domain },

@@ -12,6 +12,9 @@ export interface SessionRow {
   lookup_id: string | null;
   name: string;
   pitch: "C1" | "C2" | "C3" | "C4";
+  /** Null until supabase/project-areas.sql has run, or until the AE sets them. */
+  project_name: string | null;
+  areas: string[] | null;
   scenario: "low" | "base" | "high";
   price_usd: number | null;
   status: "draft" | "shared" | "archived";
@@ -92,11 +95,14 @@ export interface SessionData {
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export async function loadSession(supabase: SupabaseClient, id: string): Promise<SessionData | null> {
-  const { data: session } = await supabase
-    .from("calculator_sessions")
-    .select("id, company_id, lookup_id, name, pitch, scenario, price_usd, status, created_at, updated_at")
-    .eq("id", id)
-    .maybeSingle();
+  const cols = "id, company_id, lookup_id, name, pitch, scenario, price_usd, status, created_at, updated_at";
+  const first = await supabase.from("calculator_sessions").select(`${cols}, project_name, areas`).eq("id", id).maybeSingle();
+  let session = first.data;
+  if (first.error) {
+    // project_name / areas don't exist until supabase/project-areas.sql runs.
+    ({ data: session } = await supabase.from("calculator_sessions").select(cols).eq("id", id).maybeSingle());
+    if (session) session = { ...session, project_name: null, areas: null };
+  }
   if (!session) return null;
 
   const companyId = session.company_id as string;

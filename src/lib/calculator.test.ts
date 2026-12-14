@@ -68,6 +68,13 @@ describe("hard savings", () => {
     const c2 = calculate({ ...base, pitch: "C2" });
     expect(c2.rows.find((x) => x.id === "B1")!.inPitch).toBe(false);
   });
+
+  it("chosen areas override the pitch", () => {
+    const r = calculate({ ...base, areas: ["B5", "B8"] });
+    expect(r.rows.filter((x) => x.inPitch).map((x) => x.id)).toEqual(["B5", "B8"]);
+    const none = calculate({ ...base, areas: [] });
+    expect(none.rows.every((x) => !x.inPitch && x.hardPerYear === 0)).toBe(true);
+  });
 });
 
 describe("discovery inputs replace assumptions", () => {

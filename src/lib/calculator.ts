@@ -111,9 +111,18 @@ export type Inputs = Record<string, number | null | undefined>;
 export interface CalcParams {
   inputs: Inputs;
   settings: Settings;
-  pitch: PitchKey;
+  /** Use-case ids (B1–B10) the project covers. When missing, the old pitch's rows are used. */
+  areas?: string[] | null;
+  pitch?: PitchKey;
   scenario: Scenario;
   price: number;
+}
+
+/** The use-case ids a project counts: its chosen areas, else its pitch's rows, else all. */
+export function selectedAreas(areas: string[] | null | undefined, pitch?: PitchKey): string[] {
+  if (areas) return areas.filter((a) => USE_CASES.some((u) => u.id === a));
+  if (pitch) return USE_CASES.filter((u) => u.pitches.includes(pitch)).map((u) => u.id);
+  return USE_CASES.map((u) => u.id);
 }
 
 export interface OutputRow {
@@ -180,7 +189,8 @@ const n = (v: number | null | undefined) => (typeof v === "number" && Number.isF
 const has = (v: number | null | undefined) => typeof v === "number" && Number.isFinite(v);
 
 export function calculate(p: CalcParams): CalcResult {
-  const { inputs, settings: s, pitch, price } = p;
+  const { inputs, settings: s, price } = p;
+  const selected = new Set(selectedAreas(p.areas, p.pitch));
   const scen = p.scenario === "low" ? s.scenario_low : p.scenario === "high" ? s.scenario_high : 1;
   const used = new Set<SettingKey>(["productive_hours", "cost_per_hour", "running_cost_pct", "discount_rate"]);
   if (p.scenario !== "base") used.add(p.scenario === "low" ? "scenario_low" : "scenario_high");
@@ -200,7 +210,7 @@ export function calculate(p: CalcParams): CalcResult {
   const raw = USE_CASES.map((u) => {
     const staff = n(inputs[u.dept]);
     // Only rows in the selected pitch affect the result, so only they list assumptions.
-    const inPitchRow = u.pitches.includes(pitch);
+    const inPitchRow = selected.has(u.id);
     const note = (...keys: SettingKey[]) => inPitchRow && keys.forEach((k) => used.add(k));
     let hoursFreed = 0;
     let upsidePerYear = 0;
@@ -246,7 +256,7 @@ export function calculate(p: CalcParams): CalcResult {
     id: r.u.id,
     name: r.u.name,
     dept: r.u.dept,
-    inPitch: r.u.pitches.includes(pitch),
+    inPitch: selected.has(r.u.id),
     hoursFreed: r.hoursFreed,
     peopleFreed: r.peopleFreed,
     hiresPlanned: 0,
