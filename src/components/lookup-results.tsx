@@ -4,18 +4,9 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Building2, Globe, Link2, MapPin, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FIELD_LABEL, SOURCE_LABEL } from "@/lib/fields";
-import { cn, fmt, timeAgo } from "@/lib/utils";
+import { FIELD_LABEL } from "@/lib/fields";
+import { fmt, timeAgo } from "@/lib/utils";
 import type { LookupSummary } from "@/app/api/sessions/[id]/summary/route";
-
-const STATE: Record<string, { text: string; cls: string }> = {
-  ok: { text: "Found", cls: "bg-accent text-black" },
-  not_found: { text: "Nothing found", cls: "bg-line text-ink-muted" },
-  error: { text: "Error", cls: "bg-bad/10 text-bad" },
-  rate_limited: { text: "Limit reached", cls: "bg-assumption/15 text-assumption" },
-  none: { text: "Not connected", cls: "bg-line text-ink-muted" },
-  pending: { text: "Arriving…", cls: "bg-tj-navy text-accent dark:bg-white dark:text-black" },
-};
 
 // Departments first in a fixed order, then everything else alphabetically.
 const ORDER = ["total_employees", "locations", "growth_6m_pct", "growth_12m_pct", "growth_24m_pct"];
@@ -30,7 +21,7 @@ function show(key: string, v: number | null) {
   return key.endsWith("_pct") ? `${v > 0 ? "+" : ""}${fmt.one(v)}%` : fmt.int(v);
 }
 
-/** Everything a finished lookup found, grouped by source, shown under the search form. */
+/** Everything a finished lookup found, shown under the search form: key figures, the company and the prospect. */
 export function LookupResults({ sessionId, pending: pendingList }: { sessionId: string; pending: string[] }) {
   const pendingKey = pendingList.join(",");
   const [data, setData] = useState<LookupSummary | null>(null);
@@ -137,43 +128,165 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        {data.sources.map((s) => {
-          const isWaiting = waiting.includes(s.source);
-          const st = STATE[isWaiting ? "pending" : s.state] ?? STATE.none;
-          const facts = [...s.facts].sort((a, b) => sortFacts(a.field_key, b.field_key));
-          return (
-            <div key={s.source} className="card">
-              <div className="flex items-center justify-between gap-3">
-                <p className="font-heading text-lg font-extrabold text-ink">{SOURCE_LABEL[s.source]}</p>
-                <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide", st.cls)}>{st.text}</span>
-              </div>
-              {s.fetched_at && <p className="mt-0.5 text-xs text-ink-muted">Fetched {timeAgo(s.fetched_at)}</p>}
-              {isWaiting ? (
-                <div className="mt-4 space-y-2.5">
-                  <Skeleton className="h-3.5 w-3/4" />
-                  <Skeleton className="h-3.5 w-2/3" />
-                  <Skeleton className="h-3.5 w-1/2" />
-                </div>
-              ) : facts.length ? (
-                <dl className="mt-4 divide-y divide-line text-sm">
-                  {facts.map((f) => (
-                    <div key={f.field_key} className="flex justify-between gap-3 py-2">
-                      <dt className="text-ink-muted">{FIELD_LABEL[f.field_key] ?? f.field_key}</dt>
-                      <dd className="font-semibold text-ink tnum">{show(f.field_key, f.value_num)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className="mt-4 text-sm text-ink-muted">
-                  {s.state === "none"
-                    ? "No answer from this source yet. It isn't connected in the n8n workflow, or it hasn't run for this company."
-                    : "No figures from this source."}
-                </p>
-              )}
-            </div>
-          );
-        })}
+        <InfoCard data={data} waiting={waiting} />
+        <AboutCompany data={data} />
+        <AboutProspect data={data} />
       </div>
     </section>
+  );
+}
+
+function CardHead({ title, note }: { title: string; note?: string }) {
+  return (
+    <div>
+      <p className="font-heading text-lg font-extrabold text-ink">{title}</p>
+      {note && <p className="mt-0.5 text-xs text-ink-muted">{note}</p>}
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3 py-2">
+      <dt className="shrink-0 text-ink-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-right font-semibold text-ink">{children}</dd>
+    </div>
+  );
+}
+
+function Tags({ items }: { items: string[] }) {
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {items.map((t) => (
+        <span key={t} className="rounded-full bg-tile px-2.5 py-1 text-xs font-medium text-ink">
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The key figures, merged across sources: one best value per field. */
+function InfoCard({ data, waiting }: { data: LookupSummary; waiting: string[] }) {
+  const facts = [...data.info].sort((a, b) => sortFacts(a.field_key, b.field_key));
+  const fetched = data.sources.map((s) => s.fetched_at).filter((t): t is string => !!t).sort().pop();
+  return (
+    <div className="card">
+      <CardHead title="Info" note={fetched ? `Updated ${timeAgo(fetched)}` : undefined} />
+      {facts.length ? (
+        <dl className="mt-4 divide-y divide-line text-sm">
+          {facts.map((f) => (
+            <Row key={f.field_key} label={FIELD_LABEL[f.field_key] ?? f.field_key}>
+              <span className="tnum">{show(f.field_key, f.value_num)}</span>
+            </Row>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-4 text-sm text-ink-muted">No figures found for this company.</p>
+      )}
+      {waiting.length > 0 && (
+        <p className="mt-3 flex items-center gap-2 text-xs text-ink-muted">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-accent" /> More figures arriving…
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AboutCompany({ data }: { data: LookupSummary }) {
+  const a = data.about;
+  const c = data.company;
+  const place = [c.hq_city, c.hq_country].filter(Boolean).join(", ");
+  const site = a.website ?? (c.domain ? `https://${c.domain}` : null);
+  return (
+    <div className="card">
+      <CardHead title="About the company" note={c.name} />
+      {a.description ? (
+        <p className="mt-4 text-sm leading-relaxed text-ink">{a.description}</p>
+      ) : (
+        <p className="mt-4 text-sm text-ink-muted">No description found for this company.</p>
+      )}
+      <dl className="mt-3 divide-y divide-line text-sm">
+        {c.industry && <Row label="Industry">{c.industry}</Row>}
+        {a.founded_year && <Row label="Founded">{a.founded_year}</Row>}
+        {(a.address || place) && <Row label="Headquarters">{a.address || place}</Row>}
+        {a.phone && <Row label="Phone">{a.phone}</Row>}
+        {site && (
+          <Row label="Website">
+            <a href={site} target="_blank" rel="noreferrer" className="hover:text-accent-ink">
+              {site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+            </a>
+          </Row>
+        )}
+        {a.socials.length > 0 && (
+          <Row label="Social">
+            {a.socials.map((s, i) => (
+              <span key={s.label}>
+                {i > 0 && " · "}
+                <a href={s.url} target="_blank" rel="noreferrer" className="hover:text-accent-ink">
+                  {s.label}
+                </a>
+              </span>
+            ))}
+          </Row>
+        )}
+      </dl>
+      {a.keywords.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs font-semibold text-ink-muted">What they do</p>
+          <Tags items={a.keywords} />
+        </div>
+      )}
+      {a.technologies.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs font-semibold text-ink-muted">Tools they use</p>
+          <Tags items={a.technologies} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AboutProspect({ data }: { data: LookupSummary }) {
+  const p = data.person;
+  return (
+    <div className="card">
+      <CardHead title="About the prospect" note={p?.full_name ?? undefined} />
+      {!p ? (
+        <p className="mt-4 text-sm text-ink-muted">
+          No contact for this lookup. Search with a work email or LinkedIn link to get the person as well as the company.
+        </p>
+      ) : (
+        <>
+          {p.headline && <p className="mt-4 text-sm leading-relaxed text-ink">{p.headline}</p>}
+          <dl className="mt-3 divide-y divide-line text-sm">
+            {p.full_name && <Row label="Name">{p.full_name}</Row>}
+            {p.title && <Row label="Title">{p.title}</Row>}
+            {p.seniority && <Row label="Seniority">{p.seniority.replace(/_/g, " ").replace(/^\w/, (m) => m.toUpperCase())}</Row>}
+            {p.departments.length > 0 && (
+              <Row label="Department">
+                {p.departments.map((d) => d.replace(/^master_/, "").replace(/_/g, " ")).join(", ")}
+              </Row>
+            )}
+            {p.location && <Row label="Location">{p.location}</Row>}
+            <Row label="Company">{data.company.name}</Row>
+            {p.email && (
+              <Row label="Email">
+                <a href={`mailto:${p.email}`} className="hover:text-accent-ink">
+                  {p.email}
+                </a>
+              </Row>
+            )}
+            {p.linkedin_url && (
+              <Row label="LinkedIn">
+                <a href={p.linkedin_url} target="_blank" rel="noreferrer" className="hover:text-accent-ink">
+                  View profile
+                </a>
+              </Row>
+            )}
+          </dl>
+        </>
+      )}
+    </div>
   );
 }
