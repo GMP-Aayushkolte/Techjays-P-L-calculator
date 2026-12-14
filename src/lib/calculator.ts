@@ -132,6 +132,9 @@ export const USE_CASES: UseCase[] = [
   { id: "B10", name: "Multi-site roll-up", dept: "dept_operations", cut: "cut_reporting", share: "share_site_rollup", pitches: ["C4"] },
 ];
 
+/** Every area: the calculator always counts all of them. */
+export const ALL_AREAS = USE_CASES.map((u) => u.id);
+
 /** Which output rows each department feeds ("used in" column). */
 export function outputsForDept(dept: DeptKey): string[] {
   return USE_CASES.filter((u) => u.dept === dept).map((u) => u.id);

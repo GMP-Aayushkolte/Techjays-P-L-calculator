@@ -26,9 +26,8 @@ const SOURCE_TEXT: Record<Tone, string> = {
 };
 
 /** Title, the four facts the case starts from, and the colour legend. */
-export function CalcHeader({ api, onProject }: { api: SessionApi; onProject: () => void }) {
+export function CalcHeader({ api }: { api: SessionApi }) {
   const company = api.data.company.name;
-  const project = api.meta.projectName || "Unnamed project";
   const tone = (field: string): Tone => {
     if (api.drafts[field] !== undefined) return api.drafts[field] == null ? "missing" : "ae";
     const i = api.data.inputs.find((x) => x.field_key === field);
@@ -51,11 +50,7 @@ export function CalcHeader({ api, onProject }: { api: SessionApi; onProject: () 
     <section className="space-y-3">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-ink">
-          {company}: how the{" "}
-          <button type="button" onClick={onProject} className="underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-ink" title="Change project">
-            {project}
-          </button>{" "}
-          ROI is calculated
+          {company}: how the ROI is calculated
         </h1>
         <p className="mt-1 text-xs text-ink-muted">
           Every number in every formula is coloured by where it comes from. Orange dashed numbers are assumptions still to be replaced with facts.
