@@ -162,8 +162,9 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
 }
 
 /**
- * Puts every value the sources found into the session's empty fields.
- * A field the AE edited (origin "manual") is left alone, even if blank.
+ * Puts every value the sources found into the session's empty fields, including ones an AE
+ * cleared: a blank is never more useful than a real figure. A field the AE typed a number into
+ * is left alone.
  * Returns true when anything was filled.
  */
 export async function fillFromSources(supabase: SupabaseClient, sessionId: string, userId: string): Promise<boolean> {
@@ -179,7 +180,7 @@ export async function fillFromSources(supabase: SupabaseClient, sessionId: strin
     .map((f) => f.field_key as string)
     .filter((k) => {
       const r = have.get(k);
-      return !r || (r.value_num == null && r.origin !== "manual");
+      return !r || r.value_num == null;
     });
   if (!missing.length) return false;
   await Promise.all(missing.map((k) => supabase.rpc("reset_input", { p_session: sessionId, p_field: k, p_user: userId })));
