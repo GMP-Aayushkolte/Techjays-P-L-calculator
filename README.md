@@ -29,8 +29,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 1. In the SQL editor, run `supabase-full-setup.sql` (the project's existing setup; it is not in this repo and the app doesn't recreate it).
 2. Optional: run `supabase/security-hardening.sql`. The app itself doesn't need it (the server's secret key bypasses RLS), but it stops anyone who signs up through the Supabase API from writing to `app_users` or the settings.
 3. Optional: run `supabase/extra-settings.sql` so admins can edit the remaining assumptions (time-on-task shares and scenario multipliers). Without it the app uses built-in defaults and still tags them as assumptions.
-4. Optional: run `supabase/seed-gprs-demo.sql` for the GPRS demo company (980 employees, 35 locations, 6.25% growth, with an Apollo/Clay conflict and MoltSets "not found"). The script prints the demo session ID.
-5. **Users:** there is no sign-in. On first use the app creates one shared `app_users` row, `guest@p-l-calculator.app` ("Guest", role `admin`), and records every lookup, edit and saved result against it. Settings is open to everyone.
+4. **Users:** there is no sign-in. On first use the app creates one shared `app_users` row, `guest@p-l-calculator.app` ("Guest", role `admin`), and records every lookup, edit and saved result against it. Settings is open to everyone.
 
 ### 2. n8n
 
@@ -128,6 +127,6 @@ src/app/api/sessions/               manual entry when nothing is found (create_p
 src/app/api/settings/               admin edits to calculator_settings
 src/lib/calculator.ts               the calculator
 src/lib/session-data.ts             one query set for the dashboard
-supabase/                           hardening, extra settings, GPRS demo seed
+supabase/                           hardening, extra settings
 n8n/                                workflow with the two changes above
 ```
