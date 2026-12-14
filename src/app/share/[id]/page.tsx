@@ -136,7 +136,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       </section>
 
       {/* Four headline numbers */}
-      <section className="avoid-break grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="avoid-break grid gap-3 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
         <Kpi hot value={money(r.year1Profit)} label="Net gain, year 1" sub={`${money(r.year1Value)} of value − ${money(r.price)} investment`} />
         <Kpi value={roi(r)} label="Return on investment, year 1" sub={`Every $1 invested returns $${(r.roiYear1 ?? 0).toFixed(2)} on top`} />
         <Kpi value={payback(r)} label="Payback" sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue)} a month`} />
@@ -153,7 +153,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
           </h2>
           <p className="text-sm text-ink-muted">Three cases, from the same company numbers</p>
         </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <div className="mt-4 grid gap-3 md:grid-cols-3 print:grid-cols-3">
           <Case
             name="Conservative"
             r={range.conservative}
@@ -168,9 +168,9 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] print:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         {/* Where the value comes from */}
-        <section className="avoid-break card">
+        <section className="card">
           <h2 className="font-heading text-xl font-extrabold text-ink">Where the value comes from</h2>
           <p className="mt-1 text-sm text-ink-muted">Value a year once live, largest first</p>
           <ul className="mt-4 space-y-3.5">
@@ -221,7 +221,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
               <NextStep n={1} title="Confirm the numbers together">
                 A 30-minute working session to replace any estimate with {company}&apos;s own figures.
               </NextStep>
-              <NextStep n={2} title={`Start with ${firstTwo.map((x) => nameOf(x.id).toLowerCase()).join(" and ")}`}>
+              <NextStep n={2} title={`Start with ${firstTwo.map((x) => nameOf(x.id).replace(/^./, (c) => c.toLowerCase())).join(" and ")}`}>
                 The two biggest {firstTwo.every((x) => x.kind === "hours") ? "cost savings" : "areas"}: {money(firstTwo.reduce((a, x) => a + x.counted, 0))} of value a year.
               </NextStep>
               <NextStep n={3} title={`Live in ${r.monthsToLive} months`}>

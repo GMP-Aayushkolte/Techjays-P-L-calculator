@@ -61,6 +61,7 @@ body { font-feature-settings: "cv11"; }
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
   .no-print { display: none !important; }
+  html { font-size: 11px; }
   html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
   .print-break { break-before: page; }
   .avoid-break { break-inside: avoid; }
