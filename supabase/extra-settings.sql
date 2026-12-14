@@ -7,7 +7,7 @@
 -- =====================================================================
 insert into calculator_settings (key, value, unit, source_note, is_assumption) values
   ('share_estimating',    0.60, 'ratio', 'Placeholder: estimators'' time spent on estimates',          true),
-  ('share_proposals',     0.15, 'ratio', 'Placeholder: sales time on proposals and documents',         true),
+  ('share_proposals',     0.25, 'ratio', 'Placeholder: admin time on documents',                       true),
   ('share_coordination',  0.30, 'ratio', 'Placeholder: admin time on project coordination',            true),
   ('share_invoicing',     0.35, 'ratio', 'Placeholder: finance time on invoicing and AP / AR',         true),
   ('share_reporting',     0.20, 'ratio', 'Placeholder: finance time on reporting',                     true),

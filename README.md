@@ -29,7 +29,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 1. In the SQL editor, run `supabase-full-setup.sql` (the project's existing setup; it is not in this repo and the app doesn't recreate it).
 2. Optional: run `supabase/security-hardening.sql`. The app itself doesn't need it (the server's secret key bypasses RLS), but it stops anyone who signs up through the Supabase API from writing to `app_users` or the settings.
 3. Optional: run `supabase/extra-settings.sql` so admins can edit the remaining assumptions (time-on-task shares and scenario multipliers). Without it the app uses built-in defaults and still tags them as assumptions.
-4. Run `supabase/project-areas.sql` so each calculator can save its project name and the areas it covers. Until then the calculator uses the old pitch's areas and can't save a name.
+4. Run `supabase/calculator-v2.sql` once. It adds the project name and areas to each calculator, and the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live) so they can be edited in Settings. Until it runs the calculator uses built-in defaults and can't save a project name or areas.
 5. **Users:** there is no sign-in. On first use the app creates one shared `app_users` row, `guest@p-l-calculator.app` ("Guest", role `admin`), and records every lookup, edit and saved result against it. Settings is open to everyone.
 
 ### 2. n8n

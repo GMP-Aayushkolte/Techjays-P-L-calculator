@@ -5,14 +5,26 @@ import { ArrowRight, History, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "@/components/source-badge";
-import { FIELD_LABEL } from "@/lib/fields";
+import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
 import { timeAgo } from "@/lib/utils";
 
 const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
 import type { SessionData } from "@/lib/session-data";
 import { useSession } from "./use-session";
 import { ControlsPanel, DataBanners, DiscoveryPanel, FirmographicsPanel, HeaderCard, StaffTable } from "./inputs-panels";
-import { AssumptionsUsed, HeadlineCard, KpiRow, OutputsTable, PnlTable } from "./outcomes-panels";
+import {
+  AreaSteps,
+  CostPerEmployeeStep,
+  Footnotes,
+  PctSources,
+  PnlStep,
+  ResultCards,
+  RoiStep,
+  inputTone,
+  staffSummary,
+  type Tone,
+} from "./outcomes-panels";
+import { CalcHeader } from "./calc-header";
 
 export function Dashboard({ initial, pending }: { initial: SessionData; pending: string[] }) {
   const router = useRouter();
@@ -20,6 +32,16 @@ export function Dashboard({ initial, pending }: { initial: SessionData; pending:
   const [historyOpen, setHistoryOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const settingsMap: Record<string, number> = { ...api.settings };
+  const stepCount = api.result.rows.filter((r) => r.inPitch).length;
+  const staffTone: Record<string, Tone> = Object.fromEntries(
+    DEPARTMENTS.map(({ key }) => {
+      if (api.drafts[key] !== undefined) return [key, api.drafts[key] == null ? "missing" : "ae"];
+      const i = api.data.inputs.find((x) => x.field_key === key);
+      return [key, inputTone(i?.origin, i?.value_num)];
+    }),
+  );
 
   async function refresh() {
     const domain = api.data.company.domain;
@@ -88,24 +110,27 @@ export function Dashboard({ initial, pending }: { initial: SessionData; pending:
         </p>
       )}
 
-      {/* Laptop: INPUTS left, OUTCOMES right. Narrow: OUTCOMES first. */}
+      <CalcHeader api={api} />
+
+      {/* Laptop: inputs and sources left, the calculation steps right. */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="order-2 space-y-6 lg:order-1">
-          <h2 className="section-label">Inputs</h2>
-          <FirmographicsPanel api={api} />
+        <div className="space-y-6">
           <StaffTable api={api} />
-          <DiscoveryPanel api={api} />
+          <PctSources settings={settingsMap} company={api.data.company.name} />
           <ControlsPanel api={api} />
+          <DiscoveryPanel api={api} />
+          <FirmographicsPanel api={api} />
         </div>
-        <div className="order-1 space-y-6 lg:order-2">
-          <h2 className="section-label">Outcomes</h2>
-          <HeadlineCard api={api} />
-          <KpiRow r={api.result} />
-          <PnlTable r={api.result} />
-          <OutputsTable r={api.result} />
-          <AssumptionsUsed r={api.result} settings={api.data.settings} />
+        <div className="space-y-6">
+          <AreaSteps r={api.result} staffTone={staffTone} scenario={api.meta.scenario} />
+          <PnlStep r={api.result} n={stepCount + 2} />
+          <RoiStep r={api.result} n={stepCount + 3} />
+          <CostPerEmployeeStep r={api.result} n={stepCount + 4} />
         </div>
       </div>
+
+      <ResultCards r={api.result} />
+      <Footnotes r={api.result} company={api.data.company.name} staffLine={staffSummary(api.inputs)} />
 
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen} title="Edit history" description="Every change to this calculator, newest first.">
         {api.data.edits.length === 0 ? (

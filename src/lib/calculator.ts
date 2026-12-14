@@ -1,22 +1,18 @@
 /*
-  TechJays ROI / P&L calculator: pure functions, no I/O.
+  TechJays ROI calculator: pure functions, no I/O.
   Runs in the browser on every keystroke and on the server when a result is saved.
 
-  ┌─────────────────────────────────────────────────────────────────────────┐
-  │ CHECK AGAINST reference-calculator.html                                 │
-  │ The reference calculator was not available when this was written. The   │
-  │ rules below come from the product brief:                                │
-  │  • hard savings only from hires avoided = min(people freed,             │
-  │    staff × 12-month growth)                                             │
-  │  • 1,800 productive hours, $46.89 cost per hour worked (settings)       │
-  │  • year 1 = 62.5% of a full year (3 months build, 3 at 50%, 6 at full)  │
-  │  • running cost = % of price per year; 3-year ROI; NPV; payback by month │
-  │  • discovery inputs replace time-on-task share, bookings per rep and    │
-  │    bid share                                                            │
-  │ Use-case rows B1–B10, their pitch membership and the time-on-task       │
-  │ shares are our reading of the brief: compare them line by line with the │
-  │ reference and adjust USE_CASES / DEFAULT_SETTINGS if they differ.       │
-  └─────────────────────────────────────────────────────────────────────────┘
+  Follows the reference "how the ROI is calculated" sheet:
+   • hours saved   = staff × work hours a year × time on the task × AI time cut × safety cut
+   • people        = hours saved ÷ work hours a year
+   • saved a year  = people × cost per employee (cost per hour × work hours a year)
+   • new revenue   = sales people × sales per person × share won by bidding × win-rate lift × safety cut
+   • profit        = new revenue × profit margin
+   • annual value  = cost savings + profit on new revenue
+   • year-1 value  = annual value × (12 − months to go live) ÷ 12
+   • year-1 profit = year-1 value − TechJays price;  net ROI = year-1 profit ÷ price
+   • payback       = months to go live + price ÷ (annual value ÷ 12)
+  Discovery inputs from the call replace the matching assumptions.
 */
 import type { DeptKey, PitchKey, Scenario } from "./fields";
 
@@ -29,22 +25,24 @@ import type { DeptKey, PitchKey, Scenario } from "./fields";
  * these defaults apply and are shown as assumptions.
  */
 export const DEFAULT_SETTINGS = {
+  // Public facts (US Bureau of Labor Statistics; 40 hours × 52 weeks).
   cost_per_hour: 46.89,
-  productive_hours: 1800,
-  cost_per_hire: 5475,
+  work_hours_year: 2080,
+  // TechJays facts: time cut by AI per task type.
   cut_estimating: 0.7,
   cut_win_rate: 0.27,
   cut_reporting: 0.8,
-  cut_documents: 0.727,
+  cut_documents: 8 / 11, // (11 − 3) ÷ 11 = 72.7%
+  // Assumptions, to replace with facts.
   cut_default: 0.4,
+  safety_cut: 0.6,
+  months_to_live: 3,
   bookings_per_rep: 1_200_000,
   bid_share: 0.5,
   gross_margin: 0.3,
-  running_cost_pct: 0.2,
-  discount_rate: 0.1,
-  // Share of a department's time spent on each task (time-on-task).
+  // Share of a department's time spent on each task (time on task).
   share_estimating: 0.6,
-  share_proposals: 0.15,
+  share_proposals: 0.25,
   share_coordination: 0.3,
   share_invoicing: 0.35,
   share_reporting: 0.2,
@@ -52,10 +50,46 @@ export const DEFAULT_SETTINGS = {
   share_hr_admin: 0.25,
   share_dispatch: 0.15,
   share_site_rollup: 0.05,
-  // Multiplier on every cut for the low and high scenarios (base = 1).
+  // Multiplier on every AI time cut for the low and high scenarios (base = 1).
   scenario_low: 0.75,
   scenario_high: 1.15,
+  // No longer used by the maths; kept so older saved settings still load.
+  productive_hours: 1800,
+  cost_per_hire: 5475,
+  running_cost_pct: 0.2,
+  discount_rate: 0.1,
 } as const;
+
+/** Where each setting comes from, for colouring: public fact, TechJays fact or assumption. */
+export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumption"> = {
+  cost_per_hour: "public",
+  work_hours_year: "public",
+  cut_estimating: "techjays",
+  cut_win_rate: "techjays",
+  cut_reporting: "techjays",
+  cut_documents: "techjays",
+  cut_default: "assumption",
+  safety_cut: "assumption",
+  months_to_live: "techjays",
+  bookings_per_rep: "assumption",
+  bid_share: "assumption",
+  gross_margin: "assumption",
+  share_estimating: "assumption",
+  share_proposals: "assumption",
+  share_coordination: "assumption",
+  share_invoicing: "assumption",
+  share_reporting: "assumption",
+  share_service_inbox: "assumption",
+  share_hr_admin: "assumption",
+  share_dispatch: "assumption",
+  share_site_rollup: "assumption",
+  scenario_low: "assumption",
+  scenario_high: "assumption",
+  productive_hours: "assumption",
+  cost_per_hire: "assumption",
+  running_cost_pct: "assumption",
+  discount_rate: "assumption",
+};
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;
 export type Settings = Record<SettingKey, number>;
@@ -88,7 +122,7 @@ export interface UseCase {
 export const USE_CASES: UseCase[] = [
   { id: "B1", name: "Estimate turnaround", dept: "dept_estimating", cut: "cut_estimating", share: "share_estimating", pitches: ["C1", "C3"] },
   { id: "B2", name: "Win-rate lift", dept: "dept_sales", upside: true, pitches: ["C1"] },
-  { id: "B3", name: "Proposals and documents", dept: "dept_sales", cut: "cut_documents", share: "share_proposals", pitches: ["C1", "C3"] },
+  { id: "B3", name: "Proposals and documents", dept: "dept_admin", cut: "cut_documents", share: "share_proposals", pitches: ["C1", "C3"] },
   { id: "B4", name: "Project coordination", dept: "dept_admin", cut: "cut_default", share: "share_coordination", pitches: ["C2", "C4"] },
   { id: "B5", name: "Invoicing and AP / AR", dept: "dept_finance", cut: "cut_default", share: "share_invoicing", pitches: ["C2"] },
   { id: "B6", name: "Management reporting", dept: "dept_finance", cut: "cut_reporting", share: "share_reporting", pitches: ["C2", "C4"] },
@@ -129,223 +163,151 @@ export interface OutputRow {
   id: string;
   name: string;
   dept: DeptKey;
+  kind: "hours" | "revenue";
   inPitch: boolean;
-  hoursFreed: number;
-  peopleFreed: number;
-  hiresPlanned: number;
-  hiresAvoided: number;
-  hardPerYear: number;
-  upsidePerYear: number;
-  /** Which inputs drove the row: "discovery" when the AE's numbers replaced assumptions. */
+  /** "discovery" when the AE's call numbers replaced assumptions; "missing" when there is nothing to count. */
   basis: "discovery" | "assumption" | "missing";
-}
-
-export interface PnlYear {
-  year: 0 | 1 | 2 | 3;
-  hardSavings: number;
-  price: number;
-  runningCost: number;
-  netCashFlow: number;
-  cumulative: number;
-  revenueUpside: number;
-  netWithUpside: number;
+  staff: number;
+  /** AI time cut after the scenario multiplier (hours rows) or win-rate lift (revenue row). */
+  ai: number;
+  safety: number;
+  // Hours rows.
+  share: number;
+  hoursSaved: number;
+  people: number;
+  savedPerYear: number;
+  // Revenue row.
+  perPerson: number;
+  bidShare: number;
+  newRevenue: number;
+  margin: number;
+  profitPerYear: number;
+  // Discovery values used instead of assumptions.
+  estimates: number | null;
+  minutes: number | null;
+  jobValue: number | null;
+  winNow: number | null;
+  winTarget: number | null;
 }
 
 export interface CalcResult {
+  version: 2;
   rows: OutputRow[];
-  pnl: PnlYear[];
-  totals: {
-    hoursFreed: number;
-    peopleFreed: number;
-    hiresPlanned: number;
-    hiresAvoided: number;
-    hardPerYear: number;
-    upsidePerYear: number;
-  };
-  /** Headline: 3-year net value from hard savings only (sum of net cash flow, years 0–3). */
-  netValue3y: number;
-  netValue3yWithUpside: number;
-  roi3y: number | null;
+  hoursYear: number;
+  costPerHour: number;
+  costPerEmployee: number;
+  safety: number;
+  costSavings: number;
+  newRevenue: number;
+  profitNewRevenue: number;
+  annualValue: number;
+  monthsToLive: number;
+  year1Value: number;
+  price: number;
+  year1Profit: number;
+  /** Year-1 profit ÷ price. Null without a price. */
+  roiYear1: number | null;
+  monthlyValue: number;
+  /** Months to go live + months of value that repay the price. Null with no value. */
   paybackMonths: number | null;
-  ebitdaYear1: number;
-  npv: number;
-  /** People freed beyond hires avoided: real capacity, deliberately not counted as savings. */
-  capacityNotCounted: { people: number; value: number };
-  /** Settings the result leaned on, so the UI can tag them as assumptions. */
-  usedAssumptions: SettingKey[];
-}
-
-/** Share of a full year's savings realised in year 1: 3 months build, 3 at 50%, 6 at full. */
-export const YEAR1_RAMP = (3 * 0 + 3 * 0.5 + 6 * 1) / 12; // 0.625
-
-/** Savings ramp for month m (1-based) after signing. */
-export function rampForMonth(m: number): number {
-  if (m <= 3) return 0;
-  if (m <= 6) return 0.5;
-  return 1;
+  /** Settings the ticked areas used, so the UI can tag the assumptions. */
+  usedSettings: SettingKey[];
 }
 
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const has = (v: number | null | undefined) => typeof v === "number" && Number.isFinite(v);
+const has = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
 export function calculate(p: CalcParams): CalcResult {
   const { inputs, settings: s, price } = p;
   const selected = new Set(selectedAreas(p.areas, p.pitch));
   const scen = p.scenario === "low" ? s.scenario_low : p.scenario === "high" ? s.scenario_high : 1;
-  const used = new Set<SettingKey>(["productive_hours", "cost_per_hour", "running_cost_pct", "discount_rate"]);
+  const used = new Set<SettingKey>(["cost_per_hour", "work_hours_year", "safety_cut", "months_to_live"]);
   if (p.scenario !== "base") used.add(p.scenario === "low" ? "scenario_low" : "scenario_high");
 
-  const growth = n(inputs.growth_12m_pct) / 100;
-  const hourValue = s.productive_hours * s.cost_per_hour; // cost of one person-year of work
+  const hoursYear = s.work_hours_year;
+  const costPerEmployee = s.cost_per_hour * hoursYear;
+  const safety = s.safety_cut;
 
-  // Discovery inputs that replace assumptions.
-  const estimates = inputs.estimates_per_year;
-  const minutes = inputs.minutes_per_estimate;
-  const hasEstimating = has(estimates) && has(minutes);
-  const winNow = inputs.win_rate_pct;
-  const winTarget = inputs.target_win_rate_pct;
-  const jobValue = inputs.avg_job_value;
+  const estimates = has(inputs.estimates_per_year) ? inputs.estimates_per_year : null;
+  const minutes = has(inputs.minutes_per_estimate) ? inputs.minutes_per_estimate : null;
+  const jobValue = has(inputs.avg_job_value) ? inputs.avg_job_value : null;
+  const winNow = has(inputs.win_rate_pct) ? inputs.win_rate_pct : null;
+  const winTarget = has(inputs.target_win_rate_pct) ? inputs.target_win_rate_pct : null;
 
-  // 1) Hours freed per use case.
-  const raw = USE_CASES.map((u) => {
+  const rows: OutputRow[] = USE_CASES.map((u) => {
     const staff = n(inputs[u.dept]);
-    // Only rows in the selected pitch affect the result, so only they list assumptions.
-    const inPitchRow = selected.has(u.id);
-    const note = (...keys: SettingKey[]) => inPitchRow && keys.forEach((k) => used.add(k));
-    let hoursFreed = 0;
-    let upsidePerYear = 0;
-    let basis: OutputRow["basis"] = "assumption";
+    const on = selected.has(u.id);
+    const note = (...keys: SettingKey[]) => on && keys.forEach((k) => used.add(k));
+    const row: OutputRow = {
+      id: u.id, name: u.name, dept: u.dept, kind: u.upside ? "revenue" : "hours", inPitch: on, basis: "assumption",
+      staff, ai: 0, safety, share: 0, hoursSaved: 0, people: 0, savedPerYear: 0,
+      perPerson: 0, bidShare: 0, newRevenue: 0, margin: s.gross_margin, profitPerYear: 0,
+      estimates: null, minutes: null, jobValue: null, winNow: null, winTarget: null,
+    };
 
     if (u.upside) {
-      // B2: extra gross profit from winning more of the work already bid on.
-      if (has(estimates) && has(jobValue) && has(winNow)) {
-        const now = n(winNow) / 100;
-        const target = has(winTarget) ? n(winTarget) / 100 : Math.min(1, now * (1 + s.cut_win_rate * scen));
-        if (!has(winTarget)) note("cut_win_rate");
-        const lift = Math.max(0, target - now);
-        upsidePerYear = n(estimates) * n(jobValue) * lift * s.gross_margin;
-        basis = "discovery";
+      row.ai = Math.min(1, s.cut_win_rate * scen);
+      if (estimates != null && jobValue != null && winNow != null) {
+        // From the call: bids a year × job value × points of win rate gained.
+        const now = winNow / 100;
+        const target = winTarget != null ? winTarget / 100 : Math.min(1, now * (1 + row.ai * safety));
+        if (winTarget == null) note("cut_win_rate");
+        Object.assign(row, { basis: "discovery", estimates, jobValue, winNow, winTarget });
+        row.newRevenue = estimates * jobValue * Math.max(0, target - now);
       } else if (staff > 0) {
-        // No discovery yet: bookings per rep × share won through bids × win-rate lift.
-        upsidePerYear = staff * s.bookings_per_rep * s.bid_share * s.cut_win_rate * scen * s.gross_margin;
+        row.perPerson = s.bookings_per_rep;
+        row.bidShare = s.bid_share;
+        row.newRevenue = staff * s.bookings_per_rep * s.bid_share * row.ai * safety;
         note("bookings_per_rep", "bid_share", "cut_win_rate");
-      } else {
-        basis = "missing";
-      }
-      if (basis !== "missing") note("gross_margin");
+      } else row.basis = "missing";
+      if (row.basis !== "missing") note("gross_margin");
+      row.profitPerYear = row.newRevenue * s.gross_margin;
     } else {
-      const cut = Math.min(1, s[u.cut!] * scen);
+      row.ai = Math.min(1, s[u.cut!] * scen);
       note(u.cut!);
-      if (u.id === "B1" && hasEstimating) {
-        // Real time on task replaces staff × hours × share.
-        hoursFreed = ((n(estimates) * n(minutes)) / 60) * cut;
-        basis = "discovery";
+      if (u.id === "B1" && estimates != null && minutes != null) {
+        // From the call: real hours spent estimating replace staff × hours × share.
+        Object.assign(row, { basis: "discovery", estimates, minutes });
+        row.hoursSaved = ((estimates * minutes) / 60) * row.ai * safety;
       } else if (staff > 0) {
-        hoursFreed = staff * s.productive_hours * s[u.share!] * cut;
+        row.share = s[u.share!];
+        row.hoursSaved = staff * hoursYear * row.share * row.ai * safety;
         note(u.share!);
-      } else {
-        basis = "missing";
-      }
+      } else row.basis = "missing";
+      row.people = hoursYear > 0 ? row.hoursSaved / hoursYear : 0;
+      row.savedPerYear = row.people * costPerEmployee;
     }
-    return { u, hoursFreed, peopleFreed: hoursFreed / s.productive_hours, upsidePerYear, basis };
+    return row;
   });
 
-  // 2) Hires avoided, per department: never more than the hires growth would need.
-  //    Only rows in the selected pitch count toward savings.
-  const rows: OutputRow[] = raw.map((r) => ({
-    id: r.u.id,
-    name: r.u.name,
-    dept: r.u.dept,
-    inPitch: selected.has(r.u.id),
-    hoursFreed: r.hoursFreed,
-    peopleFreed: r.peopleFreed,
-    hiresPlanned: 0,
-    hiresAvoided: 0,
-    hardPerYear: 0,
-    upsidePerYear: r.upsidePerYear,
-    basis: r.basis,
-  }));
-
-  const depts = Array.from(new Set(rows.map((r) => r.dept)));
-  for (const d of depts) {
-    const dRows = rows.filter((r) => r.dept === d);
-    const planned = n(inputs[d]) * growth;
-    const freedInPitch = dRows.filter((r) => r.inPitch).reduce((a, r) => a + r.peopleFreed, 0);
-    const avoided = Math.min(freedInPitch, planned);
-    for (const r of dRows) {
-      r.hiresPlanned = planned; // department-level figure, shown on each of its rows
-      if (r.inPitch && freedInPitch > 0) {
-        r.hiresAvoided = avoided * (r.peopleFreed / freedInPitch);
-        r.hardPerYear = r.hiresAvoided * (hourValue + s.cost_per_hire);
-      }
-    }
-  }
-  used.add("cost_per_hire");
-
-  const inPitch = rows.filter((r) => r.inPitch);
-  const sum = (k: keyof OutputRow, list = inPitch) => list.reduce((a, r) => a + (r[k] as number), 0);
-  // Hires planned in the departments the pitch touches (each department counted once).
-  const pitchDepts = Array.from(new Set(inPitch.map((r) => r.dept)));
-  const deptPlanned = pitchDepts.reduce((a, d) => a + n(inputs[d]) * growth, 0);
-
-  const totals = {
-    hoursFreed: sum("hoursFreed"),
-    peopleFreed: sum("peopleFreed"),
-    hiresPlanned: deptPlanned,
-    hiresAvoided: sum("hiresAvoided"),
-    hardPerYear: sum("hardPerYear"),
-    upsidePerYear: sum("upsidePerYear"),
-  };
-
-  // 3) Three-year P&L.
-  const running = price * s.running_cost_pct;
-  const ramp = [0, YEAR1_RAMP, 1, 1];
-  let cum = 0;
-  let cumUp = 0;
-  const pnl: PnlYear[] = ([0, 1, 2, 3] as const).map((year) => {
-    const hard = totals.hardPerYear * ramp[year];
-    const up = totals.upsidePerYear * ramp[year];
-    const pr = year === 0 ? price : 0;
-    const run = year === 0 ? 0 : running;
-    const net = hard - pr - run;
-    cum += net;
-    cumUp += net + up;
-    return { year, hardSavings: hard, price: pr, runningCost: run, netCashFlow: net, cumulative: cum, revenueUpside: up, netWithUpside: net + up };
-  });
-
-  const totalCost = price + running * 3;
-  const totalHard = pnl.reduce((a, y) => a + y.hardSavings, 0);
-  const roi3y = totalCost > 0 ? (totalHard - totalCost) / totalCost : null;
-  const npv = pnl.reduce((a, y) => a + y.netCashFlow / Math.pow(1 + s.discount_rate, y.year), 0);
-
-  // Payback: first month where cumulative hard savings cover price + running cost so far.
-  let paybackMonths: number | null = null;
-  if (totals.hardPerYear > 0) {
-    let c = -price;
-    for (let m = 1; m <= 120; m++) {
-      c += (totals.hardPerYear / 12) * rampForMonth(m) - running / 12;
-      if (c >= 0) {
-        paybackMonths = m;
-        break;
-      }
-    }
-  }
-
-  const peopleNotCounted = Math.max(0, totals.peopleFreed - totals.hiresAvoided);
+  const on = rows.filter((r) => r.inPitch);
+  const costSavings = on.reduce((a, r) => a + r.savedPerYear, 0);
+  const newRevenue = on.reduce((a, r) => a + r.newRevenue, 0);
+  const profitNewRevenue = on.reduce((a, r) => a + r.profitPerYear, 0);
+  const annualValue = costSavings + profitNewRevenue;
+  const monthsToLive = Math.min(12, Math.max(0, s.months_to_live));
+  const year1Value = (annualValue * (12 - monthsToLive)) / 12;
+  const year1Profit = year1Value - price;
+  const monthlyValue = annualValue / 12;
 
   return {
+    version: 2,
     rows,
-    pnl,
-    totals,
-    netValue3y: cum,
-    netValue3yWithUpside: cumUp,
-    roi3y,
-    paybackMonths,
-    // Year-1 EBITDA impact: savings less running cost. The TechJays price is treated
-    // as a one-off build cost (year 0) and sits outside EBITDA.
-    ebitdaYear1: pnl[1].hardSavings - pnl[1].runningCost,
-    npv,
-    capacityNotCounted: { people: peopleNotCounted, value: peopleNotCounted * hourValue },
-    usedAssumptions: Array.from(used),
+    hoursYear,
+    costPerHour: s.cost_per_hour,
+    costPerEmployee,
+    safety,
+    costSavings,
+    newRevenue,
+    profitNewRevenue,
+    annualValue,
+    monthsToLive,
+    year1Value,
+    price,
+    year1Profit,
+    roiYear1: price > 0 ? year1Profit / price : null,
+    monthlyValue,
+    paybackMonths: monthlyValue > 0 ? monthsToLive + price / monthlyValue : null,
+    usedSettings: Array.from(used),
   };
 }
