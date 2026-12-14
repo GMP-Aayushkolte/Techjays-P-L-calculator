@@ -73,11 +73,21 @@ npm run build
 
 ### 5. Deploy
 
-**Vercel (recommended):** import the repo, add the environment variables above, deploy. The lookup route allows up to 120 seconds (`maxDuration`) because n8n answers only after Apollo and MoltSets return. Vercel's Hobby plan caps functions at 60 seconds, so use Pro or keep n8n fast.
+The app needs a host that runs Next.js server code (the `/api` routes keep the n8n URL and secret off the browser, and middleware handles sign-in). A static-only host such as GitHub Pages can't run it.
 
-Any Node 20+ host works too: `npm run build && npm start`.
+**Netlify (recommended):**
 
-After deploying, add `https://YOUR-APP/auth/callback` to Supabase's redirect URLs.
+1. Netlify → **Add new site → Import an existing project → GitHub** → pick `Techjays-P-L-calculator`. `netlify.toml` already sets the build; Netlify applies its Next.js runtime automatically.
+2. **Site configuration → Environment variables:** add every variable from step 3. Set `NEXT_PUBLIC_SITE_URL` to the Netlify URL, e.g. `https://techjays-roi.netlify.app`.
+3. Deploy. Each push to `main` redeploys.
+4. In Supabase → Authentication → URL Configuration, set the Site URL to the Netlify URL and add `https://YOUR-SITE.netlify.app/auth/callback` to the redirect URLs.
+5. Optional: add a custom domain under **Domain management**, then update `NEXT_PUBLIC_SITE_URL` and the Supabase URLs to match.
+
+**Time limit:** `/api/lookup` waits for the n8n workflow, which answers only after Apollo and MoltSets return. Netlify caps how long a server request can run, and the cap depends on your plan, so check it. If lookups time out, raise the limit or make the n8n workflow answer sooner.
+
+**Vercel** also works: import the repo and add the same variables. The lookup route asks for up to 120 seconds (`maxDuration`); the Hobby plan allows 60.
+
+Any Node 20+ server works too: `npm run build && npm start`.
 
 ## Brand
 
