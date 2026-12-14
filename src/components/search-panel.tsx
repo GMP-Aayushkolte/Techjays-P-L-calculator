@@ -5,8 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Building2, Globe, Link2, Mail, MapPin, Search, Users, AlertTriangle, Info } from "lucide-react";
 import { LookupResults } from "@/components/lookup-results";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { SourceBadge } from "@/components/source-badge";
 import { cn, fmt, timeAgo } from "@/lib/utils";
 import { detectInput } from "@/lib/input-kind";
 
@@ -247,27 +245,12 @@ export function SearchPanel({
   );
 }
 
-/** One skeleton row per source while n8n works: never one big spinner. */
+/** Shown while n8n looks the prospect up. */
 function LookupProgress() {
-  const rows = [
-    { k: "apollo" as const, text: "Company enrichment" },
-    { k: "clay" as const, text: "Locations and growth (arrives after the dashboard opens)" },
-    { k: "moldsets" as const, text: "Company search by domain" },
-  ];
   return (
-    <div className="card" aria-live="polite">
-      <p className="section-label">Enriching</p>
-      <ul className="mt-4 space-y-4">
-        {rows.map((r) => (
-          <li key={r.k} className="flex items-center gap-4">
-            <SourceBadge kind={r.k} className="w-20 justify-center" />
-            <div className="flex-1">
-              <Skeleton className="h-3 w-2/3" />
-              <p className="mt-1.5 text-xs text-ink-muted">{r.text}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className="card flex items-center gap-3" role="status" aria-live="polite">
+      <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-line border-t-accent" />
+      <p className="font-heading text-base font-bold text-ink">Searching…</p>
     </div>
   );
 }
