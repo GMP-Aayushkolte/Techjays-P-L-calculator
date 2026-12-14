@@ -10,8 +10,13 @@
    • profit        = new revenue × profit margin
    • annual value  = cost savings + profit on new revenue
    • year-1 value  = annual value × (12 − months to go live) ÷ 12
-   • year-1 profit = year-1 value − TechJays price;  net ROI = year-1 profit ÷ price
-   • payback       = months to go live + price ÷ (annual value ÷ 12)
+   Full cost (what a CFO counts):
+   • one-time cost = TechJays price + the prospect's team time (internal hours × cost per hour)
+   • running cost  = price × running_cost_pct a year (licence, support, hosting), from go-live
+   • year-1 cost   = one-time cost + running cost × months live ÷ 12
+   • year-1 profit = year-1 value − year-1 cost;  net ROI = year-1 profit ÷ year-1 cost
+   • payback       = months to go live + one-time cost ÷ (value per month − running cost per month)
+   3-year view: years 2 and 3 count the full annual value and the full running cost.
   Discovery inputs from the call replace the matching assumptions.
 
   Credibility caps, so a CXO never sees a number they would dismiss:
@@ -63,10 +68,12 @@ export const DEFAULT_SETTINGS = {
   cap_dept_share: 0.3,
   cap_upside_ratio: 1,
   roi_flag: 20,
+  // Full cost: yearly running cost as a share of the price, and the prospect's team time to set it up.
+  running_cost_pct: 0.2,
+  internal_hours: 200,
   // No longer used by the maths; kept so older saved settings still load.
   productive_hours: 1800,
   cost_per_hire: 5475,
-  running_cost_pct: 0.2,
   discount_rate: 0.1,
 } as const;
 
@@ -101,6 +108,7 @@ export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumptio
   productive_hours: "assumption",
   cost_per_hire: "assumption",
   running_cost_pct: "assumption",
+  internal_hours: "assumption",
   discount_rate: "assumption",
 };
 
@@ -226,18 +234,43 @@ export interface CalcResult {
   monthsToLive: number;
   year1Value: number;
   price: number;
+  /** The prospect's own team time to set it up: internal hours × cost per hour. */
+  internalHours: number;
+  internalCost: number;
+  /** Price + team time. */
+  oneTimeCost: number;
+  /** Licence, support and hosting for a full year: price × running_cost_pct. */
+  runningCostYear: number;
+  /** One-time cost + running cost for the months live in year 1. */
+  year1Cost: number;
+  /** Year-1 value − year-1 cost. */
   year1Profit: number;
-  /** Year-1 profit ÷ price. Null without a price. */
+  /** Year-1 profit ÷ year-1 cost. Null without a cost. */
   roiYear1: number | null;
   monthlyValue: number;
-  /** Months to go live + months of value that repay the price. Null with no value. */
+  /** Months to go live + months of net value that repay the one-time cost. Null if it never pays back. */
   paybackMonths: number | null;
+  /** Years 1–3: value, cost, net and running total. */
+  years: YearLine[];
+  threeYearValue: number;
+  threeYearCost: number;
+  threeYearNet: number;
+  /** 3-year net ÷ 3-year cost. */
+  roi3y: number | null;
   /** Settings the ticked areas used, so the UI can tag the assumptions. */
   usedSettings: SettingKey[];
   /** Caps that lowered a value, in plain words. */
   caps: CapNote[];
   /** Warnings for the AE: the result would not survive a CFO's first question. */
   flags: string[];
+}
+
+export interface YearLine {
+  year: 1 | 2 | 3;
+  value: number;
+  cost: number;
+  net: number;
+  cumulative: number;
 }
 
 export interface CapNote {
@@ -366,9 +399,29 @@ export function calculate(p: CalcParams): CalcResult {
   const annualValue = costSavings + profitNewRevenue;
   const monthsToLive = Math.min(12, Math.max(0, s.months_to_live));
   const year1Value = (annualValue * (12 - monthsToLive)) / 12;
-  const year1Profit = year1Value - price;
+  const monthsLive = 12 - monthsToLive;
+  const internalHours = Math.max(0, s.internal_hours);
+  const internalCost = internalHours * s.cost_per_hour;
+  const oneTimeCost = price + internalCost;
+  const runningCostYear = price * Math.max(0, s.running_cost_pct);
+  const year1Cost = oneTimeCost + (runningCostYear * monthsLive) / 12;
+  const year1Profit = year1Value - year1Cost;
   const monthlyValue = annualValue / 12;
-  const roiYear1 = price > 0 ? year1Profit / price : null;
+  const monthlyNet = monthlyValue - runningCostYear / 12;
+  const roiYear1 = year1Cost > 0 ? year1Profit / year1Cost : null;
+  used.add("running_cost_pct");
+  used.add("internal_hours");
+
+  const years: YearLine[] = [];
+  let cumulative = 0;
+  for (const y of [1, 2, 3] as const) {
+    const value = y === 1 ? year1Value : annualValue;
+    const cost = y === 1 ? year1Cost : runningCostYear;
+    cumulative += value - cost;
+    years.push({ year: y, value, cost, net: value - cost, cumulative });
+  }
+  const threeYearValue = years.reduce((a, y) => a + y.value, 0);
+  const threeYearCost = years.reduce((a, y) => a + y.cost, 0);
   if (roiYear1 != null && roiYear1 > s.roi_flag) {
     used.add("roi_flag");
     flags.push(
@@ -391,10 +444,20 @@ export function calculate(p: CalcParams): CalcResult {
     monthsToLive,
     year1Value,
     price,
+    internalHours,
+    internalCost,
+    oneTimeCost,
+    runningCostYear,
+    year1Cost,
     year1Profit,
     roiYear1,
     monthlyValue,
-    paybackMonths: monthlyValue > 0 ? monthsToLive + price / monthlyValue : null,
+    paybackMonths: monthlyNet > 0 ? monthsToLive + oneTimeCost / monthlyNet : null,
+    years,
+    threeYearValue,
+    threeYearCost,
+    threeYearNet: threeYearValue - threeYearCost,
+    roi3y: threeYearCost > 0 ? (threeYearValue - threeYearCost) / threeYearCost : null,
     usedSettings: Array.from(used),
     caps,
     flags,

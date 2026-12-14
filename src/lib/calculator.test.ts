@@ -42,7 +42,8 @@ describe("matches the reference sheet for GPRS", () => {
     expect(b2.newRevenue).toBeCloseTo(5_734_800, 0);
     expect(b2.profitPerYear).toBeCloseTo(1_720_440, 0);
   });
-  it("adds up to the P&L, ROI and payback", () => {
+  it("adds up to the P&L, ROI and payback (reference sheet: price only)", () => {
+    const r = calculate({ ...base, settings: { ...s, running_cost_pct: 0, internal_hours: 0 } });
     expect(r.costSavings / 1e6).toBeCloseTo(1.89, 2);
     expect(r.annualValue / 1e6).toBeCloseTo(3.62, 2);
     expect(r.year1Value / 1e6).toBeCloseTo(2.71, 2);
@@ -149,5 +150,31 @@ describe("credibility caps", () => {
     expect(conservative.year1Profit).toBeLessThan(expected.year1Profit);
     expect(upside.year1Profit).toBeGreaterThan(expected.year1Profit);
     expect(expected.year1Profit).toBeCloseTo(calculate(base).year1Profit, 6);
+  });
+});
+
+describe("full cost and 3 years", () => {
+  const r = calculate(base);
+  it("year-1 cost = price + team time + running cost for the months live", () => {
+    expect(r.internalCost).toBeCloseTo(200 * 46.89, 6); // $9,378
+    expect(r.runningCostYear).toBe(40_000); // 20% of $200k
+    expect(r.year1Cost).toBeCloseTo(200_000 + 9_378 + 40_000 * 9 / 12, 6); // $239,378
+    expect(r.year1Profit).toBeCloseTo(r.year1Value - r.year1Cost, 6);
+    expect(r.roiYear1!).toBeCloseTo(r.year1Profit / r.year1Cost, 6);
+  });
+  it("payback repays the one-time cost from value net of running cost", () => {
+    expect(r.paybackMonths!).toBeCloseTo(3 + 209_378 / (r.annualValue / 12 - 40_000 / 12), 6);
+  });
+  it("years 2 and 3 count full value and full running cost", () => {
+    expect(r.years.map((y) => y.year)).toEqual([1, 2, 3]);
+    expect(r.years[1].value).toBeCloseTo(r.annualValue, 6);
+    expect(r.years[1].cost).toBe(40_000);
+    expect(r.years[2].cumulative).toBeCloseTo(r.threeYearNet, 6);
+    expect(r.threeYearNet).toBeCloseTo(r.year1Profit + 2 * (r.annualValue - 40_000), 6);
+    expect(r.roi3y!).toBeCloseTo(r.threeYearNet / r.threeYearCost, 6);
+  });
+  it("never pays back when running cost eats the value", () => {
+    const x = calculate({ ...base, inputs: { dept_estimating: 1 }, areas: ["B1"] });
+    expect(x.paybackMonths).toBeNull();
   });
 });

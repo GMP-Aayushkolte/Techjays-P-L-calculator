@@ -32,14 +32,15 @@ export const SETTING_LABEL: Record<string, string> = {
   roi_flag: "Flag a year-1 ROI above",
   productive_hours: "Productive hours a year (no longer used)",
   cost_per_hire: "Cost per hire (no longer used)",
-  running_cost_pct: "Running cost (no longer used)",
+  running_cost_pct: "Running cost a year (licence, support, hosting), % of price",
+  internal_hours: "Prospect's team time to set it up",
   discount_rate: "Discount rate (no longer used)",
 };
 
 export function formatSetting(key: string, value: number, unit?: string | null) {
   if (key === "cost_per_hour") return `$${value.toFixed(2)}`;
   if (unit === "USD" || key === "cost_per_hire" || key === "bookings_per_rep") return fmt.usd(value);
-  if (unit === "h/yr" || key === "productive_hours" || key === "work_hours_year") return `${fmt.int(value)} h`;
+  if (unit === "h/yr" || key === "productive_hours" || key === "work_hours_year" || key === "internal_hours") return `${fmt.int(value)} h`;
   if (key === "months_to_live") return `${value} months`;
   if (key === "roi_flag") return `${value}×`;
   if (key === "cap_upside_ratio") return `${value}× cost savings`;
@@ -521,7 +522,7 @@ export function PnlStep({ r, n }: { r: CalcResult; n: number }) {
         <Op>=</Op>
         <Chip v={k(r.year1Value)} label="year-1 value" tone="result" />
         <Op>−</Op>
-        <Chip v={k(r.price)} label="TechJays price" tone="assumption" edit={e.price(r.price)} />
+        <Chip v={k(r.year1Cost)} label="year-1 cost (full)" tone="result" />
         <Op>=</Op>
         <Chip v={k(r.year1Profit)} label="year-1 profit impact" tone="final" />
       </Chain>
@@ -536,19 +537,96 @@ export function RoiStep({ r, n }: { r: CalcResult; n: number }) {
       <Chain>
         <Chip v={k(r.year1Profit)} label="year-1 profit" tone="result" />
         <Op>÷</Op>
-        <Chip v={k(r.price)} label="price" tone="assumption" edit={e.price(r.price)} />
+        <Chip v={k(r.year1Cost)} label="year-1 cost" tone="result" />
         <Op>=</Op>
         <Chip v={r.roiYear1 == null ? "–" : `${fmt.one(r.roiYear1)}×`} label="net ROI, year 1" tone="final" />
       </Chain>
       <Chain>
         <Chip v={r.monthsToLive} label="months to go live" tone={e.tone("months_to_live")} edit={e.setting("months_to_live", r.monthsToLive, "num")} />
         <Op>+</Op>
-        <Chip v={k(r.price)} label="price" tone="assumption" edit={e.price(r.price)} />
+        <Chip v={k(r.oneTimeCost)} label="one-time cost" tone="result" />
         <Op>÷</Op>
-        <Chip v={k(r.monthlyValue)} label="value per month" tone="result" />
+        <Chip v={k(r.monthlyValue - r.runningCostYear / 12)} label="value a month, after running cost" tone="result" />
         <Op>=</Op>
         <Chip v={r.paybackMonths == null ? "–" : `${fmt.one(r.paybackMonths)} mo`} label="payback" tone="final" />
       </Chain>
+    </Step>
+  );
+}
+
+/** The full cost a CFO counts: price, the prospect's own team time, and the yearly running cost. */
+export function CostStep({ r, n }: { r: CalcResult; n: number }) {
+  const e = useEdits();
+  const pctRun = r.price > 0 ? r.runningCostYear / r.price : 0;
+  const live = 12 - r.monthsToLive;
+  return (
+    <Step n={n} title="The full cost">
+      <Chain>
+        <Chip v={k(r.price)} label="TechJays price" tone="assumption" edit={e.price(r.price)} />
+        <Op>+</Op>
+        <Chip v={`${fmt.int(r.internalHours)} h`} label="prospect team time" tone={e.tone("internal_hours")} edit={e.setting("internal_hours", r.internalHours, "num")} />
+        <Op>×</Op>
+        <Chip v={`$${r.costPerHour.toFixed(2)}`} label="cost per hour" tone={e.tone("cost_per_hour")} />
+        <Op>=</Op>
+        <Chip v={k(r.oneTimeCost)} label="one-time cost" tone="result" />
+      </Chain>
+      <Chain>
+        <Chip v={k(r.price)} label="price" tone="assumption" />
+        <Op>×</Op>
+        <Chip v={pct(pctRun)} label="running cost a year" tone={e.tone("running_cost_pct")} edit={e.setting("running_cost_pct", pctRun, "pct")} />
+        <Op>=</Op>
+        <Chip v={k(r.runningCostYear)} label="licence, support, hosting a year" tone="result" />
+        <Op>×</Op>
+        <Chip v={`${live} / 12`} label="months live in year 1" tone={e.tone("months_to_live")} />
+        <Op>+</Op>
+        <Chip v={k(r.oneTimeCost)} label="one-time cost" tone="result" />
+        <Op>=</Op>
+        <Chip v={k(r.year1Cost)} label="year-1 cost" tone="final" />
+      </Chain>
+    </Step>
+  );
+}
+
+/** Years 1–3 side by side, with the running total. */
+export function ThreeYearStep({ r, n }: { r: CalcResult; n: number }) {
+  return (
+    <Step n={n} title="Three years">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[420px] text-xs">
+          <thead>
+            <tr className="border-b border-line text-left text-ink-muted">
+              <th className="py-1 pr-2 font-medium" />
+              {r.years.map((y) => (
+                <th key={y.year} className="py-1 px-2 text-right font-medium">Year {y.year}</th>
+              ))}
+              <th className="py-1 pl-2 text-right font-semibold text-ink">3 years</th>
+            </tr>
+          </thead>
+          <tbody className="tnum">
+            <tr className="border-b border-line">
+              <td className="py-1 pr-2 text-ink-muted">Value</td>
+              {r.years.map((y) => <td key={y.year} className="py-1 px-2 text-right text-ink">{k(y.value)}</td>)}
+              <td className="py-1 pl-2 text-right font-semibold text-ink">{k(r.threeYearValue)}</td>
+            </tr>
+            <tr className="border-b border-line">
+              <td className="py-1 pr-2 text-ink-muted">Cost</td>
+              {r.years.map((y) => <td key={y.year} className="py-1 px-2 text-right text-ink">−{k(y.cost)}</td>)}
+              <td className="py-1 pl-2 text-right font-semibold text-ink">−{k(r.threeYearCost)}</td>
+            </tr>
+            <tr className="border-b border-line">
+              <td className="py-1 pr-2 font-semibold text-ink">Net</td>
+              {r.years.map((y) => <td key={y.year} className="py-1 px-2 text-right font-semibold text-ink">{k(y.net)}</td>)}
+              <td className="py-1 pl-2 text-right font-extrabold text-rose-600">{k(r.threeYearNet)}</td>
+            </tr>
+            <tr>
+              <td className="py-1 pr-2 text-ink-muted">Running total</td>
+              {r.years.map((y) => <td key={y.year} className="py-1 px-2 text-right text-ink-muted">{k(y.cumulative)}</td>)}
+              <td className="py-1 pl-2 text-right text-ink-muted">ROI {r.roi3y == null ? "–" : `${fmt.one(r.roi3y)}×`}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-ink-muted">Years 2 and 3 count the full annual value and only the running cost. No growth or price rises assumed.</p>
     </Step>
   );
 }
@@ -675,24 +753,24 @@ export function ResultCards({ r }: { r: CalcResult }) {
   const empty = r.annualValue === 0;
   const cards: { title: string; value: string; lines: string[]; hot?: boolean }[] = [
     {
-      title: "Cost savings a year",
-      value: k(r.costSavings),
-      lines: hoursRows.length ? hoursRows.map((x) => `+ ${stepTitle(x.id)} ${k(x.counted)} (${x.id})`) : ["No hours-saving areas ticked"],
-    },
-    {
       title: "Annual value",
       value: k(r.annualValue),
-      lines: [`= Cost savings ${k(r.costSavings)}`, `+ Profit on new revenue ${k(r.profitNewRevenue)}`, `(${k(r.newRevenue)} new revenue)`],
+      lines: [
+        `= Cost savings ${k(r.costSavings)}`,
+        ...hoursRows.slice(0, 3).map((x) => `  (${x.id} ${k(x.counted)})`),
+        `+ Profit on new revenue ${k(r.profitNewRevenue)}`,
+      ],
+    },
+    {
+      title: "Year-1 cost (full)",
+      value: k(r.year1Cost),
+      lines: [`= TechJays price ${k(r.price)}`, `+ team time ${k(r.internalCost)}`, `+ running cost ${k((r.runningCostYear * (12 - r.monthsToLive)) / 12)}`],
     },
     {
       title: "Year-1 profit impact",
       value: k(r.year1Profit),
       hot: true,
-      lines: [
-        `= Annual value ${k(r.annualValue)} × ${12 - r.monthsToLive}/12`,
-        `(first ${r.monthsToLive} months go on building it)`,
-        `− TechJays price ${k(r.price)}`,
-      ],
+      lines: [`= Annual value × ${12 - r.monthsToLive}/12 = ${k(r.year1Value)}`, `(first ${r.monthsToLive} months go on building it)`, `− year-1 cost ${k(r.year1Cost)}`],
     },
     {
       title: "Net ROI, year 1",
@@ -700,22 +778,27 @@ export function ResultCards({ r }: { r: CalcResult }) {
       lines:
         r.roiYear1 == null
           ? ["Enter the TechJays price"]
-          : [`= Year-1 profit ${k(r.year1Profit)}`, `÷ TechJays price ${k(r.price)}`, `Every $1 spent returns $${r.roiYear1.toFixed(2)} extra`],
+          : [`= Year-1 profit ${k(r.year1Profit)}`, `÷ year-1 cost ${k(r.year1Cost)}`, `Every $1 spent returns $${r.roiYear1.toFixed(2)} extra`],
     },
     {
       title: "Payback",
       value: r.paybackMonths == null ? "–" : `${fmt.one(r.paybackMonths)} mo`,
       lines:
         r.paybackMonths == null
-          ? ["No value yet"]
-          : [`= ${r.monthsToLive} months to go live`, `+ price ${k(r.price)} ÷ value per month`, `(${k(r.annualValue)} ÷ 12 = ${k(r.monthlyValue)} a month)`],
+          ? ["Value never covers the running cost"]
+          : [`= ${r.monthsToLive} months to go live`, `+ one-time cost ${k(r.oneTimeCost)}`, `÷ ${k(r.monthlyValue - r.runningCostYear / 12)} net value a month`],
+    },
+    {
+      title: "3-year net gain",
+      value: k(r.threeYearNet),
+      lines: [`= 3-year value ${k(r.threeYearValue)}`, `− 3-year cost ${k(r.threeYearCost)}`, `3-year ROI ${r.roi3y == null ? "–" : `${fmt.one(r.roi3y)}×`}`],
     },
   ];
   return (
     <section>
       <h2 className="font-heading text-lg font-extrabold text-ink">The results and how each one is calculated</h2>
       {empty && <p className="mt-1 text-sm text-ink-muted">No value yet: tick at least one area and make sure its staff count is filled in.</p>}
-      <div className="mt-2 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="mt-2 grid gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
         {cards.map((c) => (
           <div key={c.title} className={cn("rounded-card p-3.5 text-white", c.hot && !empty ? "bg-rose-500" : "bg-[#141414]")}>
             <p className={cn("font-heading text-2xl font-extrabold tnum", empty && "text-white/40")}>{empty ? "–" : c.value}</p>
@@ -745,6 +828,8 @@ export function Footnotes({ r, company, staffLine }: { r: CalcResult; company: s
     [String(r.safety), "Assumption: our safety cut; replace with TechJays' low-high results"],
     ["Time shares, $1.2M, 50%, 30%", "Assumptions: no fact source yet; replace with the prospect's numbers from the call"],
     [k(r.price), "TechJays price: the AE enters the real quote"],
+    [`${pct(r.price > 0 ? r.runningCostYear / r.price : 0)} a year`, "Running cost (licence, support, hosting) as a share of the price: assumption until TechJays confirms"],
+    [`${fmt.int(r.internalHours)} h`, "Prospect team time to set it up: assumption, confirm on the call"],
   ];
   return (
     <section className="space-y-3">

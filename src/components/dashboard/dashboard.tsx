@@ -26,6 +26,8 @@ import {
   PnlStep,
   ResultCards,
   CredibilityPanel,
+  CostStep,
+  ThreeYearStep,
   RoiStep,
   inputTone,
   staffSummary,
@@ -180,13 +182,15 @@ export function Dashboard({
             />
             {stepCount > 0 && (
               <>
-                <PnlStep r={api.result} n={stepCount + 2} />
-                <RoiStep r={api.result} n={stepCount + 3} />
+                <CostStep r={api.result} n={stepCount + 2} />
+                <PnlStep r={api.result} n={stepCount + 3} />
+                <RoiStep r={api.result} n={stepCount + 4} />
+                <ThreeYearStep r={api.result} n={stepCount + 5} />
               </>
             )}
             <CostPerEmployeeStep
               r={api.result}
-              n={stepCount > 0 ? stepCount + 4 : 2}
+              n={stepCount > 0 ? stepCount + 6 : 2}
             />
           </div>
         </div>
