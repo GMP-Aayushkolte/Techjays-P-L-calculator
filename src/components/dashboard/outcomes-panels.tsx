@@ -334,7 +334,7 @@ export function AreaSteps({ r, staffTone, scenario }: { r: CalcResult; staffTone
 }
 
 export function PnlStep({ r, n }: { r: CalcResult; n: number }) {
-  const hoursRows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
+  const hoursRows = r.rows.filter((x) => x.inPitch && x.kind === "hours" && x.basis !== "missing");
   return (
     <Step n={n} title="Add up the P&L">
       <Chain>
@@ -487,7 +487,7 @@ export function PctSources({ settings, company }: { settings: Record<string, num
 // ---------- Results -----------------------------------------------------------
 
 export function ResultCards({ r }: { r: CalcResult }) {
-  const hoursRows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
+  const hoursRows = r.rows.filter((x) => x.inPitch && x.kind === "hours" && x.basis !== "missing");
   const empty = r.annualValue === 0;
   const cards: { title: string; value: string; lines: string[]; hot?: boolean }[] = [
     {
