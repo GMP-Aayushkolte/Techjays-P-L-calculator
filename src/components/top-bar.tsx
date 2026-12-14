@@ -45,7 +45,7 @@ export function TopBar({ last }: { last: LastLookup | null }) {
           <span className="min-w-0">
             <span className="block truncate font-heading text-lg font-extrabold leading-tight md:text-xl">Prospect lookup &amp; ROI calculator</span>
             <span className="block truncate text-xs text-white/60 md:text-sm">
-              TechJays · Apollo, Clay &amp; MoltSets enrichment · 3-year P&amp;L · Powered by DRG
+              TechJays · Apollo, Clay &amp; MoltSets enrichment · Year-1 ROI &amp; payback · Powered by DRG
             </span>
           </span>
         </Link>
