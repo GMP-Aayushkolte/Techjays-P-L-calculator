@@ -57,6 +57,19 @@ export async function POST(req: Request) {
 
   // Anything else is a workflow failure. Spot provider limits so the AE knows why.
   const lower = text.toLowerCase();
+  // n8n answers 401/403 when the webhook's Header Auth credential does not match N8N_WEBHOOK_SECRET.
+  if (res.status === 401 || res.status === 403) {
+    return json(
+      {
+        status: "error",
+        kind: "workflow_error",
+        message:
+          "n8n refused the request: the secret on the Lookup Request webhook doesn't match N8N_WEBHOOK_SECRET in Netlify. Reselect the lookup credential on that node, save, and make sure the workflow is active.",
+        cached: await cachedSession(supabase, detected.domain),
+      },
+      502,
+    );
+  }
   const limited = res.status === 429 || res.status === 402 || /rate.?limit|too many requests|credit|quota|429/.test(lower);
   return json(
     {
