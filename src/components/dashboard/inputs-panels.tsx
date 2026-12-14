@@ -1,14 +1,12 @@
 "use client";
-import { ArrowRight, Check, History, Loader2, PencilLine, Save, SlidersHorizontal, X, AlertTriangle, MinusCircle } from "lucide-react";
+import { ArrowRight, Check, History, Loader2, PencilLine, Save, X, AlertTriangle, MinusCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SourceBadge } from "@/components/source-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt, timeAgo } from "@/lib/utils";
-import { DEPARTMENTS, DISCOVERY_FIELDS, SOURCE_LABEL, type ProviderSource, type Scenario } from "@/lib/fields";
-import { outputsForDept, USE_CASES } from "@/lib/calculator";
-
-const DEPT_NAME: Record<string, string> = Object.fromEntries(DEPARTMENTS.map((d) => [d.key, d.label]));
+import { DEPARTMENTS, DISCOVERY_FIELDS, SOURCE_LABEL, type ProviderSource } from "@/lib/fields";
+import { outputsForDept } from "@/lib/calculator";
 import type { SourceStatus } from "@/lib/session-data";
 import { ValueField, formatValue, conflictsFor } from "./value-field";
 import type { SessionApi } from "./use-session";
@@ -21,7 +19,6 @@ export function CompanyBar({
   api,
   onRefresh,
   refreshing,
-  onProject,
   onCall,
   onHistory,
   onSave,
@@ -30,7 +27,6 @@ export function CompanyBar({
   api: SessionApi;
   onRefresh: () => void;
   refreshing: boolean;
-  onProject: () => void;
   onCall: () => void;
   onHistory: () => void;
   onSave: () => void;
@@ -65,10 +61,7 @@ export function CompanyBar({
         )}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
-        <Button variant="primary" size="sm" onClick={onProject}>
-          <SlidersHorizontal className="h-4 w-4" /> Project &amp; areas
-        </Button>
-        <Button variant="outline" size="sm" onClick={onCall}>
+        <Button variant="primary" size="sm" onClick={onCall}>
           <PencilLine className="h-4 w-4" /> Call inputs
         </Button>
         <Button variant="ghost" size="sm" onClick={onHistory} aria-label="Edit history">
@@ -304,7 +297,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
         </table>
       </div>
       <p className="px-4 pb-3 pt-2 text-[11px] text-ink-muted">
-        Shaded rows feed the ticked areas. Estimating staff never comes from Apollo: the AE enters it.
+        Estimating staff never comes from Apollo: the AE enters it. Click any staff number to change it.
       </p>
     </section>
   );
@@ -326,132 +319,3 @@ export function DiscoveryPanel({ api }: { api: SessionApi }) {
   );
 }
 
-// ---------- Project, scenario, price ----------------------------------------
-
-export function ControlsPanel({ api }: { api: SessionApi }) {
-  const scenarios: Scenario[] = ["low", "base", "high"];
-  const chosen = new Set(api.meta.areas);
-  const toggle = (id: string) => {
-    const next = USE_CASES.map((u) => u.id).filter((x) => (x === id ? !chosen.has(x) : chosen.has(x)));
-    api.updateMeta({ areas: next });
-  };
-  return (
-    <section className="card">
-      <label className="block">
-        <span className="section-label">Project name</span>
-        <input
-          key={api.data.session.project_name ?? ""}
-          defaultValue={api.meta.projectName}
-          placeholder="Name this project"
-          maxLength={120}
-          onBlur={(e) => {
-            const v = e.currentTarget.value.trim();
-            if (v !== api.meta.projectName) api.updateMeta({ projectName: v });
-          }}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className="mt-2 h-11 w-full rounded-btn border border-line bg-card px-3 text-sm font-semibold text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
-        />
-      </label>
-
-      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="section-label">What the project covers</p>
-        <div className="flex gap-3 text-xs font-semibold">
-          <button type="button" className="text-accent-ink hover:underline" onClick={() => api.updateMeta({ areas: USE_CASES.map((u) => u.id) })}>
-            Select all
-          </button>
-          <button type="button" className="text-ink-muted hover:text-ink hover:underline" onClick={() => api.updateMeta({ areas: [] })}>
-            Clear
-          </button>
-        </div>
-      </div>
-      <p className="mt-1 text-xs text-ink-muted">Only ticked areas count toward the savings.</p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="What the project covers">
-        {USE_CASES.map((u) => {
-          const on = chosen.has(u.id);
-          return (
-            <button
-              key={u.id}
-              type="button"
-              role="checkbox"
-              aria-checked={on}
-              onClick={() => toggle(u.id)}
-              className={cn(
-                "flex items-center gap-2.5 rounded-btn border px-3 py-2.5 text-left text-sm transition-colors",
-                on ? "border-accent bg-accent/[0.06] ring-1 ring-accent" : "border-line hover:border-accent/60",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
-                  on ? "border-accent bg-accent text-black" : "border-ink-muted/50",
-                )}
-                aria-hidden
-              >
-                {on && <Check className="h-3 w-3" strokeWidth={3} />}
-              </span>
-              <span className="min-w-0">
-                <span className="block font-semibold text-ink">{u.name}</span>
-                <span className="block text-xs text-ink-muted">{DEPT_NAME[u.dept] ?? u.dept}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {chosen.size === 0 && <p className="mt-2 text-xs text-bad">Tick at least one area to see savings.</p>}
-
-      <div className="mt-5 flex flex-wrap items-end gap-6">
-        <div>
-          <p className="section-label">Scenario</p>
-          <div className="mt-2 inline-flex rounded-btn border border-line p-0.5" role="radiogroup" aria-label="Scenario">
-            {scenarios.map((s) => (
-              <button
-                key={s}
-                role="radio"
-                aria-checked={api.meta.scenario === s}
-                onClick={() => api.updateMeta({ scenario: s })}
-                className={cn(
-                  "h-8 rounded-[6px] px-4 text-sm capitalize",
-                  api.meta.scenario === s ? "bg-tj-navy text-white dark:bg-white dark:text-black" : "text-ink-muted hover:text-ink",
-                )}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-        <PriceInput api={api} />
-      </div>
-    </section>
-  );
-}
-
-function PriceInput({ api }: { api: SessionApi }) {
-  return (
-    <label className="block">
-      <span className="section-label">TechJays price</span>
-      <span className="relative mt-2 block">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">$</span>
-        <input
-          key={api.data.session.price_usd ?? 0}
-          inputMode="numeric"
-          defaultValue={fmt.int(api.meta.price)}
-          onFocus={(e) => {
-            e.currentTarget.value = String(api.meta.price);
-            e.currentTarget.select();
-          }}
-          onChange={(e) => {
-            const n = Number(e.currentTarget.value.replace(/[$,\s]/g, ""));
-            if (Number.isFinite(n) && n >= 0) api.updateMetaLocal({ price: n });
-          }}
-          onBlur={(e) => {
-            const n = Number(e.currentTarget.value.replace(/[$,\s]/g, ""));
-            if (Number.isFinite(n) && n >= 0) api.updateMeta({ price: n });
-            e.currentTarget.value = fmt.int(Number.isFinite(n) ? n : api.meta.price);
-          }}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className="num h-9 w-36 rounded-btn border border-line bg-card pl-6 pr-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
-        />
-      </span>
-    </label>
-  );
-}

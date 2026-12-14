@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionData } from "@/lib/session-data";
-import { calculate, resolveSettings, selectedAreas, type Inputs } from "@/lib/calculator";
+import { ALL_AREAS, calculate, resolveSettings, selectedAreas, type Inputs } from "@/lib/calculator";
 import type { PitchKey, Scenario } from "@/lib/fields";
 
 const CLAY_WAIT_MS = 45_000; // stop showing "loading" if Clay hasn't called back in 45 seconds
@@ -94,7 +94,8 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
     return updateMeta({ overrides: next });
   };
   const result = useMemo(
-    () => calculate({ inputs, settings, areas: meta.areas, scenario: meta.scenario, price: meta.price }),
+    // Every area B1–B10 always counts, at the published (base) figures.
+    () => calculate({ inputs, settings, areas: ALL_AREAS, scenario: "base", price: meta.price }),
     [inputs, settings, meta],
   );
 

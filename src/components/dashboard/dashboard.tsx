@@ -12,7 +12,6 @@ import type { SessionData } from "@/lib/session-data";
 import { useSession } from "./use-session";
 import {
   CompanyBar,
-  ControlsPanel,
   DiscoveryPanel,
   FirmographicsPanel,
   StaffTable,
@@ -43,7 +42,7 @@ export function Dashboard({
   const router = useRouter();
   const api = useSession(initial, pending);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [panel, setPanel] = useState<"project" | "call" | null>(null);
+  const [panel, setPanel] = useState<"call" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -120,7 +119,6 @@ export function Dashboard({
         api={api}
         onRefresh={refresh}
         refreshing={refreshing}
-        onProject={() => setPanel("project")}
         onCall={() => setPanel("call")}
         onHistory={() => setHistoryOpen(true)}
         onSave={() => save("save")}
@@ -135,7 +133,7 @@ export function Dashboard({
         </p>
       )}
 
-      <CalcHeader api={api} onProject={() => setPanel("project")} />
+      <CalcHeader api={api} />
 
       <EditContext.Provider value={editor}>
         <p className="text-xs text-ink-muted">
@@ -171,7 +169,6 @@ export function Dashboard({
               r={api.result}
               staffTone={staffTone}
               scenario={api.meta.scenario}
-              onProject={() => setPanel("project")}
             />
             {stepCount > 0 && (
               <>
@@ -194,14 +191,6 @@ export function Dashboard({
         staffLine={staffSummary(api.inputs)}
       />
 
-      <Sheet
-        open={panel === "project"}
-        onOpenChange={(o) => setPanel(o ? "project" : null)}
-        title="Project, areas and price"
-        description="Name the project, tick what it covers, and set the scenario and TechJays price. The page updates as you change them."
-      >
-        <ControlsPanel api={api} />
-      </Sheet>
       <Sheet
         open={panel === "call"}
         onOpenChange={(o) => setPanel(o ? "call" : null)}
