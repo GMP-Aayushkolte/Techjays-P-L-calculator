@@ -38,16 +38,16 @@ type LookupResponse =
   | { status: "error"; kind?: string; message: string; cached?: { session_id: string; company_name: string } | null };
 
 const STATUS_STYLE: Record<string, string> = {
-  done: "bg-good/10 text-good",
-  partial: "bg-assumption/10 text-assumption",
-  needs_choice: "bg-tj-blue/10 text-tj-blue",
+  done: "bg-accent text-black",
+  partial: "bg-accent/20 text-accent-ink",
+  needs_choice: "bg-tj-navy text-accent dark:bg-white dark:text-black",
   pending: "bg-line text-ink-muted",
   enriching: "bg-line text-ink-muted",
   not_found: "bg-line text-ink-muted",
   error: "bg-bad/10 text-bad",
 };
 const STATUS_LABEL: Record<string, string> = {
-  done: "Done",
+  done: "Ready",
   partial: "Partial",
   needs_choice: "Pick a company",
   pending: "Pending",
@@ -56,12 +56,32 @@ const STATUS_LABEL: Record<string, string> = {
   error: "Error",
 };
 
-export function SearchPanel({ initialQuery, recent }: { initialQuery: string; recent: RecentLookup[] }) {
+const TABS = [
+  { key: "all", label: "All", match: () => true },
+  { key: "ready", label: "Ready", match: (r: RecentLookup) => r.status === "done" || r.status === "partial" },
+  { key: "choice", label: "Pick a company", match: (r: RecentLookup) => r.status === "needs_choice" },
+  { key: "not_found", label: "Not found", match: (r: RecentLookup) => r.status === "not_found" },
+  { key: "error", label: "Failed", match: (r: RecentLookup) => r.status === "error" },
+] as const;
+
+export function SearchPanel({
+  initialQuery,
+  recent,
+  tiles,
+  overview,
+}: {
+  initialQuery: string;
+  recent: RecentLookup[];
+  tiles?: React.ReactNode;
+  overview?: React.ReactNode;
+}) {
   const router = useRouter();
   const [input, setInput] = useState(initialQuery);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LookupResponse | null>(null);
   const [lastInput, setLastInput] = useState("");
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("all");
+  const [filter, setFilter] = useState("");
   const ran = useRef(false);
 
   async function lookup(raw: string, chooseDomain?: string) {
@@ -96,14 +116,19 @@ export function SearchPanel({ initialQuery, recent }: { initialQuery: string; re
   }, [initialQuery]);
 
   const detected = input.trim() ? detectInput(input) : null;
+  const f = filter.trim().toLowerCase();
+  const active = TABS.find((t) => t.key === tab)!;
+  const shown = recent.filter(
+    (r) => active.match(r) && (!f || [r.raw_input, r.company?.name, r.company?.domain].some((v) => v?.toLowerCase().includes(f))),
+  );
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <section className="py-6 md:py-10">
+    <div className="space-y-6">
+      <section className="card">
         <p className="section-label">Prospect lookup</p>
-        <h1 className="mt-2 font-heading text-3xl font-bold text-ink md:text-4xl">Who are you talking to?</h1>
+        <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-ink md:text-4xl">Who are you talking to?</h1>
         <form
-          className="mt-6"
+          className="mt-5"
           onSubmit={(e) => {
             e.preventDefault();
             if (input.trim() && !busy) lookup(input.trim());
@@ -118,17 +143,17 @@ export function SearchPanel({ initialQuery, recent }: { initialQuery: string; re
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Email, LinkedIn URL, website or company name"
-                className="h-14 w-full rounded-card border border-line bg-card pl-12 pr-4 text-base text-ink shadow-card outline-none focus:border-tj-blue focus:ring-2 focus:ring-tj-blue/30"
+                className="h-14 w-full rounded-card border border-line bg-bg pl-12 pr-4 text-base text-ink outline-none focus:border-ink focus:bg-card focus:ring-2 focus:ring-accent/40"
               />
             </label>
-            <Button type="submit" size="lg" className="h-14" disabled={busy || !input.trim()}>
+            <Button type="submit" size="lg" className="h-14 px-8" disabled={busy || !input.trim()}>
               {busy ? "Looking up…" : "Look up"}
             </Button>
           </div>
           <p className="mt-3 text-sm text-ink-muted">
             Accepts a work email, a LinkedIn person or company URL, a website or domain, or a company name.
             {detected && detected.kind !== "unknown" && (
-              <span className="ml-2 font-medium text-ink">
+              <span className="ml-2 inline-flex items-center rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent-ink">
                 Detected: {KIND_LABEL[detected.kind]}
                 {detected.freeEmail && " (personal email)"}
               </span>
@@ -140,19 +165,37 @@ export function SearchPanel({ initialQuery, recent }: { initialQuery: string; re
       {busy && <LookupProgress />}
       {!busy && result && <ResultView result={result} lastInput={lastInput} onChoose={(d) => lookup(lastInput, d)} />}
 
-      <section className="mt-10">
-        <p className="section-label mb-3">Recent lookups</p>
-        <div className="card overflow-hidden p-0 md:p-0">
-          {recent.length === 0 ? (
-            <p className="p-6 text-sm text-ink-muted">No lookups yet. Search for a prospect to get started.</p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {recent.map((r) => (
-                <RecentRow key={r.id} r={r} onPick={(c) => lookup(r.raw_input, c.domain)} />
-              ))}
-            </ul>
-          )}
+      {tiles}
+      {overview}
+
+      <section className="card p-0 md:p-0">
+        <div className="space-y-4 p-5 md:p-6">
+          <p className="section-label">Recent lookups</p>
+          <div className="flex flex-wrap gap-2">
+            {TABS.map((t) => (
+              <button key={t.key} onClick={() => setTab(t.key)} className={cn("pill", tab === t.key && "pill-active")} aria-pressed={tab === t.key}>
+                {t.label} <span className="tnum opacity-70">{recent.filter(t.match).length}</span>
+              </button>
+            ))}
+          </div>
+          <input
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Search company, domain or what was typed"
+            className="h-10 w-full max-w-md rounded-btn border border-line bg-card px-3 text-sm text-ink outline-none focus:border-ink"
+          />
         </div>
+        {shown.length === 0 ? (
+          <p className="border-t border-line p-6 text-sm text-ink-muted">
+            {recent.length === 0 ? "No lookups yet. Search for a prospect to get started." : "Nothing matches this view."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-line border-t border-line">
+            {shown.map((r) => (
+              <RecentRow key={r.id} r={r} onPick={(c) => lookup(r.raw_input, c.domain)} />
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
@@ -196,7 +239,7 @@ function ResultView({ result, lastInput, onChoose }: { result: LookupResponse; l
     return (
       <div className="card">
         <div className="flex gap-3">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-tj-blue" />
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" />
           <div className="flex-1">
             <p className="font-medium text-ink">{result.free_email ? "That's a personal email address." : "No company found."}</p>
             <p className="mt-1 text-sm text-ink-muted">
@@ -239,7 +282,7 @@ function CandidateGrid({ candidates, onChoose }: { candidates: Candidate[]; onCh
         <button
           key={c.domain}
           onClick={() => onChoose(c.domain)}
-          className="card group text-left transition-colors hover:border-tj-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-tj-blue"
+          className="card group text-left transition-colors hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-btn bg-tj-navy font-heading text-sm font-bold text-white">
@@ -247,7 +290,7 @@ function CandidateGrid({ candidates, onChoose }: { candidates: Candidate[]; onCh
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-heading font-bold text-ink">{c.name}</p>
-              <p className="truncate text-sm text-tj-blue">{c.domain}</p>
+              <p className="truncate text-sm text-accent-ink">{c.domain}</p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
                 {(c.city || c.country) && (
                   <span className="inline-flex items-center gap-1">
@@ -261,7 +304,7 @@ function CandidateGrid({ candidates, onChoose }: { candidates: Candidate[]; onCh
                 )}
               </div>
             </div>
-            <ArrowRight className="h-4 w-4 text-ink-muted group-hover:text-tj-blue" />
+            <ArrowRight className="h-4 w-4 text-ink-muted group-hover:text-accent-ink" />
           </div>
         </button>
       ))}
@@ -295,8 +338,8 @@ function ManualEntry({ defaultName, lookupId }: { defaultName: string; lookupId?
         }
       }}
     >
-      <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Company name" className="h-10 rounded-btn border border-line bg-card px-3 text-sm outline-none focus:border-tj-blue" />
-      <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Website (optional)" className="h-10 rounded-btn border border-line bg-card px-3 text-sm outline-none focus:border-tj-blue" />
+      <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Company name" className="h-10 rounded-btn border border-line bg-card px-3 text-sm outline-none focus:border-accent" />
+      <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Website (optional)" className="h-10 rounded-btn border border-line bg-card px-3 text-sm outline-none focus:border-accent" />
       <Button type="submit" disabled={busy}>
         Enter numbers by hand
       </Button>
@@ -319,7 +362,7 @@ function RecentRow({ r, onPick }: { r: RecentLookup; onPick: (c: Candidate) => v
           {who} · {timeAgo(r.created_at)}
         </p>
       </div>
-      <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", STATUS_STYLE[r.status] ?? STATUS_STYLE.pending)}>
+      <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide", STATUS_STYLE[r.status] ?? STATUS_STYLE.pending)}>
         {STATUS_LABEL[r.status] ?? r.status}
       </span>
     </div>

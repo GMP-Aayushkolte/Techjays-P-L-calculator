@@ -46,7 +46,7 @@ export function SettingsTable({ initial }: { initial: SettingRow[] }) {
                   aria-label={`Value for ${r.key}`}
                   onBlur={(e) => save(r.key, e.currentTarget.value)}
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                  className="num h-9 w-32 rounded-btn border border-line bg-card px-2.5 text-ink outline-none focus:border-tj-blue focus:ring-2 focus:ring-tj-blue/30"
+                  className="num h-9 w-32 rounded-btn border border-line bg-card px-2.5 text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
                 />
                 {r.unit && <span className="ml-2 text-xs text-ink-muted">{r.unit}</span>}
                 {msg?.key === r.key && <p className={msg.bad ? "mt-1 text-xs text-bad" : "mt-1 text-xs text-good"}>{msg.text}</p>}

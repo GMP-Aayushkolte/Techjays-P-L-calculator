@@ -22,14 +22,14 @@ export function HeaderCard({ api, onRefresh, refreshing }: { api: SessionApi; on
   return (
     <section className="card">
       <div className="flex flex-wrap items-start gap-4">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-tj-navy font-heading text-2xl font-bold text-white dark:bg-tj-blue">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-tj-navy font-heading text-2xl font-bold text-white dark:bg-accent dark:text-black">
           {company.name.slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1 basis-56">
           <h1 className="break-words font-heading text-2xl font-bold text-ink">{company.name}</h1>
           <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-ink-muted">
             {company.domain && (
-              <a href={`https://${company.domain}`} target="_blank" rel="noreferrer" className="text-tj-blue hover:underline">
+              <a href={`https://${company.domain}`} target="_blank" rel="noreferrer" className="text-accent-ink hover:underline">
                 {company.domain}
               </a>
             )}
@@ -199,8 +199,8 @@ function GrowthTrend({ points }: { points: (number | null)[] }) {
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label="Growth trend: 24, 12 and 6 months" className="shrink-0">
       <line x1={pad} x2={w - pad} y1={y(0)} y2={y(0)} stroke="rgb(var(--line))" />
-      <polyline points={pts} fill="none" stroke="rgb(var(--tj-blue))" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      {points.map((p, i) => (p == null ? null : <circle key={i} cx={xs[i]} cy={y(p)} r={2.5} fill="rgb(var(--tj-blue))" />))}
+      <polyline points={pts} fill="none" stroke="rgb(var(--ink))" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      {points.map((p, i) => (p == null ? null : <circle key={i} cx={xs[i]} cy={y(p)} r={2.5} fill="rgb(var(--ink))" />))}
     </svg>
   );
 }
@@ -240,7 +240,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
                         key={id}
                         className={cn(
                           "rounded px-1.5 py-0.5 text-[11px] font-semibold tnum",
-                          pitchRows.has(id) ? "bg-tj-blue/[0.12] text-tj-blue" : "bg-line/70 text-ink-muted",
+                          pitchRows.has(id) ? "bg-accent/[0.12] text-accent-ink" : "bg-line/70 text-ink-muted",
                         )}
                       >
                         {id}
@@ -307,10 +307,10 @@ export function ControlsPanel({ api }: { api: SessionApi }) {
               onClick={() => api.updateMeta({ pitch: p.key })}
               className={cn(
                 "rounded-btn border p-3 text-left transition-colors",
-                on ? "border-tj-blue bg-tj-blue/[0.06] ring-1 ring-tj-blue" : "border-line hover:border-tj-blue/60",
+                on ? "border-accent bg-accent/[0.06] ring-1 ring-accent" : "border-line hover:border-accent/60",
               )}
             >
-              <span className={cn("text-xs font-semibold", on ? "text-tj-blue" : "text-ink-muted")}>{p.key}</span>
+              <span className={cn("text-xs font-semibold", on ? "text-accent-ink" : "text-ink-muted")}>{p.key}</span>
               <span className="block font-heading text-sm font-bold text-ink">{p.name}</span>
               <span className="block text-xs text-ink-muted">{p.blurb}</span>
             </button>
@@ -330,7 +330,7 @@ export function ControlsPanel({ api }: { api: SessionApi }) {
                 onClick={() => api.updateMeta({ scenario: s })}
                 className={cn(
                   "h-8 rounded-[6px] px-4 text-sm capitalize",
-                  api.meta.scenario === s ? "bg-tj-blue text-white" : "text-ink-muted hover:text-ink",
+                  api.meta.scenario === s ? "bg-tj-navy text-white dark:bg-white dark:text-black" : "text-ink-muted hover:text-ink",
                 )}
               >
                 {s}
@@ -368,7 +368,7 @@ function PriceInput({ api }: { api: SessionApi }) {
             e.currentTarget.value = fmt.int(Number.isFinite(n) ? n : api.meta.price);
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className="num h-9 w-36 rounded-btn border border-line bg-card pl-6 pr-2.5 text-sm text-ink outline-none focus:border-tj-blue focus:ring-2 focus:ring-tj-blue/30"
+          className="num h-9 w-36 rounded-btn border border-line bg-card pl-6 pr-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
         />
       </span>
     </label>

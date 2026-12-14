@@ -3,16 +3,18 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-// TechJays blue is the only action colour.
+// Bright green is the only primary action colour; outline buttons sit on light or black bands.
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-btn text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tj-blue focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-btn text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        primary: "bg-tj-blue text-white hover:bg-tj-blue/90",
-        outline: "border border-line bg-card text-ink hover:border-tj-blue hover:text-tj-blue",
+        primary: "bg-accent text-black font-semibold hover:bg-accent/85",
+        outline: "border border-line bg-card text-ink hover:border-ink",
         ghost: "text-ink-muted hover:bg-line/60 hover:text-ink",
-        link: "px-0 text-tj-blue underline-offset-4 hover:underline",
+        // For the black header band.
+        band: "border border-white/80 bg-transparent font-semibold text-white hover:bg-white/10",
+        link: "px-0 text-accent-ink underline-offset-4 hover:underline",
       },
       size: { sm: "h-8 px-3", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-9 w-9" },
     },

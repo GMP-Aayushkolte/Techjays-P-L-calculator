@@ -50,33 +50,29 @@ export function HeadlineCard({ api }: { api: SessionApi }) {
   const pitch = PITCHES.find((p) => p.key === api.meta.pitch)!;
   const negative = r.netValue3y < 0;
   return (
-    <section className="relative overflow-hidden rounded-card border border-line bg-card shadow-card">
-      {/* The DRG gradient strip: one of only two places the DRG accent appears. */}
-      <div className="h-1 w-full bg-drg-gradient" aria-hidden />
-      <div className="p-5 md:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="section-label">3-year net value · hard savings</p>
-          <p className="text-xs text-ink-muted">
-            {pitch.key} {pitch.name} · <span className="capitalize">{api.meta.scenario}</span> scenario
-          </p>
-        </div>
-        <p className={cn("mt-2 font-heading text-5xl font-extrabold tnum md:text-6xl", negative ? "text-bad" : "text-ink")}>
-          {fmt.usd(r.netValue3y)}
+    <section className="rounded-card border-2 border-accent bg-tj-navy p-5 text-white md:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">3-year net value · hard savings</p>
+        <p className="text-xs text-white/70">
+          {pitch.key} {pitch.name} · <span className="capitalize">{api.meta.scenario}</span> scenario
         </p>
-        <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-          <p className="text-ink-muted">
-            With revenue upside{" "}
-            <strong className={cn("tnum", r.netValue3yWithUpside >= 0 ? "text-good" : "text-bad")}>{fmt.usd(r.netValue3yWithUpside)}</strong>
-          </p>
-          <p className="text-ink-muted">
-            Capacity freed, not counted{" "}
-            <Tip content="People-time freed beyond the hires the company would have made. Real capacity, but not counted as savings.">
-              <strong className="text-ink tnum">
-                {fmt.one(r.capacityNotCounted.people)} FTE · {fmt.usd(r.capacityNotCounted.value)}/yr
-              </strong>
-            </Tip>
-          </p>
-        </div>
+      </div>
+      <p className={cn("mt-2 font-heading text-5xl font-extrabold tnum md:text-6xl", negative ? "text-bad" : "text-accent")}>
+        {fmt.usd(r.netValue3y)}
+      </p>
+      <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+        <p className="text-white/70">
+          With revenue upside{" "}
+          <strong className={cn("tnum", r.netValue3yWithUpside >= 0 ? "text-white" : "text-bad")}>{fmt.usd(r.netValue3yWithUpside)}</strong>
+        </p>
+        <p className="text-white/70">
+          Capacity freed, not counted{" "}
+          <Tip content="People-time freed beyond the hires the company would have made. Real capacity, but not counted as savings.">
+            <strong className="text-white tnum">
+              {fmt.one(r.capacityNotCounted.people)} FTE · {fmt.usd(r.capacityNotCounted.value)}/yr
+            </strong>
+          </Tip>
+        </p>
       </div>
     </section>
   );
@@ -92,9 +88,9 @@ export function KpiRow({ r }: { r: CalcResult }) {
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {items.map((k) => (
-        <div key={k.label} className="rounded-card border border-line bg-card p-4 shadow-card">
-          <p className="section-label">{k.label}</p>
-          <p className={cn("mt-1.5 font-heading text-xl font-bold tnum", k.bad ? "text-bad" : "text-ink")}>{k.value}</p>
+        <div key={k.label} className="tile">
+          <p className={cn("font-heading text-2xl font-extrabold tnum md:text-3xl", k.bad ? "text-bad" : "text-ink")}>{k.value}</p>
+          <p className="mt-1 text-sm text-ink-muted">{k.label}</p>
         </div>
       ))}
     </div>
@@ -157,7 +153,7 @@ export function PnlTable({ r }: { r: CalcResult }) {
   );
 }
 
-/** Cumulative cash position by year: TechJays blue bars, red below zero. */
+/** Cumulative cash position by year: black bars, red below zero. */
 function CumulativeChart({ r }: { r: CalcResult }) {
   const vals = r.pnl.map((y) => y.cumulative);
   const max = Math.max(...vals.map(Math.abs), 1);
@@ -176,7 +172,7 @@ function CumulativeChart({ r }: { r: CalcResult }) {
             width={bw}
             height={Math.max(bh, 1)}
             rx={2}
-            fill={v >= 0 ? "rgb(var(--tj-blue))" : "rgb(var(--bad))"}
+            fill={v >= 0 ? "rgb(var(--ink))" : "rgb(var(--bad))"}
           >
             <title>{`Year ${i}: ${fmt.usd(v)}`}</title>
           </rect>
@@ -194,7 +190,7 @@ export function OutputsTable({ r }: { r: CalcResult }) {
     <section className="card p-0 md:p-0">
       <div className="p-5 pb-3 md:p-6 md:pb-3">
         <p className="section-label">Outputs</p>
-        <p className="mt-1 text-xs text-ink-muted">Rows in the selected pitch count toward the results and are marked in blue.</p>
+        <p className="mt-1 text-xs text-ink-muted">Rows in the selected pitch count toward the results and are marked in green.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
@@ -215,12 +211,12 @@ export function OutputsTable({ r }: { r: CalcResult }) {
                 key={row.id}
                 className={cn(
                   "border-b border-line border-l-[3px]",
-                  row.inPitch ? "border-l-tj-blue" : "border-l-transparent text-ink-muted",
+                  row.inPitch ? "border-l-accent" : "border-l-transparent text-ink-muted",
                 )}
               >
                 <td className="px-5 py-2 md:px-6">
                   <div className="flex items-center gap-2">
-                    <span className={cn("w-7 text-xs font-semibold tnum", row.inPitch ? "text-tj-blue" : "text-ink-muted")}>{row.id}</span>
+                    <span className={cn("w-7 text-xs font-semibold tnum", row.inPitch ? "text-accent-ink" : "text-ink-muted")}>{row.id}</span>
                     <span className={row.inPitch ? "text-ink" : ""}>{row.name}</span>
                     {row.basis === "assumption" && <SourceBadge kind="assumption" className="scale-90" />}
                     {row.basis === "missing" && <SourceBadge kind="default" className="scale-90" />}

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { Inter, Sora } from "next/font/google";
+import { Inter } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
-// Headings: Sora, the geometric display face techjays.com uses. Body and tables: Inter.
-const heading = Sora({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-heading" });
-const body = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-body" });
+// One family, DRG dashboard style: heavy Inter for headings and big numbers, regular Inter for body and tables.
+const heading = Inter({ subsets: ["latin"], weight: ["700", "800", "900"], variable: "--font-heading" });
+const body = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
 
 export const metadata: Metadata = {
-  title: "TechJays ROI Calculator",
+  title: "TechJays Prospect Lookup & ROI Calculator",
   description: "Prospect lookup and ROI calculator for TechJays account executives. Powered by Dollar Revenue Group.",
 };
 

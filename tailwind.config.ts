@@ -11,7 +11,9 @@ export default {
     extend: {
       colors: {
         "tj-navy": v("tj-navy"),
-        "tj-blue": v("tj-blue"),
+        accent: v("accent"),
+        "accent-ink": v("accent-ink"),
+        tile: v("tile"),
         "tj-white": v("tj-white"),
         bg: v("bg"),
         card: v("card"),
@@ -26,8 +28,8 @@ export default {
         heading: ["var(--font-heading)", "system-ui", "sans-serif"],
         sans: ["var(--font-body)", "system-ui", "sans-serif"],
       },
-      borderRadius: { card: "12px", btn: "8px" },
-      boxShadow: { card: "0 1px 2px rgb(25 26 66 / 0.04), 0 4px 16px rgb(25 26 66 / 0.04)" },
+      borderRadius: { card: "14px", btn: "8px" },
+      boxShadow: { card: "0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.05)" },
       backgroundImage: {
         "drg-gradient": "linear-gradient(90deg, var(--drg-grad-start), var(--drg-grad-end))",
       },

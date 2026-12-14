@@ -3,23 +3,26 @@
 @tailwind utilities;
 
 /*
-  TechJays x DRG colour tokens.
-  Stored as "R G B" so Tailwind can apply opacity (bg-tj-blue/10).
-  --tj-navy  #191A42   --tj-blue #6872FF   --bg #F6F7FB   --line #E3E5F0
-  --ink-muted #5B5F7A  --good #12A06B      --bad #D64545  --assumption #C77A12
+  TechJays x DRG colour tokens, in the DRG dashboard style: black bands,
+  light grey canvas, bright green for the one primary action and "good" states.
+  Stored as "R G B" so Tailwind can apply opacity (bg-accent/15).
+  --tj-navy  #111111 (black bands, dark tiles)   --accent #22D660 (buttons, highlights)
+  --accent-ink #0B8A3E (green text on light)     --bg #F3F3F1   --tile #EAEAE7
 */
 :root {
-  --tj-navy: 25 26 66;
-  --tj-blue: 104 114 255;
+  --tj-navy: 17 17 17;
   --tj-white: 255 255 255;
-  --bg: 246 247 251;
+  --accent: 34 214 96;
+  --accent-ink: 11 138 62;
+  --bg: 243 243 241;
   --card: 255 255 255;
-  --ink: 25 26 66;          /* headings and numbers use navy */
-  --ink-muted: 91 95 122;
-  --line: 227 229 240;
-  --good: 18 160 107;
+  --tile: 234 234 231;
+  --ink: 17 17 17;
+  --ink-muted: 102 102 102;
+  --line: 226 226 222;
+  --good: 11 138 62;
   --bad: 214 69 69;
-  --assumption: 199 122 18;
+  --assumption: 191 115 10;
 
   /* DRG signature gradient. PLACEHOLDER values: replace with the first and last
      stop colours of public/brand/drg-logo-gradient.svg (see README > Brand). */
@@ -27,13 +30,16 @@
   --drg-grad-end: #B44CFF;
 }
 
-/* Dark theme: navy background, same accents. */
+/* Dark theme: near-black canvas, same green accent. */
 .dark {
-  --bg: 25 26 66;
-  --card: 34 36 84;
-  --ink: 255 255 255;
-  --ink-muted: 176 179 204;
-  --line: 58 61 115;
+  --bg: 12 12 12;
+  --card: 26 26 26;
+  --tile: 36 36 36;
+  --ink: 245 245 245;
+  --ink-muted: 165 165 165;
+  --line: 48 48 48;
+  --accent-ink: 60 220 120;
+  --good: 60 220 120;
 }
 
 html, body { @apply bg-bg text-ink; }
@@ -41,9 +47,13 @@ body { font-feature-settings: "cv11"; }
 
 @layer components {
   /* Small uppercase, letter-spaced section labels (DRG style). */
-  .section-label { @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted; }
-  .card { @apply rounded-card border border-line bg-card p-5 shadow-card md:p-6; }
+  .section-label { @apply text-[11px] font-bold uppercase tracking-[0.14em] text-ink; }
+  .card { @apply rounded-card border border-line bg-card p-5 md:p-6; }
+  /* Grey stat tile with a big number (DRG dashboard style). */
+  .tile { @apply rounded-card bg-tile p-4 md:p-5; }
+  .pill { @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm font-medium text-ink transition-colors hover:border-ink; }
+  .pill-active { @apply border-tj-navy bg-tj-navy text-white hover:border-tj-navy dark:border-white dark:bg-white dark:text-black; }
   .num { font-variant-numeric: tabular-nums; @apply text-right; }
   .tnum { font-variant-numeric: tabular-nums; }
-  .link-arrow { @apply inline-flex items-center gap-1 text-sm font-medium text-tj-blue hover:underline underline-offset-4; }
+  .link-arrow { @apply inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline underline-offset-4; }
 }

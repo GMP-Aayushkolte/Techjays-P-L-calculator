@@ -148,7 +148,7 @@ export function ValueField({
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           className={cn(
-            "num h-9 w-28 rounded-btn border bg-card px-2.5 text-sm text-ink outline-none transition-colors focus:border-tj-blue focus:ring-2 focus:ring-tj-blue/30",
+            "num h-9 w-28 rounded-btn border bg-card px-2.5 text-sm text-ink outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/30",
             empty ? "border-dashed border-ink-muted/50 placeholder:text-ink-muted/70" : "border-line",
             invalid && "border-bad",
           )}
@@ -159,7 +159,7 @@ export function ValueField({
               <button
                 type="button"
                 onClick={() => setNoteOpen((o) => !o)}
-                className={cn("rounded p-1 hover:bg-bg", input?.note ? "text-tj-blue" : "text-ink-muted")}
+                className={cn("rounded p-1 hover:bg-bg", input?.note ? "text-accent-ink" : "text-ink-muted")}
                 aria-label="Note"
               >
                 <MessageSquareText className="h-4 w-4" />
@@ -184,7 +184,7 @@ export function ValueField({
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           placeholder='Note, e.g. "Cory said 15–20% win rate"'
-          className="h-8 w-full rounded-btn border border-line bg-bg px-2.5 text-xs text-ink outline-none focus:border-tj-blue"
+          className="h-8 w-full rounded-btn border border-line bg-bg px-2.5 text-xs text-ink outline-none focus:border-accent"
         />
       )}
     </div>
