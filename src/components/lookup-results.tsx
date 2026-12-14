@@ -13,7 +13,7 @@ const STATE: Record<string, { text: string; cls: string }> = {
   not_found: { text: "Nothing found", cls: "bg-line text-ink-muted" },
   error: { text: "Error", cls: "bg-bad/10 text-bad" },
   rate_limited: { text: "Limit reached", cls: "bg-assumption/15 text-assumption" },
-  none: { text: "Not run", cls: "bg-line text-ink-muted" },
+  none: { text: "Not connected", cls: "bg-line text-ink-muted" },
   pending: { text: "Arriving…", cls: "bg-tj-navy text-accent dark:bg-white dark:text-black" },
 };
 
@@ -160,7 +160,9 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
                 </dl>
               ) : (
                 <p className="mt-4 text-sm text-ink-muted">
-                  {s.state === "none" ? "This source wasn't asked for this company." : "No figures from this source."}
+                  {s.state === "none"
+                    ? "No answer from this source yet. It isn't connected in the n8n workflow, or it hasn't run for this company."
+                    : "No figures from this source."}
                 </p>
               )}
             </div>
