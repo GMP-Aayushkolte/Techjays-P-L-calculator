@@ -76,7 +76,7 @@ export async function POST(req: Request) {
       status: "error",
       kind: limited ? "rate_limited" : "workflow_error",
       message: limited
-        ? "Apollo's rate limit or credits ran out. Cached data still works; try a fresh lookup later."
+        ? "The company data limit or credits ran out. Cached data still works; try a fresh lookup later."
         : `Enrichment failed (HTTP ${res.status}${typeof data?.message === "string" ? `: ${String(data.message).slice(0, 200)}` : ""}). Cached data still works.`,
       cached: await cachedSession(supabase, detected.domain),
     },

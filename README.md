@@ -91,8 +91,8 @@ TechJays leads; DRG is the secondary brand.
 
 - **Colours** are CSS variables in `src/app/globals.css` (`--tj-navy`, `--tj-blue`, `--bg`, `--line`, `--ink-muted`, `--good`, `--bad`, `--assumption`) and mapped to Tailwind names in `tailwind.config.ts`.
 - **TechJays logos:** `public/brand/techjays-white.svg` is the official file from techjays.com. `techjays-dark.svg` is the official black logo recoloured to TechJays navy for light backgrounds.
-- **DRG logos: placeholders.** `public/brand/drg-logo-{white,dark,gradient}.svg` are temporary "DRG" wordmarks, because dollarrevenuegroup.com blocks automated downloads. Replace them with the official files, keeping the same names.
-- **DRG gradient: placeholder.** Set `--drg-grad-start` and `--drg-grad-end` in `globals.css` to the first and last stop colours of the real `drg-logo-gradient.svg`. The gradient appears in only two places: the 4px strip on the headline result card and the "Powered by DRG" mark.
+- **DRG logos.** `public/brand/drg-logo-{gradient,black,white}.png` are the official DRG wordmark (gradient for dark backgrounds, black for light ones); `drg-icon-{green,dark}.png` are the square tiles.
+- **DRG gradient.** `--drg-grad-start` / `--drg-grad-end` in `globals.css` are the green and lime of the DRG logo. The gradient appears in only two places: the 4px strip on the headline result card and the "Powered by DRG" mark.
 - **Type:** Sora (the display face techjays.com uses) for headings, Inter for body text and tables, with tabular figures.
 
 ## Calculator

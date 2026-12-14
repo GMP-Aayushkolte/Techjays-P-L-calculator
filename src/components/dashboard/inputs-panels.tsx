@@ -1,13 +1,12 @@
 "use client";
-import { ArrowRight, Check, History, Loader2, PencilLine, Save, X, AlertTriangle, MinusCircle } from "lucide-react";
+import { ArrowRight, History, Loader2, PencilLine, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SourceBadge } from "@/components/source-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt, timeAgo } from "@/lib/utils";
-import { DEPARTMENTS, DISCOVERY_FIELDS, SOURCE_LABEL, type ProviderSource } from "@/lib/fields";
+import { DEPARTMENTS, DISCOVERY_FIELDS, SOURCE_LABEL } from "@/lib/fields";
 import { outputsForDept } from "@/lib/calculator";
-import type { SourceStatus } from "@/lib/session-data";
 import { ValueField, formatValue, conflictsFor } from "./value-field";
 import type { SessionApi } from "./use-session";
 import { stepNumbers, stepTitle } from "./outcomes-panels";
@@ -51,9 +50,11 @@ export function CompanyBar({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        {api.data.sources.map((s) => (
-          <SourceChip key={s.source} s={s} pending={s.source === "clay" && api.clayPending} />
-        ))}
+        {api.clayPending && (
+          <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line px-2.5 text-[11px] font-medium text-ink-muted">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading more data
+          </span>
+        )}
         {company.domain && (
           <button onClick={onRefresh} disabled={refreshing} className="ml-1 text-xs font-semibold text-accent-ink hover:underline disabled:opacity-50">
             {refreshing ? "Refreshing…" : "Refresh"}
@@ -75,57 +76,6 @@ export function CompanyBar({
         </button>
       </div>
     </section>
-  );
-}
-
-function SourceChip({ s, pending }: { s: SourceStatus; pending: boolean }) {
-  const name = SOURCE_LABEL[s.source];
-  const state = pending ? "pending" : s.state;
-  const map: Record<SourceStatus["state"], { icon: React.ReactNode; text: string; cls: string }> = {
-    ok: { icon: <Check className="h-3.5 w-3.5" />, text: "", cls: "border-line text-ink" },
-    pending: { icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, text: "loading", cls: "border-line text-ink-muted" },
-    not_found: { icon: <X className="h-3.5 w-3.5" />, text: "not found", cls: "border-line text-ink-muted" },
-    error: { icon: <X className="h-3.5 w-3.5" />, text: "error", cls: "border-bad/40 text-bad" },
-    rate_limited: { icon: <AlertTriangle className="h-3.5 w-3.5" />, text: "limit reached", cls: "border-assumption/50 text-assumption" },
-    none: { icon: <MinusCircle className="h-3.5 w-3.5" />, text: "no data yet", cls: "border-line text-ink-muted" },
-  };
-  const m = map[state];
-  return (
-    <Tip content={s.fetched_at ? `Fetched ${new Date(s.fetched_at).toLocaleString()}` : null}>
-      <span className={cn("inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium", m.cls)}>
-        {name} {m.icon} {m.text && <span>{m.text}</span>}
-      </span>
-    </Tip>
-  );
-}
-
-// ---------- Banners -----------------------------------------------------------
-
-export function DataBanners({ api }: { api: SessionApi }) {
-  const failed = api.data.sources.filter((s) => ["not_found", "error", "rate_limited"].includes(s.state));
-  const anyOk = api.data.sources.some((s) => s.state === "ok");
-  const firmo = ["total_employees", "locations", "growth_12m_pct"];
-  const nothing = !anyOk && api.data.inputs.filter((i) => firmo.includes(i.field_key)).every((i) => i.value_num == null || i.origin === "manual");
-
-  if (nothing && !api.clayPending) {
-    return (
-      <div className="rounded-card border border-dashed border-ink-muted/50 bg-card p-4 text-sm text-ink">
-        <strong>No source had data for this company.</strong> <span className="text-ink-muted">Enter the numbers from the call: every field is editable.</span>
-      </div>
-    );
-  }
-  if (!failed.length && !api.clayTimedOut) return null;
-  const parts = failed.map((s) => `${SOURCE_LABEL[s.source as ProviderSource]} (${s.state === "rate_limited" ? "limit reached" : s.state.replace("_", " ")})`);
-  if (api.clayTimedOut) parts.push("Clay (no reply yet)");
-  const limited = failed.some((s) => s.state === "rate_limited");
-  return (
-    <div className={cn("rounded-card border p-4 text-sm", limited ? "border-assumption/50 bg-assumption/5" : "border-line bg-card")}>
-      <strong className="text-ink">Partial data.</strong>{" "}
-      <span className="text-ink-muted">
-        Missing from {parts.join(", ")}. We prefilled what the other sources had; empty fields are marked for you to fill.
-        {limited && " Cached values stay usable until the limit resets."}
-      </span>
-    </div>
   );
 }
 
@@ -194,7 +144,7 @@ function LoadingRow({ label }: { label: string }) {
     <div className="flex items-center gap-2">
       <span className="flex-1 text-sm text-ink">{label}</span>
       <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
-        <Loader2 className="h-3 w-3 animate-spin" /> Clay
+        <Loader2 className="h-3 w-3 animate-spin" /> Loading
       </span>
       <Skeleton className="h-9 w-28" />
       <span className="w-14" />
@@ -240,7 +190,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
           1
         </span>
         <h3 className="font-heading text-base font-extrabold text-ink">Staff per department</h3>
-        <span className="text-xs text-ink-muted">from Apollo / Clay / MoltSets, no guessed percentages</span>
+        <span className="text-xs text-ink-muted">from the company lookup, no guessed percentages</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] text-[13px]">
@@ -297,7 +247,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
         </table>
       </div>
       <p className="px-4 pb-3 pt-2 text-[11px] text-ink-muted">
-        Estimating staff never comes from Apollo: the AE enters it. Click any staff number to change it.
+        Estimating staff is not in the company data: the AE enters it. Click any staff number to change it.
       </p>
     </section>
   );
