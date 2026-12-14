@@ -4,7 +4,7 @@ import type { SessionData } from "@/lib/session-data";
 import { calculate, resolveSettings, type Inputs } from "@/lib/calculator";
 import type { PitchKey, Scenario } from "@/lib/fields";
 
-const CLAY_WAIT_MS = 3 * 60_000; // stop showing "loading" if Clay hasn't called back in 3 minutes
+const CLAY_WAIT_MS = 45_000; // stop showing "loading" if Clay hasn't called back in 45 seconds
 const POLL_MS = 5_000;
 
 /**
