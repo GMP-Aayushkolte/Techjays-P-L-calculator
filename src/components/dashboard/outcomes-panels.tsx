@@ -501,7 +501,7 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
   const live = rows.filter((x) => x.basis !== "missing");
   const totalHours = live.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
   const totalPeople = live.reduce((a, x) => a + x.people * x.capFactor, 0);
-  const cell = "w-[92px]";
+  const cell = "w-[84px]";
   return (
     <Step n={n} title="Hours saved by AI, area by area" sub="Each row: staff × work hours × time on the task × AI time cut × safety cut. Click any coloured number to change it.">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-xs text-ink-muted">
@@ -521,7 +521,7 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
           <thead>
             <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
               <th className="py-2 pl-5 pr-3">Area</th>
-              <th className="px-2 py-2 text-center">Staff</th>
+              <th className="px-2 py-2 text-center">Staff in team</th>
               <th className="px-2 py-2 text-center">Time on task</th>
               <th className="px-2 py-2 text-center">AI time cut</th>
               <th className="px-3 py-2 text-right">Hours saved</th>
@@ -541,16 +541,21 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
                   tone={staffTone[row.dept] ?? "missing"}
                   edit={e.input(row.dept, row.staff || null)}
                   className={cell}
+                  compact
                 />
               );
               return (
                 <tr key={row.id} className="border-b border-line align-middle last:border-0 hover:bg-bg/60">
                   <td className="py-2.5 pl-5 pr-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 rounded bg-tile px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">{row.id}</span>
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-9 shrink-0 rounded bg-tile text-center px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">{row.id}</span>
                       <div>
                         <p className="font-semibold leading-tight text-ink">{areaName(row.id)}</p>
-                        {PROOF[row.id] && <p className="mt-0.5 text-[11px] leading-tight text-ink-muted">Proof: {PROOF[row.id]}</p>}
+                        <p className="mt-0.5 text-[11px] leading-tight text-ink-muted">
+                          {DEPT_NOUN[row.dept]?.replace(/^./, (c) => c.toUpperCase())}
+                          {row.basis === "discovery" ? " · estimates × minutes from the call" : ` · ${SHARE_NOUN[row.id]}`}
+                        </p>
+                        {PROOF[row.id] && <p className="text-[11px] leading-tight text-ink-muted">Proof: {PROOF[row.id]}</p>}
                       </div>
                     </div>
                   </td>
@@ -565,20 +570,20 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
                     <>
                       <td className="px-2 py-2.5 text-center">
                         {row.basis === "discovery" ? (
-                          <Chip v={fmt.int(row.estimates)} label="estimates a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} className={cell} />
+                          <Chip v={fmt.int(row.estimates)} label="estimates a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} className={cell} compact />
                         ) : (
                           staff
                         )}
                       </td>
                       <td className="px-2 py-2.5 text-center">
                         {row.basis === "discovery" ? (
-                          <Chip v={`${fmt.int(row.minutes)} min`} label="per estimate" tone="ae" edit={e.input("minutes_per_estimate", row.minutes)} className={cell} />
+                          <Chip v={`${fmt.int(row.minutes)} min`} label="per estimate" tone="ae" edit={e.input("minutes_per_estimate", row.minutes)} className={cell} compact />
                         ) : (
-                          <Chip v={pct(row.share)} label={SHARE_NOUN[row.id]} tone={e.tone(share)} edit={e.setting(share, row.share, "pct")} className={cell} />
+                          <Chip v={pct(row.share)} label={SHARE_NOUN[row.id]} tone={e.tone(share)} edit={e.setting(share, row.share, "pct")} className={cell} compact />
                         )}
                       </td>
                       <td className="px-2 py-2.5 text-center">
-                        <Chip v={pct(row.ai)} label="time cut by AI" tone={aiTone} edit={e.setting(cut, row.ai, "pct", scale)} className={cell} />
+                        <Chip v={pct(row.ai)} label="time cut by AI" tone={aiTone} edit={e.setting(cut, row.ai, "pct", scale)} className={cell} compact />
                       </td>
                       <td className="px-3 py-2.5 text-right tnum text-ink">{hours(row.hoursSaved)}</td>
                       <td className="px-3 py-2.5 text-right tnum text-ink">{fmt.one(row.people)}</td>
@@ -698,13 +703,13 @@ export function CostStep({ r, n }: { r: CalcResult; n: number }) {
   const pctRun = r.price > 0 ? r.runningCostYear / r.price : 0;
   const live = 12 - r.monthsToLive;
   return (
-    <Step n={n} title="The full cost">
+    <Step n={n} title="The full cost" sub="The build, the prospect's own team time, and the yearly running cost from go-live">
       <Chain>
-        <Chip v={k(r.price)} label="TechJays price" tone="assumption" edit={e.price(r.price)} />
-        <Op>+</Op>
         <Chip v={`${fmt.int(r.internalHours)} h`} label="prospect team time" tone={e.tone("internal_hours")} edit={e.setting("internal_hours", r.internalHours, "num")} />
         <Op>×</Op>
         <Chip v={`$${r.costPerHour.toFixed(2)}`} label="cost per hour" tone={e.tone("cost_per_hour")} />
+        <Op>+</Op>
+        <Chip v={k(r.price)} label="TechJays price" tone="assumption" edit={e.price(r.price)} />
         <Op>=</Op>
         <Chip v={k(r.oneTimeCost)} label="one-time cost" tone="result" />
       </Chain>
@@ -714,10 +719,13 @@ export function CostStep({ r, n }: { r: CalcResult; n: number }) {
         <Chip v={pct(pctRun)} label="running cost a year" tone={e.tone("running_cost_pct")} edit={e.setting("running_cost_pct", pctRun, "pct")} />
         <Op>=</Op>
         <Chip v={k(r.runningCostYear)} label="licence, support, hosting a year" tone="result" />
+      </Chain>
+      <Chain>
+        <Chip v={k(r.oneTimeCost)} label="one-time cost" tone="result" />
+        <Op>+</Op>
+        <Chip v={k(r.runningCostYear)} label="running cost a year" tone="result" />
         <Op>×</Op>
         <Chip v={`${live} / 12`} label="months live in year 1" tone={e.tone("months_to_live")} />
-        <Op>+</Op>
-        <Chip v={k(r.oneTimeCost)} label="one-time cost" tone="result" />
         <Op>=</Op>
         <Chip v={k(r.year1Cost)} label="year-1 cost" tone="final" />
       </Chain>
@@ -972,15 +980,17 @@ export function Footnotes({ r, company, staffLine }: { r: CalcResult; company: s
     [`${fmt.int(r.internalHours)} h`, "Prospect team time to set it up: assumption, confirm on the call"],
   ];
   return (
-    <section className="space-y-3">
-      <div className="grid gap-x-8 gap-y-1 text-[11px] text-ink sm:grid-cols-2 xl:grid-cols-3">
+    <section className="rounded-card border border-line bg-card p-5">
+      <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Notes on every number</h3>
+      <dl className="mt-3 grid gap-x-8 text-xs md:grid-cols-2">
         {notes.map(([a, b]) => (
-          <p key={a}>
-            <strong className="font-semibold">{a}</strong> <span className="text-ink-muted">{b}</span>
-          </p>
+          <div key={a} className="flex gap-4 border-b border-line py-2">
+            <dt className="w-36 shrink-0 font-semibold text-ink tnum">{a}</dt>
+            <dd className="text-ink-muted">{b}</dd>
+          </div>
         ))}
-      </div>
-      <p className="text-[11px] text-ink-muted">Totals use unrounded values, so the parts can differ from the sums by $1k.</p>
+      </dl>
+      <p className="mt-3 text-[11px] text-ink-muted">Totals use unrounded values, so the parts can differ from the sums by $1k.</p>
     </section>
   );
 }
