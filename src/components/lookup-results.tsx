@@ -52,8 +52,13 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
       setData(d);
       // Clay answers after the dashboard opens: poll for up to 45 seconds.
       const still = pending.filter((p) => d.sources.find((s) => s.source === p)?.state === "none");
-      setWaiting(still);
-      if (still.length && tries++ < 9) setTimeout(load, 5000);
+      if (still.length && tries++ < 9) {
+        setWaiting(still);
+        setTimeout(load, 5000);
+      } else {
+        // Gave up waiting: show the source's real state instead of "Arriving…".
+        setWaiting([]);
+      }
     }
     load();
     return () => {
