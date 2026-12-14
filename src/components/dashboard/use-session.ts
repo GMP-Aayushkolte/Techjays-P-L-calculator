@@ -68,7 +68,9 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
     await send({ action: "reset", field });
     clearDraft(field);
   };
-  const updateMeta = async (patch: Partial<{ pitch: PitchKey; scenario: Scenario; price: number; projectName: string; areas: string[] }>) => {
+  const updateMeta = async (
+    patch: Partial<{ pitch: PitchKey; scenario: Scenario; price: number; projectName: string; areas: string[]; overrides: Record<string, number> }>,
+  ) => {
     setMeta((m) => ({ ...m, ...patch }));
     const { projectName, ...rest } = patch;
     await send({ action: "meta", ...rest, ...(projectName !== undefined && { project_name: projectName }) });
@@ -82,7 +84,15 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
     return { ...base, ...drafts };
   }, [data.inputs, drafts]);
 
-  const settings = useMemo(() => resolveSettings(data.settings), [data.settings]);
+  const settings = useMemo(() => ({ ...resolveSettings(data.settings), ...meta.overrides }), [data.settings, meta.overrides]);
+
+  /** Change one setting for this calculator only; null goes back to the default. */
+  const setSetting = (key: string, value: number | null) => {
+    const next = { ...meta.overrides };
+    if (value == null) delete next[key];
+    else next[key] = value;
+    return updateMeta({ overrides: next });
+  };
   const result = useMemo(
     () => calculate({ inputs, settings, areas: meta.areas, scenario: meta.scenario, price: meta.price }),
     [inputs, settings, meta],
@@ -142,6 +152,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
     meta,
     updateMeta,
     updateMetaLocal,
+    setSetting,
     settings,
     result,
     clayPending,
@@ -164,5 +175,6 @@ function metaOf(d: SessionData) {
     projectName: s.project_name ?? "",
     // Older calculators have no areas yet: start from their pitch's rows.
     areas: selectedAreas(s.areas, s.pitch),
+    overrides: s.overrides ?? {},
   };
 }

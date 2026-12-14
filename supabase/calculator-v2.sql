@@ -8,6 +8,8 @@
 -- 1) Each calculator's project name and the areas (B1–B10) it covers.
 alter table calculator_sessions add column if not exists project_name text;
 alter table calculator_sessions add column if not exists areas text[];
+-- Numbers the AE changed for this calculator only (AI %, safety cut, hours, …): { "safety_cut": 0.5 }.
+alter table calculator_sessions add column if not exists overrides jsonb not null default '{}'::jsonb;
 
 -- 2) Settings the reference sheet uses.
 insert into calculator_settings (key, value, unit, source_note, is_assumption) values

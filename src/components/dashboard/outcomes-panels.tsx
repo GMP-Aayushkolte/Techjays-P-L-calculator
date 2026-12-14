@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { cn, fmt } from "@/lib/utils";
 import { DEPARTMENTS } from "@/lib/fields";
 import { DEFAULT_SETTINGS, SETTING_KIND, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
@@ -94,13 +94,102 @@ export function Legend() {
   );
 }
 
-function Chip({ v, label, tone }: { v: ReactNode; label: string; tone: Tone }) {
+/** How a chip can be changed: the number it holds and where a new one goes. */
+interface ChipEdit {
+  value: number | null;
+  kind: "pct" | "num" | "usd";
+  onSave: (v: number | null) => void;
+}
+
+/** Lets the dashboard make chips editable; the share page leaves it empty (read-only). */
+export interface Editor {
+  setSetting: (key: SettingKey, v: number | null) => void;
+  setInput: (field: string, v: number | null) => void;
+  setPrice: (v: number) => void;
+  overridden: Set<string>;
+}
+export const EditContext = createContext<Editor | null>(null);
+
+const toText = (e: ChipEdit) => (e.value == null ? "" : e.kind === "pct" ? String(Math.round(e.value * 100 * 100) / 100) : String(Math.round(e.value * 100) / 100));
+
+function Chip({ v, label, tone, edit }: { v: ReactNode; label: string; tone: Tone; edit?: ChipEdit }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const box = cn("inline-flex min-w-[52px] flex-col items-center rounded-md border px-2 py-1 text-center", TONE[tone]);
+  const caption = <span className="text-[9px] leading-tight opacity-80">{label}</span>;
+
+  if (!edit) {
+    return (
+      <span className={box}>
+        <span className="font-heading text-sm font-extrabold leading-tight tnum">{v}</span>
+        {caption}
+      </span>
+    );
+  }
+  if (editing) {
+    const done = (save: boolean) => {
+      setEditing(false);
+      if (!save) return;
+      const t = text.replace(/[$,%\s]/g, "");
+      if (t === "") return edit.onSave(null);
+      const n = Number(t);
+      if (!Number.isFinite(n) || n < 0) return;
+      edit.onSave(edit.kind === "pct" ? n / 100 : n);
+    };
+    return (
+      <span className={cn(box, "ring-2 ring-accent")}>
+        <span className="flex items-center gap-0.5 font-heading text-sm font-extrabold leading-tight">
+          {edit.kind === "usd" && "$"}
+          <input
+            autoFocus
+            inputMode="decimal"
+            value={text}
+            aria-label={label}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={() => done(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") done(true);
+              if (e.key === "Escape") done(false);
+            }}
+            className="w-16 bg-transparent text-center outline-none tnum"
+          />
+          {edit.kind === "pct" && "%"}
+        </span>
+        {caption}
+      </span>
+    );
+  }
   return (
-    <span className={cn("inline-flex min-w-[52px] flex-col items-center rounded-md border px-2 py-1 text-center", TONE[tone])}>
+    <button
+      type="button"
+      title="Click to change. Clear it to go back to the default."
+      onClick={() => {
+        setText(toText(edit));
+        setEditing(true);
+      }}
+      className={cn(box, "cursor-text transition-shadow hover:ring-2 hover:ring-accent/60")}
+    >
       <span className="font-heading text-sm font-extrabold leading-tight tnum">{v}</span>
-      <span className="text-[9px] leading-tight opacity-80">{label}</span>
-    </span>
+      {caption}
+    </button>
   );
+}
+
+/** Edit helpers for a step: undefined on read-only pages. */
+function useEdits() {
+  const ed = useContext(EditContext);
+  return {
+    /** A setting chip: shows `shown`, stores `shown ÷ scale` (e.g. a scenario-scaled AI %). */
+    setting: (key: SettingKey, shown: number, kind: ChipEdit["kind"], scale = 1): ChipEdit | undefined =>
+      ed ? { value: shown, kind, onSave: (v) => ed.setSetting(key, v == null ? null : v / scale) } : undefined,
+    input: (field: string, value: number | null, kind: ChipEdit["kind"] = "num"): ChipEdit | undefined =>
+      ed ? { value, kind, onSave: (v) => ed.setInput(field, v) } : undefined,
+    price: (value: number): ChipEdit | undefined => (ed ? { value, kind: "usd", onSave: (v) => ed.setPrice(v ?? 0) } : undefined),
+    /** Tone of a setting: blue dashed once the AE changed it for this calculator. */
+    tone: (key: SettingKey, base?: Tone): Tone => (ed?.overridden.has(key) ? "ae" : base ?? settingTone(key)),
+    ed,
+  };
 }
 
 function Op({ children }: { children: ReactNode }) {
@@ -219,15 +308,33 @@ export const stepTitle = (id: string) => STEP_TITLE[id] ?? id;
 export type StaffTone = Record<string, Tone>;
 
 function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcResult; n: number; staffTone: StaffTone; scenario: string }) {
+  const e = useEdits();
   const title = `${stepTitle(row.id)} (${row.id})`;
-  const safety = <Chip v={row.safety} label="safety cut" tone="assumption" />;
+  const cut = CUT_OF[row.id];
+  const share = SHARE_OF[row.id];
+  const scale = r.scenarioFactor || 1;
   // A low/high scenario scales the TechJays %, so it is no longer the published figure.
-  const aiTone: Tone = scenario === "base" ? settingTone(CUT_OF[row.id]) : "assumption";
+  const aiTone: Tone = scenario === "base" ? e.tone(cut) : e.tone(cut, "assumption");
+  const staffChip = (
+    <Chip
+      v={row.staff ? fmt.int(row.staff) : "–"}
+      label={DEPT_NOUN[row.dept]}
+      tone={staffTone[row.dept] ?? "missing"}
+      edit={e.input(row.dept, row.staff || null)}
+    />
+  );
+  const safety = <Chip v={row.safety} label="safety cut" tone={e.tone("safety_cut", "assumption")} edit={e.setting("safety_cut", row.safety, "num")} />;
+  const hoursYear = (label: string) => (
+    <Chip v={fmt.int(r.hoursYear)} label={label} tone={e.tone("work_hours_year")} edit={e.setting("work_hours_year", r.hoursYear, "num")} />
+  );
 
   if (row.basis === "missing") {
     return (
       <Step n={n} title={title} proof={PROOF[row.id]}>
-        <p className="text-sm text-ink-muted">No {DEPT_NOUN[row.dept] ?? "staff"} count yet. Enter it in step 1 to see this step.</p>
+        <Chain>
+          {staffChip}
+          <span className="text-xs text-ink-muted">No {DEPT_NOUN[row.dept] ?? "staff"} count yet: click the box to enter it.</span>
+        </Chain>
       </Step>
     );
   }
@@ -238,25 +345,35 @@ function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcR
         <Chain>
           {row.basis === "discovery" ? (
             <>
-              <Chip v={fmt.int(row.estimates)} label="bids a year" tone="ae" />
+              <Chip v={fmt.int(row.estimates)} label="bids a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} />
               <Op>×</Op>
-              <Chip v={k(row.jobValue ?? 0)} label="average job value" tone="ae" />
+              <Chip v={k(row.jobValue ?? 0)} label="average job value" tone="ae" edit={e.input("avg_job_value", row.jobValue, "usd")} />
               <Op>×</Op>
-              <Chip
-                v={row.winTarget != null ? `+${fmt.one(row.winTarget - (row.winNow ?? 0))} pts` : `${pct(row.ai)} × ${row.safety}`}
-                label={row.winTarget != null ? "win rate gained" : "better win rate × safety cut"}
-                tone={row.winTarget != null ? "ae" : aiTone}
-              />
+              {row.winTarget != null ? (
+                <>
+                  <Chip v={`${fmt.one(row.winTarget)}%`} label="target win rate" tone="ae" edit={e.input("target_win_rate_pct", row.winTarget)} />
+                  <Op>−</Op>
+                  <Chip v={`${fmt.one(row.winNow)}%`} label="current win rate" tone="ae" edit={e.input("win_rate_pct", row.winNow)} />
+                </>
+              ) : (
+                <>
+                  <Chip v={`${fmt.one(row.winNow)}%`} label="current win rate" tone="ae" edit={e.input("win_rate_pct", row.winNow)} />
+                  <Op>×</Op>
+                  <Chip v={pct(row.ai)} label="better win rate" tone={aiTone} edit={e.setting("cut_win_rate", row.ai, "pct", scale)} />
+                  <Op>×</Op>
+                  {safety}
+                </>
+              )}
             </>
           ) : (
             <>
-              <Chip v={fmt.int(row.staff)} label={DEPT_NOUN[row.dept]} tone={staffTone[row.dept] ?? "missing"} />
+              {staffChip}
               <Op>×</Op>
-              <Chip v={k(row.perPerson)} label="sales per person a year" tone="assumption" />
+              <Chip v={k(row.perPerson)} label="sales per person a year" tone={e.tone("bookings_per_rep")} edit={e.setting("bookings_per_rep", row.perPerson, "usd")} />
               <Op>×</Op>
-              <Chip v={pct(row.bidShare)} label="share won by bidding" tone="assumption" />
+              <Chip v={pct(row.bidShare)} label="share won by bidding" tone={e.tone("bid_share")} edit={e.setting("bid_share", row.bidShare, "pct")} />
               <Op>×</Op>
-              <Chip v={pct(row.ai)} label="better win rate" tone={aiTone} />
+              <Chip v={pct(row.ai)} label="better win rate" tone={aiTone} edit={e.setting("cut_win_rate", row.ai, "pct", scale)} />
               <Op>×</Op>
               {safety}
             </>
@@ -264,7 +381,7 @@ function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcR
           <Op>=</Op>
           <Chip v={k(row.newRevenue)} label="new revenue" tone="result" />
           <Op>→</Op>
-          <Chip v={pct(row.margin)} label="profit margin" tone="assumption" />
+          <Chip v={pct(row.margin)} label="profit margin" tone={e.tone("gross_margin")} edit={e.setting("gross_margin", row.margin, "pct")} />
           <Op>=</Op>
           <Chip v={k(row.profitPerYear)} label="profit a year" tone="final" />
         </Chain>
@@ -277,23 +394,23 @@ function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcR
       <Chain>
         {row.basis === "discovery" ? (
           <>
-            <Chip v={fmt.int(row.estimates)} label="estimates a year" tone="ae" />
+            <Chip v={fmt.int(row.estimates)} label="estimates a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} />
             <Op>×</Op>
-            <Chip v={`${fmt.int(row.minutes)} min`} label="per estimate" tone="ae" />
+            <Chip v={`${fmt.int(row.minutes)} min`} label="per estimate" tone="ae" edit={e.input("minutes_per_estimate", row.minutes)} />
             <Op>÷</Op>
             <Chip v={60} label="minutes an hour" tone="public" />
           </>
         ) : (
           <>
-            <Chip v={fmt.int(row.staff)} label={DEPT_NOUN[row.dept]} tone={staffTone[row.dept] ?? "missing"} />
+            {staffChip}
             <Op>×</Op>
-            <Chip v={fmt.int(r.hoursYear)} label="work hours a year" tone="public" />
+            {hoursYear("work hours a year")}
             <Op>×</Op>
-            <Chip v={pct(row.share)} label={SHARE_NOUN[row.id]} tone={settingTone(SHARE_OF[row.id])} />
+            <Chip v={pct(row.share)} label={SHARE_NOUN[row.id]} tone={e.tone(share)} edit={e.setting(share, row.share, "pct")} />
           </>
         )}
         <Op>×</Op>
-        <Chip v={pct(row.ai)} label="time cut by AI" tone={aiTone} />
+        <Chip v={pct(row.ai)} label="time cut by AI" tone={aiTone} edit={e.setting(cut, row.ai, "pct", scale)} />
         <Op>×</Op>
         {safety}
         <Op>=</Op>
@@ -302,11 +419,16 @@ function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcR
       <Chain>
         <Chip v={hours(row.hoursSaved)} label="hours saved" tone="result" />
         <Op>÷</Op>
-        <Chip v={fmt.int(r.hoursYear)} label="hours per person" tone="public" />
+        {hoursYear("hours per person")}
         <Op>=</Op>
         <Chip v={two(row.people)} label="people" tone="result" />
         <Op>×</Op>
-        <Chip v={fmt.usd(r.costPerEmployee)} label="cost per employee" tone="public" />
+        <Chip
+          v={fmt.usd(r.costPerEmployee)}
+          label="cost per employee"
+          tone={e.tone("cost_per_hour")}
+          edit={e.setting("cost_per_hour", r.costPerEmployee, "usd", r.hoursYear || 1)}
+        />
         <Op>=</Op>
         <Chip v={k(row.savedPerYear)} label="saved a year" tone="final" />
       </Chain>
@@ -352,6 +474,7 @@ export function AreaSteps({
 }
 
 export function PnlStep({ r, n }: { r: CalcResult; n: number }) {
+  const e = useEdits();
   const hoursRows = r.rows.filter((x) => x.inPitch && x.kind === "hours" && x.basis !== "missing");
   return (
     <Step n={n} title="Add up the P&L">
@@ -376,11 +499,16 @@ export function PnlStep({ r, n }: { r: CalcResult; n: number }) {
       <Chain>
         <Chip v={k(r.annualValue)} label="annual value" tone="result" />
         <Op>×</Op>
-        <Chip v={`${12 - r.monthsToLive} / 12`} label="months live in year 1" tone={settingTone("months_to_live")} />
+        <Chip
+          v={`${12 - r.monthsToLive} / 12`}
+          label="months live in year 1"
+          tone={e.tone("months_to_live")}
+          edit={e.ed ? { value: 12 - r.monthsToLive, kind: "num", onSave: (v) => e.ed!.setSetting("months_to_live", v == null ? null : Math.max(0, 12 - v)) } : undefined}
+        />
         <Op>=</Op>
         <Chip v={k(r.year1Value)} label="year-1 value" tone="result" />
         <Op>−</Op>
-        <Chip v={k(r.price)} label="TechJays price" tone="assumption" />
+        <Chip v={k(r.price)} label="TechJays price" tone="assumption" edit={e.price(r.price)} />
         <Op>=</Op>
         <Chip v={k(r.year1Profit)} label="year-1 profit impact" tone="final" />
       </Chain>
@@ -389,19 +517,20 @@ export function PnlStep({ r, n }: { r: CalcResult; n: number }) {
 }
 
 export function RoiStep({ r, n }: { r: CalcResult; n: number }) {
+  const e = useEdits();
   return (
     <Step n={n} title="ROI and payback">
       <Chain>
         <Chip v={k(r.year1Profit)} label="year-1 profit" tone="result" />
         <Op>÷</Op>
-        <Chip v={k(r.price)} label="price" tone="assumption" />
+        <Chip v={k(r.price)} label="price" tone="assumption" edit={e.price(r.price)} />
         <Op>=</Op>
         <Chip v={r.roiYear1 == null ? "–" : `${fmt.one(r.roiYear1)}×`} label="net ROI, year 1" tone="final" />
       </Chain>
       <Chain>
-        <Chip v={r.monthsToLive} label="months to go live" tone={settingTone("months_to_live")} />
+        <Chip v={r.monthsToLive} label="months to go live" tone={e.tone("months_to_live")} edit={e.setting("months_to_live", r.monthsToLive, "num")} />
         <Op>+</Op>
-        <Chip v={k(r.price)} label="price" tone="assumption" />
+        <Chip v={k(r.price)} label="price" tone="assumption" edit={e.price(r.price)} />
         <Op>÷</Op>
         <Chip v={k(r.monthlyValue)} label="value per month" tone="result" />
         <Op>=</Op>
@@ -412,13 +541,14 @@ export function RoiStep({ r, n }: { r: CalcResult; n: number }) {
 }
 
 export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n: number }) {
+  const e = useEdits();
   const bls = Math.abs(r.costPerHour - DEFAULT_SETTINGS.cost_per_hour) < 0.005;
   return (
     <Step n={n} title="How cost per employee is calculated">
       <Chain>
-        <Chip v={`$${r.costPerHour.toFixed(2)}`} label="employer cost per hour" tone="public" />
+        <Chip v={`$${r.costPerHour.toFixed(2)}`} label="employer cost per hour" tone={e.tone("cost_per_hour")} edit={e.setting("cost_per_hour", r.costPerHour, "usd")} />
         <Op>×</Op>
-        <Chip v={fmt.int(r.hoursYear)} label="hours a year (40 × 52)" tone="public" />
+        <Chip v={fmt.int(r.hoursYear)} label="hours a year (40 × 52)" tone={e.tone("work_hours_year")} edit={e.setting("work_hours_year", r.hoursYear, "num")} />
         <Op>=</Op>
         <Chip v={fmt.usd(r.costPerEmployee)} label="per employee a year" tone="final" />
         {bls && (
