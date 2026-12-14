@@ -13,6 +13,12 @@
    • year-1 profit = year-1 value − TechJays price;  net ROI = year-1 profit ÷ price
    • payback       = months to go live + price ÷ (annual value ÷ 12)
   Discovery inputs from the call replace the matching assumptions.
+
+  Credibility caps, so a CXO never sees a number they would dismiss:
+   • one department can free at most cap_dept_share of its people (30%), across all its areas
+   • profit on new revenue counts at most cap_upside_ratio × cost savings (1×): the case rests on savings
+   • a year-1 ROI above roi_flag (20×) is flagged for the AE to check with call inputs or the price
+  calculateRange() gives the conservative (low AI cuts, savings only), expected and upside cases.
 */
 import type { DeptKey, PitchKey, Scenario } from "./fields";
 
@@ -53,6 +59,10 @@ export const DEFAULT_SETTINGS = {
   // Multiplier on every AI time cut for the low and high scenarios (base = 1).
   scenario_low: 0.75,
   scenario_high: 1.15,
+  // Credibility caps (see the header).
+  cap_dept_share: 0.3,
+  cap_upside_ratio: 1,
+  roi_flag: 20,
   // No longer used by the maths; kept so older saved settings still load.
   productive_hours: 1800,
   cost_per_hire: 5475,
@@ -85,6 +95,9 @@ export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumptio
   share_site_rollup: "assumption",
   scenario_low: "assumption",
   scenario_high: "assumption",
+  cap_dept_share: "assumption",
+  cap_upside_ratio: "assumption",
+  roi_flag: "assumption",
   productive_hours: "assumption",
   cost_per_hire: "assumption",
   running_cost_pct: "assumption",
@@ -185,6 +198,10 @@ export interface OutputRow {
   newRevenue: number;
   margin: number;
   profitPerYear: number;
+  /** Value this row adds to the totals after the caps (saved a year, or profit a year). */
+  counted: number;
+  /** Multiplier a cap applied to this row (1 = not capped). */
+  capFactor: number;
   // Discovery values used instead of assumptions.
   estimates: number | null;
   minutes: number | null;
@@ -217,6 +234,18 @@ export interface CalcResult {
   paybackMonths: number | null;
   /** Settings the ticked areas used, so the UI can tag the assumptions. */
   usedSettings: SettingKey[];
+  /** Caps that lowered a value, in plain words. */
+  caps: CapNote[];
+  /** Warnings for the AE: the result would not survive a CFO's first question. */
+  flags: string[];
+}
+
+export interface CapNote {
+  key: "cap_dept_share" | "cap_upside_ratio";
+  areas: string[];
+  text: string;
+  before: number;
+  after: number;
 }
 
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -247,6 +276,7 @@ export function calculate(p: CalcParams): CalcResult {
       id: u.id, name: u.name, dept: u.dept, kind: u.upside ? "revenue" : "hours", inPitch: on, basis: "assumption",
       staff, ai: 0, safety, share: 0, hoursSaved: 0, people: 0, savedPerYear: 0,
       perPerson: 0, bidShare: 0, newRevenue: 0, margin: s.gross_margin, profitPerYear: 0,
+      counted: 0, capFactor: 1,
       estimates: null, minutes: null, jobValue: null, winNow: null, winTarget: null,
     };
 
@@ -286,14 +316,65 @@ export function calculate(p: CalcParams): CalcResult {
   });
 
   const on = rows.filter((r) => r.inPitch);
-  const costSavings = on.reduce((a, r) => a + r.savedPerYear, 0);
-  const newRevenue = on.reduce((a, r) => a + r.newRevenue, 0);
-  const profitNewRevenue = on.reduce((a, r) => a + r.profitPerYear, 0);
+  const caps: CapNote[] = [];
+  const flags: string[] = [];
+  for (const r of on) r.counted = r.kind === "hours" ? r.savedPerYear : r.profitPerYear;
+
+  // Cap 1: one department frees at most cap_dept_share of its people.
+  const depts = Array.from(new Set(on.filter((r) => r.kind === "hours").map((r) => r.dept)));
+  for (const d of depts) {
+    const staff = n(inputs[d]);
+    const mine = on.filter((r) => r.kind === "hours" && r.dept === d && r.basis !== "missing");
+    const people = mine.reduce((a, r) => a + r.people, 0);
+    const max = staff * s.cap_dept_share;
+    if (staff > 0 && people > max && people > 0) {
+      const f = max / people;
+      const before = mine.reduce((a, r) => a + r.counted, 0);
+      mine.forEach((r) => { r.capFactor *= f; r.counted *= f; });
+      used.add("cap_dept_share");
+      caps.push({
+        key: "cap_dept_share",
+        areas: mine.map((r) => r.id),
+        text: `${mine.map((r) => r.id).join(" + ")} would free ${people.toFixed(1)} of ${fmt0(staff)} people; counted at most ${Math.round(s.cap_dept_share * 100)}% (${max.toFixed(1)} people).`,
+        before,
+        after: before * f,
+      });
+    }
+  }
+  const costSavings = on.reduce((a, r) => a + (r.kind === "hours" ? r.counted : 0), 0);
+
+  // Cap 2: profit on new revenue counts at most cap_upside_ratio × cost savings.
+  const rev = on.filter((r) => r.kind === "revenue" && r.basis !== "missing");
+  const rawProfit = rev.reduce((a, r) => a + r.profitPerYear, 0);
+  const maxProfit = costSavings * s.cap_upside_ratio;
+  if (rawProfit > 0 && costSavings > 0 && rawProfit > maxProfit) {
+    const f = maxProfit / rawProfit;
+    rev.forEach((r) => { r.capFactor *= f; r.counted *= f; });
+    used.add("cap_upside_ratio");
+    caps.push({
+      key: "cap_upside_ratio",
+      areas: rev.map((r) => r.id),
+      text: `Profit on new revenue (${usdShort(rawProfit)}) is counted at most ${s.cap_upside_ratio}× the cost savings (${usdShort(maxProfit)}), so the case rests on savings.`,
+      before: rawProfit,
+      after: maxProfit,
+    });
+  } else if (rawProfit > 0 && costSavings === 0) {
+    flags.push("All the value comes from new revenue. Add staff for the hours-saving areas so the case also shows cost savings.");
+  }
+  const newRevenue = on.reduce((a, r) => a + r.newRevenue * (r.kind === "revenue" ? r.capFactor : 0), 0);
+  const profitNewRevenue = rev.reduce((a, r) => a + r.counted, 0);
   const annualValue = costSavings + profitNewRevenue;
   const monthsToLive = Math.min(12, Math.max(0, s.months_to_live));
   const year1Value = (annualValue * (12 - monthsToLive)) / 12;
   const year1Profit = year1Value - price;
   const monthlyValue = annualValue / 12;
+  const roiYear1 = price > 0 ? year1Profit / price : null;
+  if (roiYear1 != null && roiYear1 > s.roi_flag) {
+    used.add("roi_flag");
+    flags.push(
+      `Year-1 ROI is ${roiYear1.toFixed(1)}×, above ${s.roi_flag}×. A CXO is likely to doubt it: enter the call numbers, check the staff counts, or check the price fits the company's size.`,
+    );
+  }
 
   return {
     version: 2,
@@ -311,9 +392,37 @@ export function calculate(p: CalcParams): CalcResult {
     year1Value,
     price,
     year1Profit,
-    roiYear1: price > 0 ? year1Profit / price : null,
+    roiYear1,
     monthlyValue,
     paybackMonths: monthlyValue > 0 ? monthsToLive + price / monthlyValue : null,
     usedSettings: Array.from(used),
+    caps,
+    flags,
+  };
+}
+
+const fmt0 = (v: number) => Math.round(v).toLocaleString("en-US");
+function usdShort(v: number) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
+  if (a >= 1e3) return `$${Math.round(v / 1e3)}k`;
+  return `$${Math.round(v)}`;
+}
+
+export interface CalcRange {
+  /** Low AI cuts (scenario_low) and cost savings only: no new-revenue upside. */
+  conservative: CalcResult;
+  expected: CalcResult;
+  /** High AI cuts (scenario_high), new revenue included. */
+  upside: CalcResult;
+}
+
+/** The three cases a CXO sees side by side. */
+export function calculateRange(p: Omit<CalcParams, "scenario">): CalcRange {
+  const areas = selectedAreas(p.areas, p.pitch);
+  return {
+    conservative: calculate({ ...p, areas: areas.filter((a) => !USE_CASES.find((u) => u.id === a)?.upside), scenario: "low" }),
+    expected: calculate({ ...p, areas, scenario: "base" }),
+    upside: calculate({ ...p, areas, scenario: "high" }),
   };
 }

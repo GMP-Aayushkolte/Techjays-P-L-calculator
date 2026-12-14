@@ -1,0 +1,325 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { ALL_AREAS, DEFAULT_SETTINGS, USE_CASES, calculateRange, type CalcResult, type Inputs, type Settings } from "@/lib/calculator";
+import {
+  AreaSteps,
+  CostPerEmployeeStep,
+  Footnotes,
+  Legend,
+  PnlStep,
+  RoiStep,
+  inputTone,
+  staffSummary,
+  type Tone,
+} from "@/components/dashboard/outcomes-panels";
+import { PoweredByDrg, TechJaysLogo } from "@/components/brand/logos";
+import { PrintButton } from "@/components/cxo/print-button";
+import { cn } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Business case · TechJays", robots: { index: false, follow: false } };
+
+type Meta = {
+  price_usd: number | null;
+  overrides?: Record<string, number>;
+  company: { name: string; domain: string | null };
+  fields?: { field: string; value: number | null; origin: string | null }[];
+};
+
+// ---------- Formatting ---------------------------------------------------------
+
+const money = (v: number) => {
+  const a = Math.abs(v);
+  const sign = v < 0 ? "−" : "";
+  if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M`;
+  if (a >= 1e3) return `${sign}$${Math.round(a / 1e3)}k`;
+  return `${sign}$${Math.round(a)}`;
+};
+const roi = (r: CalcResult) => (r.roiYear1 == null ? "–" : `${r.roiYear1.toFixed(1)}×`);
+const payback = (r: CalcResult) => (r.paybackMonths == null ? "–" : `${r.paybackMonths.toFixed(1)} months`);
+const intl = (v: number) => Math.round(v).toLocaleString("en-US");
+const nameOf = (id: string) => USE_CASES.find((u) => u.id === id)?.name ?? id;
+
+/** What each area means to a CXO, in one line. */
+const OUTCOME: Record<string, string> = {
+  B1: "Quotes out the door faster, with fewer estimator hours",
+  B2: "More bids won from the same pipeline",
+  B3: "Proposals and documents drafted in minutes, not hours",
+  B4: "Less chasing across projects and teams",
+  B5: "Invoices, payables and receivables handled automatically",
+  B6: "Management reports that build themselves",
+  B7: "Customer emails answered and routed automatically",
+  B8: "New-hire paperwork and HR admin handled automatically",
+  B9: "Crews dispatched and scheduled with less back-and-forth",
+  B10: "One view across every site, without manual roll-ups",
+};
+
+// CXO view of a saved business case: the answer first, the maths in the appendix.
+export default async function SharePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("calculator_results")
+    .select("id, session_id, inputs, settings, outputs, computed_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) notFound();
+
+  const meta = data.inputs as Meta;
+  const saved = data.outputs as { version?: number };
+  const company = meta.company.name;
+  const date = new Date(data.computed_at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+
+  if (saved.version !== 2 || !meta.fields) {
+    return (
+      <Shell company={company} date={date}>
+        <section className="card text-sm text-ink">
+          This business case was saved with an earlier version of the calculator.{" "}
+          <Link href={`/sessions/${data.session_id}`} className="font-semibold text-accent-ink hover:underline">
+            Open the calculator
+          </Link>{" "}
+          and click CXO summary again.
+        </section>
+      </Shell>
+    );
+  }
+
+  // Recompute from the saved inputs, so the range and caps use the same numbers as the expected case.
+  const values: Inputs = Object.fromEntries(meta.fields.map((f) => [f.field, f.value]));
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...(data.settings as Partial<Settings>), ...(meta.overrides ?? {}) };
+  const range = calculateRange({ inputs: values, settings, areas: ALL_AREAS, price: meta.price_usd ?? 0 });
+  const r = range.expected;
+  const staffTone: Record<string, Tone> = Object.fromEntries(
+    meta.fields.filter((f) => f.field.startsWith("dept_")).map((f) => [f.field, inputTone(f.origin, f.value)]),
+  );
+
+  const counted = r.rows.filter((x) => x.inPitch && x.counted > 0).sort((a, b) => b.counted - a.counted);
+  const maxCounted = counted[0]?.counted ?? 1;
+  const hoursRows = counted.filter((x) => x.kind === "hours");
+  const hoursBack = hoursRows.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
+  const people = hoursRows.reduce((a, x) => a + x.people * x.capFactor, 0);
+  const firstTwo = counted.slice(0, 2);
+  const stepCount = r.rows.filter((x) => x.inPitch).length;
+  const safetyPct = Math.round(r.safety * 100);
+  const empty = r.annualValue <= 0;
+
+  if (empty) {
+    return (
+      <Shell company={company} date={date}>
+        <section className="card text-sm text-ink">
+          This business case has no value yet: the staff numbers were missing when it was saved.{" "}
+          <Link href={`/sessions/${data.session_id}`} className="font-semibold text-accent-ink hover:underline">
+            Open the calculator
+          </Link>{" "}
+          to fill them in.
+        </section>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell company={company} date={date}>
+      {/* The answer, in one sentence */}
+      <section className="avoid-break">
+        <p className="section-label">Prepared for {company}</p>
+        <h1 className="mt-2 max-w-4xl font-heading text-3xl font-black leading-tight tracking-tight text-ink md:text-[2.6rem]">
+          {money(r.year1Profit)} net gain in year 1 from a {money(r.price)} investment.
+        </h1>
+        <p className="mt-3 max-w-3xl text-base leading-relaxed text-ink-muted md:text-lg">
+          TechJays AI gives {company} back about <strong className="text-ink">{intl(hoursBack)} hours a year</strong>
+          {people >= 1 && <> (the work of {people.toFixed(0)} full-time people)</>}
+          {r.profitNewRevenue > 0 && <> and wins more of the bids it already makes</>}. It pays for itself in{" "}
+          <strong className="text-ink">{payback(r)}</strong>, including {r.monthsToLive} months to go live.
+        </p>
+      </section>
+
+      {/* Four headline numbers */}
+      <section className="avoid-break grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi hot value={money(r.year1Profit)} label="Net gain, year 1" sub={`${money(r.year1Value)} of value − ${money(r.price)} investment`} />
+        <Kpi value={roi(r)} label="Return on investment, year 1" sub={`Every $1 invested returns $${(r.roiYear1 ?? 0).toFixed(2)} on top`} />
+        <Kpi value={payback(r)} label="Payback" sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue)} a month`} />
+        <Kpi value={money(r.annualValue)} label="Value every year once live" sub={`${money(r.costSavings)} cost savings${r.profitNewRevenue > 0 ? ` + ${money(r.profitNewRevenue)} profit from more wins` : ""}`} />
+      </section>
+
+      {/* Range */}
+      <section className="avoid-break card">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-heading text-xl font-extrabold text-ink">Even in the conservative case, it pays back in year 1</h2>
+          <p className="text-sm text-ink-muted">Three cases, from the same company numbers</p>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <Case
+            name="Conservative"
+            r={range.conservative}
+            note={`AI saves ${Math.round(settings.scenario_low * 100)}% of what TechJays has delivered before. Cost savings only: no extra revenue counted.`}
+          />
+          <Case name="Expected" r={r} main note="TechJays' published results, after the safety margin. This is the case above." />
+          <Case
+            name="Upside"
+            r={range.upside}
+            note={`AI saves ${Math.round(settings.scenario_high * 100)}% of TechJays' published results, as the best customers see.`}
+          />
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        {/* Where the value comes from */}
+        <section className="avoid-break card">
+          <h2 className="font-heading text-xl font-extrabold text-ink">Where the value comes from</h2>
+          <p className="mt-1 text-sm text-ink-muted">Value a year once live, largest first</p>
+          <ul className="mt-4 space-y-3.5">
+            {counted.map((x) => (
+              <li key={x.id}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm font-semibold text-ink">{nameOf(x.id)}</span>
+                  <span className="font-heading text-base font-extrabold tnum text-ink">{money(x.counted)}</span>
+                </div>
+                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-tile">
+                  <div
+                    className={cn("h-full rounded-full", x.kind === "revenue" ? "bg-violet-500" : "bg-accent")}
+                    style={{ width: `${Math.max(2, (x.counted / maxCounted) * 100)}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-ink-muted">
+                  {OUTCOME[x.id]}
+                  {x.kind === "hours" ? ` · ${intl(x.hoursSaved * x.capFactor)} hours a year` : " · profit on new revenue only"}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 flex flex-wrap gap-4 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-accent" /> Cost saving: time given back</span>
+            {r.profitNewRevenue > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-violet-500" /> Profit from winning more bids</span>}
+          </p>
+        </section>
+
+        <div className="space-y-4">
+          {/* Why the numbers are conservative */}
+          <section className="avoid-break rounded-card bg-tj-navy p-5 text-white dark:bg-tile">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Why you can trust these numbers</p>
+            <ul className="mt-3 space-y-2.5 text-sm leading-snug text-white/85">
+              <li><Tick /> Only {safetyPct}% of the time savings TechJays has delivered elsewhere are counted.</li>
+              <li><Tick /> Staff cost uses the US government average (${r.costPerHour.toFixed(2)} an hour with benefits), not your salaries.</li>
+              <li><Tick /> No team is assumed to free more than {Math.round(settings.cap_dept_share * 100)}% of its time.</li>
+              {r.profitNewRevenue > 0 && (
+                <li><Tick /> Extra sales count as profit only ({Math.round(settings.gross_margin * 100)}% margin), never more than the cost savings.</li>
+              )}
+              <li><Tick /> Year 1 counts no value for the {r.monthsToLive} months it takes to go live.</li>
+            </ul>
+          </section>
+
+          {/* Next steps */}
+          <section className="avoid-break card">
+            <h2 className="font-heading text-xl font-extrabold text-ink">Recommended next steps</h2>
+            <ol className="mt-3 space-y-3 text-sm text-ink">
+              <NextStep n={1} title="Confirm the numbers together">
+                A 30-minute working session to replace any estimate with {company}&apos;s own figures.
+              </NextStep>
+              <NextStep n={2} title={`Start with ${firstTwo.map((x) => nameOf(x.id).toLowerCase()).join(" and ")}`}>
+                The two biggest areas: {money(firstTwo.reduce((a, x) => a + x.counted, 0))} of value a year.
+              </NextStep>
+              <NextStep n={3} title={`Live in ${r.monthsToLive} months`}>
+                Value starts in month {r.monthsToLive + 1}; the investment is repaid by month {Math.ceil(r.paybackMonths ?? 12)}.
+              </NextStep>
+            </ol>
+          </section>
+        </div>
+      </div>
+
+      {/* Appendix */}
+      <details className="print-break group card">
+        <summary className="cursor-pointer list-none font-heading text-lg font-extrabold text-ink">
+          <span className="no-print mr-2 inline-block transition group-open:rotate-90">›</span>
+          Appendix: how every number is calculated
+        </summary>
+        <div className="mt-4 space-y-3">
+          <Legend />
+          <AreaSteps r={r} staffTone={staffTone} scenario="base" />
+          <PnlStep r={r} n={stepCount + 2} />
+          <RoiStep r={r} n={stepCount + 3} />
+          <CostPerEmployeeStep r={r} n={stepCount + 4} />
+          <Footnotes r={r} company={company} staffLine={staffSummary(values)} />
+        </div>
+      </details>
+    </Shell>
+  );
+}
+
+// ---------- Pieces ---------------------------------------------------------------
+
+function Shell({ company, date, children }: { company: string; date: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-bg">
+      <header className="bg-tj-navy text-white">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-4 px-5 py-5 md:px-8">
+          <TechJaysLogo className="h-7" />
+          <span className="hidden h-8 w-px bg-white/20 sm:block" aria-hidden />
+          <span className="text-sm text-white/70">
+            Business case for <strong className="text-white">{company}</strong> · {date}
+          </span>
+          <div className="ml-auto flex items-center gap-4">
+            <PoweredByDrg className="hidden md:inline-flex" />
+            <PrintButton />
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[1200px] flex-1 space-y-5 px-5 py-8 md:px-8 md:py-10">{children}</main>
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-5 text-xs text-ink-muted md:px-8">
+          <span>Prepared by TechJays for {company} · Confidential · Estimates, not a guarantee of results</span>
+          <PoweredByDrg tone="dark" />
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function Kpi({ value, label, sub, hot }: { value: string; label: string; sub: string; hot?: boolean }) {
+  return (
+    <div className={cn("rounded-card p-5", hot ? "bg-rose-500 text-white" : "bg-[#141414] text-white")}>
+      <p className="font-heading text-3xl font-black tnum md:text-4xl">{value}</p>
+      <p className="mt-1.5 text-sm font-semibold">{label}</p>
+      <p className="mt-1 text-xs leading-snug text-white/75">{sub}</p>
+    </div>
+  );
+}
+
+function Case({ name, r, note, main }: { name: string; r: CalcResult; note: string; main?: boolean }) {
+  return (
+    <div className={cn("rounded-card border p-4", main ? "border-2 border-accent bg-accent/[0.06]" : "border-line bg-card")}>
+      <p className={cn("text-[11px] font-bold uppercase tracking-[0.14em]", main ? "text-accent-ink" : "text-ink-muted")}>{name}</p>
+      <p className="mt-1 font-heading text-3xl font-black tnum text-ink">{money(r.year1Profit)}</p>
+      <p className="text-xs text-ink-muted">net gain, year 1</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-sm">
+        <div>
+          <p className="font-heading font-extrabold tnum text-ink">{roi(r)}</p>
+          <p className="text-xs text-ink-muted">ROI, year 1</p>
+        </div>
+        <div>
+          <p className="font-heading font-extrabold tnum text-ink">{payback(r)}</p>
+          <p className="text-xs text-ink-muted">payback</p>
+        </div>
+      </div>
+      <p className="mt-3 text-xs leading-snug text-ink-muted">{note}</p>
+    </div>
+  );
+}
+
+function NextStep({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-black text-tj-navy">{n}</span>
+      <span>
+        <strong className="block">{title}</strong>
+        <span className="text-ink-muted">{children}</span>
+      </span>
+    </li>
+  );
+}
+
+function Tick() {
+  return <span className="mr-1.5 font-black text-accent">✓</span>;
+}
