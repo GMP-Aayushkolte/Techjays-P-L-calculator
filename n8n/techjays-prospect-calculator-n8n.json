@@ -554,7 +554,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Turns Apollo Organization Enrichment into calculator facts.\n// Departments are read straight from the raw JSON by the database (load_apollo_departments).\nconst r = $input.first().json;\nconst o = r.organization || {};\nconst num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? undefined : Number(v);\n// CHECK: Apollo appears to return growth as a fraction (0.0625 = 6.25%). Verify on a real\n// response; if it is already a percentage, remove the * 100 below.\nconst pct = v => num(v) === undefined ? undefined : Math.round(num(v) * 100 * 100) / 100;\nconst facts = {\n  total_employees: num(o.estimated_num_employees),\n  growth_6m_pct:  pct(o.organization_headcount_six_month_growth),\n  growth_12m_pct: pct(o.organization_headcount_twelve_month_growth),\n  growth_24m_pct: pct(o.organization_headcount_twenty_four_month_growth),\n  name: o.name, industry: o.industry, hq_city: o.city, hq_country: o.country\n};\nObject.keys(facts).forEach(k => (facts[k] === undefined || facts[k] === null) && delete facts[k]);\nreturn [{ json: { raw: r, facts } }];"
+        "jsCode": "// Turns Apollo Organization Enrichment into calculator facts.\n// Departments are read straight from the raw JSON by the database (load_apollo_departments).\nconst r = $input.first().json;\nconst o = r.organization || {};\nconst num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? undefined : Number(v);\n// CHECK: Apollo appears to return growth as a fraction (0.0625 = 6.25%). Verify on a real\n// response; if it is already a percentage, remove the * 100 below.\nconst pct = v => num(v) === undefined ? undefined : Math.round(num(v) * 100 * 100) / 100;\nconst facts = {\n  total_employees: num(o.estimated_num_employees),\n  growth_6m_pct:  pct(o.organization_headcount_six_month_growth),\n  growth_12m_pct: pct(o.organization_headcount_twelve_month_growth),\n  growth_24m_pct: pct(o.organization_headcount_twenty_four_month_growth),\n  name: o.name, industry: o.industry, hq_city: o.city, hq_country: o.country\n};\nObject.keys(facts).forEach(k => (facts[k] === undefined || facts[k] === null) && delete facts[k]);\n// A failed call (bad key, placeholder URL, no credits) is not \"nothing found\": save nothing,\n// so the app shows the source as not connected instead of inventing an empty result.\nreturn [{ json: { raw: r, facts, ok: !r.error } }];"
       },
       "id": "e21d058c-fc52-4941-8603-846b305ddc9e",
       "name": "Map Apollo Fields",
@@ -568,9 +568,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select ingest_facts($1::uuid, $2::uuid, 'apollo', 'organizations/enrich', $3::jsonb, $4::jsonb) as snapshot_id",
+        "query": "select case when $5::boolean then ingest_facts($1::uuid, $2::uuid, 'apollo', 'organizations/enrich', $3::jsonb, $4::jsonb) end as snapshot_id",
         "options": {
-          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts)] }}"
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts), $json.ok !== false] }}"
         }
       },
       "id": "ab9fd610-b8e5-416a-aecb-6be1db799ee5",
@@ -637,7 +637,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// TODO: map MoldSets' real field names once you have their API docs.\nconst r = $input.first().json;\nconst num = v => (v === null || v === undefined || isNaN(Number(v))) ? undefined : Number(v);\nconst facts = {\n  total_employees: num(r.employee_count),   // replace with MoldSets' field\n  locations:       num(r.locations_count),  // replace with MoldSets' field\n};\nObject.keys(facts).forEach(k => facts[k] === undefined && delete facts[k]);\nreturn [{ json: { raw: r, facts } }];"
+        "jsCode": "// TODO: map MoldSets' real field names once you have their API docs.\nconst r = $input.first().json;\nconst num = v => (v === null || v === undefined || isNaN(Number(v))) ? undefined : Number(v);\nconst facts = {\n  total_employees: num(r.employee_count),   // replace with MoldSets' field\n  locations:       num(r.locations_count),  // replace with MoldSets' field\n};\nObject.keys(facts).forEach(k => facts[k] === undefined && delete facts[k]);\n// A failed call (bad key, placeholder URL, no credits) is not \"nothing found\": save nothing,\n// so the app shows the source as not connected instead of inventing an empty result.\nreturn [{ json: { raw: r, facts, ok: !r.error } }];"
       },
       "id": "c0bd83fe-571d-4962-a37c-f24cfccca70f",
       "name": "Map MoldSets Fields",
@@ -652,9 +652,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select ingest_facts($1::uuid, $2::uuid, 'moldsets', 'enrich', $3::jsonb, $4::jsonb) as snapshot_id",
+        "query": "select case when $5::boolean then ingest_facts($1::uuid, $2::uuid, 'moldsets', 'enrich', $3::jsonb, $4::jsonb) end as snapshot_id",
         "options": {
-          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts)] }}"
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts), $json.ok !== false] }}"
         }
       },
       "id": "e6885f14-8712-4315-a6b7-57485374d86f",

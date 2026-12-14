@@ -183,7 +183,7 @@ export function ValueField({
             if ((note || null) !== (input?.note ?? null)) api.commit(field, value, note || null);
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          placeholder='Note, e.g. "Cory said 15–20% win rate"'
+          placeholder="Where this number came from"
           className="h-8 w-full rounded-btn border border-line bg-bg px-2.5 text-xs text-ink outline-none focus:border-accent"
         />
       )}

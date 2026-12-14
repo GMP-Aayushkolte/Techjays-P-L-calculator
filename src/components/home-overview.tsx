@@ -87,8 +87,7 @@ export function Overview({ s }: { s: HomeStats }) {
 
       <div className="rounded-card bg-tj-navy p-5 text-white dark:bg-tile">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Why the numbers can be trusted</p>
-        <p className="mt-2 font-heading text-4xl font-extrabold text-accent">100%</p>
-        <p className="mt-1 text-sm font-semibold">of values carry their source.</p>
+        <p className="mt-2 font-heading text-2xl font-extrabold text-accent">Every value carries its source.</p>
         <p className="mt-3 text-sm leading-relaxed text-white/75">
           Every input shows where it came from: Apollo, Clay, MoltSets, an AE edit or a default. Edits are logged, assumptions are tagged
           wherever they move a result, and revenue is never shown. Savings count only hires the prospect would otherwise make.

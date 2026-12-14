@@ -37,11 +37,11 @@ export const FIRMOGRAPHIC_FIELDS = [
 export const EXTRA_GROWTH_FIELDS = ["growth_6m_pct", "growth_24m_pct"] as const;
 
 export const DISCOVERY_FIELDS = [
-  { key: "estimates_per_year", label: "Estimates or quotes per year", unit: "count", placeholder: "e.g. 2,400" },
-  { key: "minutes_per_estimate", label: "Minutes per estimate", unit: "minutes", placeholder: "e.g. 240" },
-  { key: "win_rate_pct", label: "Current win rate", unit: "pct", placeholder: "e.g. 18" },
-  { key: "target_win_rate_pct", label: "Target win rate", unit: "pct", placeholder: "e.g. 23" },
-  { key: "avg_job_value", label: "Average job value", unit: "usd", placeholder: "e.g. 45,000" },
+  { key: "estimates_per_year", label: "Estimates or quotes per year", unit: "count" },
+  { key: "minutes_per_estimate", label: "Minutes per estimate", unit: "minutes" },
+  { key: "win_rate_pct", label: "Current win rate", unit: "pct" },
+  { key: "target_win_rate_pct", label: "Target win rate", unit: "pct" },
+  { key: "avg_job_value", label: "Average job value", unit: "usd" },
 ] as const;
 
 export type FieldUnit = "count" | "pct" | "usd" | "minutes";

@@ -65,10 +65,10 @@ const EMPTY: Fields = { email: "", linkedin: "", website: "", name: "" };
 
 // Order is also the search priority: the most precise identifier wins.
 const FIELD_DEFS = [
-  { key: "email", label: "Work email", icon: Mail, placeholder: "jane@company.com", hint: "Enter a full email address.", valid: (v: string) => detectInput(v).kind === "email" },
+  { key: "email", label: "Work email", icon: Mail, placeholder: "name@company.com", hint: "Enter a full email address.", valid: (v: string) => detectInput(v).kind === "email" },
   { key: "linkedin", label: "LinkedIn URL", icon: Link2, placeholder: "linkedin.com/in/… or linkedin.com/company/…", hint: "Paste a LinkedIn profile or company page link.", valid: (v: string) => /linkedin\.com\/(in|company)\//i.test(v) },
   { key: "website", label: "Company website", icon: Globe, placeholder: "company.com", hint: "Enter a website such as company.com.", valid: (v: string) => detectInput(v).kind === "domain" },
-  { key: "name", label: "Company name", icon: Building2, placeholder: "Acme Construction", hint: "", valid: (v: string) => v.length > 1 },
+  { key: "name", label: "Company name", icon: Building2, placeholder: "Company name", hint: "", valid: (v: string) => v.length > 1 },
 ] as const;
 
 function pickPrimary(f: Fields): { key: keyof Fields; value: string } | null {

@@ -282,7 +282,7 @@ export function DiscoveryPanel({ api }: { api: SessionApi }) {
       <p className="mt-1 text-xs text-ink-muted">From the call. When filled, these replace the matching assumptions.</p>
       <div className="mt-4 space-y-3">
         {DISCOVERY_FIELDS.map((f) => (
-          <ValueField key={f.key} api={api} field={f.key} unit={f.unit} label={f.label} placeholder={f.placeholder} withNote />
+          <ValueField key={f.key} api={api} field={f.key} unit={f.unit} label={f.label} withNote />
         ))}
       </div>
     </section>
