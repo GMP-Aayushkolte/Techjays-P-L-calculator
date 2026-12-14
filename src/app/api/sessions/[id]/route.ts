@@ -1,5 +1,5 @@
 import { requireUser, json } from "@/lib/http";
-import { loadSession } from "@/lib/session-data";
+import { fillFromSources, loadSession } from "@/lib/session-data";
 import { ALL_INPUT_KEYS } from "@/lib/fields";
 import { calculate, resolveSettings, type Inputs } from "@/lib/calculator";
 
@@ -12,6 +12,8 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!UUID.test(id)) return json({ error: "Bad session id." }, 400);
   const auth = await requireUser();
   if (auth.error) return auth.error;
+  // Clay can answer after the dashboard opens: fill its values into empty fields too.
+  await fillFromSources(auth.supabase, id, auth.user.id).catch(() => false);
   const data = await loadSession(auth.supabase, id);
   return data ? json(data) : json({ error: "Session not found." }, 404);
 }
