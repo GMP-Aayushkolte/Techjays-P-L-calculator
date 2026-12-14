@@ -25,6 +25,7 @@ import {
   PctSources,
   PnlStep,
   ResultCards,
+  CredibilityPanel,
   RoiStep,
   inputTone,
   staffSummary,
@@ -100,15 +101,21 @@ export function Dashboard({
   }
 
   async function save(action: "save" | "share") {
+    // Open the tab now, while the click still counts, so the browser doesn't block it.
+    const tab = action === "share" ? window.open("", "_blank") : null;
     const r = await api.saveResult(action);
-    if (!r) return;
+    if (!r) {
+      tab?.close();
+      return;
+    }
     if (action === "share") {
       const url = `${window.location.origin}${r.share_path}`;
+      if (tab) tab.location.href = url;
       try {
         await navigator.clipboard.writeText(url);
-        setNotice("Business case saved. Share link copied to the clipboard.");
+        setNotice("CXO summary saved and opened. Link copied to the clipboard.");
       } catch {
-        setNotice(`Business case saved: ${url}`);
+        setNotice(`CXO summary saved: ${url}`);
       }
     } else setNotice("Snapshot saved.");
   }
@@ -134,6 +141,7 @@ export function Dashboard({
       )}
 
       <CalcHeader api={api} />
+      <CredibilityPanel r={api.result} />
 
       <EditContext.Provider value={editor}>
         <p className="text-xs text-ink-muted">

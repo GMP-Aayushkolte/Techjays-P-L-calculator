@@ -72,7 +72,7 @@ export function CompanyBar({
           <Save className="h-4 w-4" /> Save
         </Button>
         <button className="link-arrow text-sm" onClick={onShare} disabled={api.saving}>
-          Share <ArrowRight className="h-4 w-4" />
+          CXO summary <ArrowRight className="h-4 w-4" />
         </button>
       </div>
     </section>

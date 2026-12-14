@@ -56,3 +56,12 @@ body { font-feature-settings: "cv11"; }
   .tnum { font-variant-numeric: tabular-nums; }
   .link-arrow { @apply inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline underline-offset-4; }
 }
+
+/* CXO summary: print or "Save as PDF" exactly as on screen, without buttons. */
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  .no-print { display: none !important; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
+  .print-break { break-before: page; }
+  .avoid-break { break-inside: avoid; }
+}

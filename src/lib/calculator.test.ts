@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculate, DEFAULT_SETTINGS, resolveSettings, type Inputs } from "./calculator";
+import { calculate, calculateRange, DEFAULT_SETTINGS, resolveSettings, type Inputs } from "./calculator";
 
 const s = { ...DEFAULT_SETTINGS };
 
@@ -111,5 +111,43 @@ describe("edge cases", () => {
     const st = resolveSettings([{ key: "cost_per_hour", value: "50" }, { key: "unknown", value: 1 }]);
     expect(st.cost_per_hour).toBe(50);
     expect(st.work_hours_year).toBe(2080);
+  });
+});
+
+describe("credibility caps", () => {
+  it("GPRS needs no cap and raises no flag", () => {
+    const r = calculate(base);
+    expect(r.caps).toEqual([]);
+    expect(r.flags).toEqual([]);
+    expect(row(r, "B1").counted).toBeCloseTo(row(r, "B1").savedPerYear, 6);
+  });
+
+  it("one department frees at most 30% of its people", () => {
+    const r = calculate({ ...base, settings: { ...s, share_estimating: 1 } });
+    const b1 = row(r, "B1");
+    expect(b1.people).toBeCloseTo(39 * 0.7 * 0.6, 6); // 16.4 people before the cap
+    expect(b1.counted).toBeCloseTo(39 * 0.3 * r.costPerEmployee, 2); // 11.7 people counted
+    expect(r.caps[0].key).toBe("cap_dept_share");
+  });
+
+  it("profit on new revenue counts at most the cost savings", () => {
+    const r = calculate({ ...base, inputs: { ...gprs, dept_sales: 590 } });
+    expect(r.profitNewRevenue).toBeCloseTo(r.costSavings, 2);
+    expect(row(r, "B2").profitPerYear).toBeGreaterThan(r.costSavings);
+    expect(r.caps.some((c) => c.key === "cap_upside_ratio")).toBe(true);
+  });
+
+  it("flags a year-1 ROI above 20×", () => {
+    const r = calculate({ ...base, price: 50_000 });
+    expect(r.roiYear1!).toBeGreaterThan(20);
+    expect(r.flags.length).toBe(1);
+  });
+
+  it("range: conservative < expected < upside, conservative has no new revenue", () => {
+    const { conservative, expected, upside } = calculateRange({ inputs: gprs, settings: s, areas: ["B1", "B2", "B3"], price: 200_000 });
+    expect(conservative.profitNewRevenue).toBe(0);
+    expect(conservative.year1Profit).toBeLessThan(expected.year1Profit);
+    expect(upside.year1Profit).toBeGreaterThan(expected.year1Profit);
+    expect(expected.year1Profit).toBeCloseTo(calculate(base).year1Profit, 6);
   });
 });

@@ -28,6 +28,9 @@ export const SETTING_LABEL: Record<string, string> = {
   share_site_rollup: "Operations time on site reports",
   scenario_low: "Low scenario multiplier",
   scenario_high: "High scenario multiplier",
+  cap_dept_share: "Cap: most of one department AI can free",
+  cap_upside_ratio: "Cap: profit on new revenue, × cost savings",
+  roi_flag: "Flag a year-1 ROI above",
   productive_hours: "Productive hours a year (no longer used)",
   cost_per_hire: "Cost per hire (no longer used)",
   running_cost_pct: "Running cost (no longer used)",
@@ -39,6 +42,8 @@ export function formatSetting(key: string, value: number, unit?: string | null) 
   if (unit === "USD" || key === "cost_per_hire" || key === "bookings_per_rep") return fmt.usd(value);
   if (unit === "h/yr" || key === "productive_hours" || key === "work_hours_year") return `${fmt.int(value)} h`;
   if (key === "months_to_live") return `${value} months`;
+  if (key === "roi_flag") return `${value}×`;
+  if (key === "cap_upside_ratio") return `${value}× cost savings`;
   if (key === "safety_cut" || key.startsWith("scenario_")) return `× ${value}`;
   return fmt.pct(value * 100, (value * 100) % 1 === 0 ? 0 : 1);
 }
@@ -383,8 +388,9 @@ function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcR
           <Op>→</Op>
           <Chip v={pct(row.margin)} label="profit margin" tone={e.tone("gross_margin")} edit={e.setting("gross_margin", row.margin, "pct")} />
           <Op>=</Op>
-          <Chip v={k(row.profitPerYear)} label="profit a year" tone="final" />
+          <Chip v={k(row.profitPerYear)} label="profit a year" tone={row.capFactor < 1 ? "result" : "final"} />
         </Chain>
+        <CapLine row={row} raw={row.profitPerYear} />
       </Step>
     );
   }
@@ -430,9 +436,24 @@ function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcR
           edit={e.setting("cost_per_hour", r.costPerEmployee, "usd", r.hoursYear || 1)}
         />
         <Op>=</Op>
-        <Chip v={k(row.savedPerYear)} label="saved a year" tone="final" />
+        <Chip v={k(row.savedPerYear)} label="saved a year" tone={row.capFactor < 1 ? "result" : "final"} />
       </Chain>
+      <CapLine row={row} raw={row.savedPerYear} />
     </Step>
+  );
+}
+
+/** Shown under an area when a credibility cap lowered what it counts. */
+function CapLine({ row, raw }: { row: OutputRow; raw: number }) {
+  if (row.capFactor >= 1) return null;
+  return (
+    <Chain>
+      <Chip v={k(raw)} label={row.kind === "hours" ? "saved a year" : "profit a year"} tone="result" />
+      <Op>×</Op>
+      <Chip v={`${Math.round(row.capFactor * 100)}%`} label="credibility cap" tone="assumption" />
+      <Op>=</Op>
+      <Chip v={k(row.counted)} label="counted" tone="final" />
+    </Chain>
   );
 }
 
@@ -482,7 +503,7 @@ export function PnlStep({ r, n }: { r: CalcResult; n: number }) {
         {hoursRows.map((x, i) => (
           <span key={x.id} className="contents">
             {i > 0 && <Op>+</Op>}
-            <Chip v={k(x.savedPerYear)} label={x.id} tone="result" />
+            <Chip v={k(x.counted)} label={x.id} tone="result" />
           </span>
         ))}
         {hoursRows.length > 0 && (
@@ -632,6 +653,29 @@ export function PctSources({ settings, company }: { settings: Record<string, num
   );
 }
 
+// ---------- Credibility check -------------------------------------------------
+
+/** What the caps changed and anything a CFO would question, shown to the AE above the steps. */
+export function CredibilityPanel({ r }: { r: CalcResult }) {
+  if (!r.flags.length && !r.caps.length) return null;
+  return (
+    <section className={cn("rounded-card border p-3.5 text-sm", r.flags.length ? "border-rose-300 bg-rose-50 dark:bg-rose-950/30" : "border-orange-300 bg-orange-50 dark:bg-orange-950/30")}>
+      <p className="font-heading font-extrabold text-ink">{r.flags.length ? "Check before the CXO sees this" : "Credibility caps applied"}</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink">
+        {r.flags.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
+        {r.caps.map((c) => (
+          <li key={c.text} className="text-ink-muted">
+            {c.text} Counted {k(c.after)} instead of {k(c.before)}.
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-[11px] text-ink-muted">The caps keep the case believable. Change them in Settings.</p>
+    </section>
+  );
+}
+
 // ---------- Results -----------------------------------------------------------
 
 export function ResultCards({ r }: { r: CalcResult }) {
@@ -641,7 +685,7 @@ export function ResultCards({ r }: { r: CalcResult }) {
     {
       title: "Cost savings a year",
       value: k(r.costSavings),
-      lines: hoursRows.length ? hoursRows.map((x) => `+ ${stepTitle(x.id)} ${k(x.savedPerYear)} (${x.id})`) : ["No hours-saving areas ticked"],
+      lines: hoursRows.length ? hoursRows.map((x) => `+ ${stepTitle(x.id)} ${k(x.counted)} (${x.id})`) : ["No hours-saving areas ticked"],
     },
     {
       title: "Annual value",
