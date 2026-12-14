@@ -123,9 +123,13 @@ export function Dashboard({ initial, pending }: { initial: SessionData; pending:
         </div>
         <div className="space-y-6">
           <AreaSteps r={api.result} staffTone={staffTone} scenario={api.meta.scenario} />
-          <PnlStep r={api.result} n={stepCount + 2} />
-          <RoiStep r={api.result} n={stepCount + 3} />
-          <CostPerEmployeeStep r={api.result} n={stepCount + 4} />
+          {stepCount > 0 && (
+            <>
+              <PnlStep r={api.result} n={stepCount + 2} />
+              <RoiStep r={api.result} n={stepCount + 3} />
+            </>
+          )}
+          <CostPerEmployeeStep r={api.result} n={stepCount > 0 ? stepCount + 4 : 2} />
         </div>
       </div>
 
