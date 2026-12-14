@@ -1,17 +1,15 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, History, Save } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "@/components/source-badge";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
-import { timeAgo } from "@/lib/utils";
 
 const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
 import type { SessionData } from "@/lib/session-data";
 import { useSession } from "./use-session";
-import { ControlsPanel, DataBanners, DiscoveryPanel, FirmographicsPanel, HeaderCard, StaffTable } from "./inputs-panels";
+import { CompanyBar, ControlsPanel, DiscoveryPanel, FirmographicsPanel, StaffTable } from "./inputs-panels";
 import {
   AreaSteps,
   CostPerEmployeeStep,
@@ -30,6 +28,7 @@ export function Dashboard({ initial, pending }: { initial: SessionData; pending:
   const router = useRouter();
   const api = useSession(initial, pending);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [panel, setPanel] = useState<"project" | "call" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -83,46 +82,32 @@ export function Dashboard({ initial, pending }: { initial: SessionData; pending:
   }
 
   return (
-    <div className="space-y-6">
-      <HeaderCard api={api} onRefresh={refresh} refreshing={refreshing} />
-      <DataBanners api={api} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-ink-muted">
-          {api.data.session.name} · {api.data.session.status === "shared" ? "Shared (frozen)" : "Draft"} · updated {timeAgo(api.data.session.updated_at)}
-          {api.saving && " · saving…"}
-        </p>
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)}>
-            <History className="h-4 w-4" /> Edit history ({api.data.edits.length})
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => save("save")} disabled={api.saving}>
-            <Save className="h-4 w-4" /> Save
-          </Button>
-          <button className="link-arrow" onClick={() => save("share")} disabled={api.saving}>
-            Share business case <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <CompanyBar
+        api={api}
+        onRefresh={refresh}
+        refreshing={refreshing}
+        onProject={() => setPanel("project")}
+        onCall={() => setPanel("call")}
+        onHistory={() => setHistoryOpen(true)}
+        onSave={() => save("save")}
+        onShare={() => save("share")}
+      />
       {(api.error || notice) && (
         <p role="status" className={api.error ? "text-sm text-bad" : "text-sm text-ink"}>
           {api.error ?? notice}
         </p>
       )}
 
-      <CalcHeader api={api} />
+      <CalcHeader api={api} onProject={() => setPanel("project")} />
 
-      {/* Laptop: inputs and sources left, the calculation steps right. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="space-y-6">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="space-y-4">
           <StaffTable api={api} />
           <PctSources settings={settingsMap} company={api.data.company.name} />
-          <ControlsPanel api={api} />
-          <DiscoveryPanel api={api} />
-          <FirmographicsPanel api={api} />
         </div>
-        <div className="space-y-6">
-          <AreaSteps r={api.result} staffTone={staffTone} scenario={api.meta.scenario} />
+        <div className="space-y-3">
+          <AreaSteps r={api.result} staffTone={staffTone} scenario={api.meta.scenario} onProject={() => setPanel("project")} />
           {stepCount > 0 && (
             <>
               <PnlStep r={api.result} n={stepCount + 2} />
@@ -135,6 +120,26 @@ export function Dashboard({ initial, pending }: { initial: SessionData; pending:
 
       <ResultCards r={api.result} />
       <Footnotes r={api.result} company={api.data.company.name} staffLine={staffSummary(api.inputs)} />
+
+      <Sheet
+        open={panel === "project"}
+        onOpenChange={(o) => setPanel(o ? "project" : null)}
+        title="Project, areas and price"
+        description="Name the project, tick what it covers, and set the scenario and TechJays price. The page updates as you change them."
+      >
+        <ControlsPanel api={api} />
+      </Sheet>
+      <Sheet
+        open={panel === "call"}
+        onOpenChange={(o) => setPanel(o ? "call" : null)}
+        title="Call inputs and company facts"
+        description="Numbers from the call replace the matching assumptions. Company facts come from Apollo, Clay and MoltSets; any can be edited."
+      >
+        <div className="space-y-4">
+          <DiscoveryPanel api={api} />
+          <FirmographicsPanel api={api} />
+        </div>
+      </Sheet>
 
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen} title="Edit history" description="Every change to this calculator, newest first.">
         {api.data.edits.length === 0 ? (

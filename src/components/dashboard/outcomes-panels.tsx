@@ -96,32 +96,32 @@ export function Legend() {
 
 function Chip({ v, label, tone }: { v: ReactNode; label: string; tone: Tone }) {
   return (
-    <span className={cn("inline-flex min-w-[64px] flex-col items-center rounded-lg border px-2.5 py-1.5 text-center", TONE[tone])}>
-      <span className="font-heading text-base font-extrabold leading-tight tnum">{v}</span>
-      <span className="mt-0.5 text-[10px] leading-tight opacity-80">{label}</span>
+    <span className={cn("inline-flex min-w-[52px] flex-col items-center rounded-md border px-2 py-1 text-center", TONE[tone])}>
+      <span className="font-heading text-sm font-extrabold leading-tight tnum">{v}</span>
+      <span className="text-[9px] leading-tight opacity-80">{label}</span>
     </span>
   );
 }
 
 function Op({ children }: { children: ReactNode }) {
-  return <span className="px-0.5 text-base font-semibold text-ink-muted">{children}</span>;
+  return <span className="text-sm font-semibold text-ink-muted">{children}</span>;
 }
 
 function Chain({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-1.5">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-1">{children}</div>;
 }
 
 function Step({ n, title, proof, children }: { n: number | string; title: string; proof?: string; children: ReactNode }) {
   return (
-    <section className="card">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center self-center rounded-full bg-tj-navy text-xs font-bold text-white dark:bg-white dark:text-black">
+    <section className="rounded-card border border-line bg-card p-4">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center self-center rounded-full bg-tj-navy text-[11px] font-bold text-white dark:bg-white dark:text-black">
           {n}
         </span>
-        <h3 className="font-heading text-lg font-extrabold text-ink">{title}</h3>
-        {proof && <span className="text-xs text-ink-muted">proof: {proof}</span>}
+        <h3 className="font-heading text-base font-extrabold text-ink">{title}</h3>
+        {proof && <span className="text-[11px] text-ink-muted">proof: {proof}</span>}
       </div>
-      <div className="mt-4 space-y-2.5">{children}</div>
+      <div className="mt-2.5 space-y-1.5">{children}</div>
     </section>
   );
 }
@@ -314,13 +314,31 @@ function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcR
   );
 }
 
-export function AreaSteps({ r, staffTone, scenario }: { r: CalcResult; staffTone: StaffTone; scenario: string }) {
+export function AreaSteps({
+  r,
+  staffTone,
+  scenario,
+  onProject,
+}: {
+  r: CalcResult;
+  staffTone: StaffTone;
+  scenario: string;
+  onProject?: () => void;
+}) {
   const nums = stepNumbers(r);
   const on = r.rows.filter((x) => x.inPitch);
   if (!on.length) {
     return (
-      <section className="card">
-        <p className="text-sm text-ink-muted">Tick at least one area under “What the project covers” to see how the savings are calculated.</p>
+      <section className="rounded-card border border-dashed border-ink-muted/50 bg-card p-4 text-sm text-ink-muted">
+        No areas ticked yet.{" "}
+        {onProject ? (
+          <button type="button" onClick={onProject} className="font-semibold text-accent-ink hover:underline">
+            Choose what the project covers
+          </button>
+        ) : (
+          "Tick what the project covers"
+        )}{" "}
+        to see how the savings are calculated.
       </section>
     );
   }
@@ -415,7 +433,7 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n: number }) {
         )}
       </Chain>
       {bls ? (
-        <p className="text-xs leading-relaxed text-ink-muted">
+        <p className="text-[11px] leading-snug text-ink-muted">
           Source: US Bureau of Labor Statistics, June 2026. Average for all US private-sector workers, salary plus benefits (health insurance, paid
           leave, retirement). It is a government fact, so the AE never needs the prospect&apos;s salaries. It is on the safe side: full-time workers
           alone cost $54.00 an hour, about $112k a year.
@@ -442,16 +460,16 @@ export function PctSources({ settings, company }: { settings: Record<string, num
   const safety = get("safety_cut");
   return (
     <section className="card p-0 md:p-0">
-      <div className="p-5 pb-3 md:p-6 md:pb-3">
-        <h3 className="font-heading text-lg font-extrabold text-ink">Where each “time saved by AI” % comes from</h3>
+      <div className="p-4 pb-2">
+        <h3 className="font-heading text-base font-extrabold text-ink">Where each “time saved by AI” % comes from</h3>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[440px] text-sm">
+        <table className="w-full min-w-[420px] text-xs">
           <thead>
             <tr className="border-y border-line text-left text-xs text-ink-muted">
-              <th className="px-5 py-2 font-medium md:px-6">AI time saved</th>
-              <th className="px-2 py-2 font-medium">Used for</th>
-              <th className="px-5 py-2 font-medium md:px-6">Source</th>
+              <th className="px-4 py-1.5 font-medium">AI time saved</th>
+              <th className="px-2 py-1.5 font-medium">Used for</th>
+              <th className="px-4 py-1.5 font-medium">Source</th>
             </tr>
           </thead>
           <tbody>
@@ -462,21 +480,21 @@ export function PctSources({ settings, company }: { settings: Record<string, num
                 <tr key={p.key} className="border-b border-line align-top">
                   <td
                     className={cn(
-                      "px-5 py-2.5 font-heading font-extrabold tnum md:px-6",
+                      "px-4 py-1.5 font-heading text-sm font-extrabold tnum",
                       settingTone(p.key) === "techjays" ? "text-violet-700 dark:text-violet-300" : "text-orange-600",
                     )}
                   >
                     {pct(v)}
                   </td>
-                  <td className="px-2 py-2.5 text-ink">{p.usedFor}</td>
-                  <td className="px-5 py-2.5 text-ink-muted md:px-6">{isDefault ? p.source : "Changed in Settings"}</td>
+                  <td className="px-2 py-1.5 text-ink">{p.usedFor}</td>
+                  <td className="px-4 py-1.5 text-ink-muted">{isDefault ? p.source : "Changed in Settings"}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="p-5 pt-3 text-xs text-ink-muted md:px-6">
+      <p className="px-4 pb-3 pt-2 text-[11px] text-ink-muted">
         Each % is multiplied by the {safety} safety cut before use, e.g. estimating {pct(get("cut_estimating"))} × {safety} ={" "}
         {pct(get("cut_estimating") * safety)} time saved for {company}.
       </p>
@@ -529,15 +547,15 @@ export function ResultCards({ r }: { r: CalcResult }) {
   ];
   return (
     <section>
-      <h2 className="font-heading text-xl font-extrabold text-ink">The results and how each one is calculated</h2>
+      <h2 className="font-heading text-lg font-extrabold text-ink">The results and how each one is calculated</h2>
       {empty && <p className="mt-1 text-sm text-ink-muted">No value yet: tick at least one area and make sure its staff count is filled in.</p>}
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="mt-2 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
         {cards.map((c) => (
-          <div key={c.title} className={cn("rounded-card p-4 text-white", c.hot && !empty ? "bg-rose-500" : "bg-[#141414]")}>
-            <p className={cn("font-heading text-3xl font-extrabold tnum", empty && "text-white/40")}>{empty ? "–" : c.value}</p>
+          <div key={c.title} className={cn("rounded-card p-3.5 text-white", c.hot && !empty ? "bg-rose-500" : "bg-[#141414]")}>
+            <p className={cn("font-heading text-2xl font-extrabold tnum", empty && "text-white/40")}>{empty ? "–" : c.value}</p>
             <p className="mt-1 text-sm font-semibold">{c.title}</p>
             {!empty && (
-              <div className="mt-3 space-y-0.5 text-xs text-white/75">
+              <div className="mt-2 space-y-0.5 text-[11px] leading-snug text-white/75">
                 {c.lines.map((l) => (
                   <p key={l}>{l}</p>
                 ))}
@@ -564,14 +582,14 @@ export function Footnotes({ r, company, staffLine }: { r: CalcResult; company: s
   ];
   return (
     <section className="space-y-3">
-      <div className="grid gap-x-8 gap-y-1.5 text-xs text-ink sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-x-8 gap-y-1 text-[11px] text-ink sm:grid-cols-2 xl:grid-cols-3">
         {notes.map(([a, b]) => (
           <p key={a}>
             <strong className="font-semibold">{a}</strong> <span className="text-ink-muted">{b}</span>
           </p>
         ))}
       </div>
-      <p className="text-xs text-ink-muted">Totals use unrounded values, so the parts can differ from the sums by $1k.</p>
+      <p className="text-[11px] text-ink-muted">Totals use unrounded values, so the parts can differ from the sums by $1k.</p>
     </section>
   );
 }

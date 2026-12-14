@@ -1,5 +1,6 @@
 "use client";
-import { ArrowRight, Check, Loader2, X, AlertTriangle, MinusCircle } from "lucide-react";
+import { ArrowRight, Check, History, Loader2, PencilLine, Save, SlidersHorizontal, X, AlertTriangle, MinusCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { SourceBadge } from "@/components/source-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
@@ -15,46 +16,70 @@ import { stepNumbers, stepTitle } from "./outcomes-panels";
 
 // ---------- Header card -------------------------------------------------------
 
-export function HeaderCard({ api, onRefresh, refreshing }: { api: SessionApi; onRefresh: () => void; refreshing: boolean }) {
+/** One slim line: company, source status and the page's actions. */
+export function CompanyBar({
+  api,
+  onRefresh,
+  refreshing,
+  onProject,
+  onCall,
+  onHistory,
+  onSave,
+  onShare,
+}: {
+  api: SessionApi;
+  onRefresh: () => void;
+  refreshing: boolean;
+  onProject: () => void;
+  onCall: () => void;
+  onHistory: () => void;
+  onSave: () => void;
+  onShare: () => void;
+}) {
   const { company } = api.data;
-  const apollo = api.data.sources.find((s) => s.source === "apollo");
-  const lookupAt = api.data.lookupCreatedAt ? new Date(api.data.lookupCreatedAt).getTime() : Date.now();
-  const cached = apollo?.fetched_at && new Date(apollo.fetched_at).getTime() < lookupAt - 60_000;
   const hq = [company.hq_city, company.hq_country].filter(Boolean).join(", ");
-
   return (
-    <section className="card">
-      <div className="flex flex-wrap items-start gap-4">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-tj-navy font-heading text-2xl font-bold text-white dark:bg-accent dark:text-black">
-          {company.name.slice(0, 1).toUpperCase()}
-        </span>
-        <div className="min-w-0 flex-1 basis-56">
-          <h1 className="break-words font-heading text-2xl font-bold text-ink">{company.name}</h1>
-          <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-ink-muted">
-            {company.domain && (
-              <a href={`https://${company.domain}`} target="_blank" rel="noreferrer" className="text-accent-ink hover:underline">
-                {company.domain}
-              </a>
-            )}
-            {company.industry && <span>{company.industry}</span>}
-            {hq && <span>HQ {hq}</span>}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {api.data.sources.map((s) => (
-              <SourceChip key={s.source} s={s} pending={s.source === "clay" && api.clayPending} />
-            ))}
-          </div>
-        </div>
-        <div className="w-full border-t border-line pt-3 text-sm sm:w-auto sm:border-0 sm:pt-0 sm:text-right">
-          <p className="section-label">Last enriched</p>
-          <p className="mt-1 text-ink tnum">{company.last_enriched_at ? new Date(company.last_enriched_at).toLocaleDateString() : "Never"}</p>
-          {cached && <p className="mt-0.5 text-xs text-ink-muted">cached · fetched {timeAgo(apollo!.fetched_at)}</p>}
+    <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-card px-4 py-2.5">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-bold text-ink">
+          {company.name}
           {company.domain && (
-            <button onClick={onRefresh} disabled={refreshing} className="link-arrow mt-2 disabled:opacity-50">
-              {refreshing ? "Refreshing…" : "Refresh data"} <ArrowRight className="h-4 w-4" />
-            </button>
+            <a href={`https://${company.domain}`} target="_blank" rel="noreferrer" className="ml-2 font-normal text-accent-ink hover:underline">
+              {company.domain}
+            </a>
           )}
-        </div>
+        </p>
+        <p className="truncate text-xs text-ink-muted">
+          {[company.industry, hq && `HQ ${hq}`, `updated ${timeAgo(api.data.session.updated_at)}`].filter(Boolean).join(" · ")}
+          {api.saving && " · saving…"}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {api.data.sources.map((s) => (
+          <SourceChip key={s.source} s={s} pending={s.source === "clay" && api.clayPending} />
+        ))}
+        {company.domain && (
+          <button onClick={onRefresh} disabled={refreshing} className="ml-1 text-xs font-semibold text-accent-ink hover:underline disabled:opacity-50">
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
+        )}
+      </div>
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <Button variant="primary" size="sm" onClick={onProject}>
+          <SlidersHorizontal className="h-4 w-4" /> Project &amp; areas
+        </Button>
+        <Button variant="outline" size="sm" onClick={onCall}>
+          <PencilLine className="h-4 w-4" /> Call inputs
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onHistory} aria-label="Edit history">
+          <History className="h-4 w-4" /> {api.data.edits.length}
+        </Button>
+        <Button variant="outline" size="sm" onClick={onSave} disabled={api.saving}>
+          <Save className="h-4 w-4" /> Save
+        </Button>
+        <button className="link-arrow text-sm" onClick={onShare} disabled={api.saving}>
+          Share <ArrowRight className="h-4 w-4" />
+        </button>
       </div>
     </section>
   );
@@ -74,7 +99,7 @@ function SourceChip({ s, pending }: { s: SourceStatus; pending: boolean }) {
   const m = map[state];
   return (
     <Tip content={s.fetched_at ? `Fetched ${new Date(s.fetched_at).toLocaleString()}` : null}>
-      <span className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-medium", m.cls)}>
+      <span className={cn("inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium", m.cls)}>
         {name} {m.icon} {m.text && <span>{m.text}</span>}
       </span>
     </Tip>
@@ -217,20 +242,20 @@ export function StaffTable({ api }: { api: SessionApi }) {
 
   return (
     <section className="card p-0 md:p-0">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 p-5 pb-3 md:p-6 md:pb-3">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 p-4 pb-2">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center self-center rounded-full bg-tj-navy text-xs font-bold text-white dark:bg-white dark:text-black">
           1
         </span>
-        <h3 className="font-heading text-lg font-extrabold text-ink">Staff per department</h3>
+        <h3 className="font-heading text-base font-extrabold text-ink">Staff per department</h3>
         <span className="text-xs text-ink-muted">from Apollo / Clay / MoltSets, no guessed percentages</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-sm">
-          <thead className="sticky top-0 bg-card">
+        <table className="w-full min-w-[420px] text-[13px]">
+          <thead>
             <tr className="border-y border-line text-left text-xs text-ink-muted">
-              <th className="px-5 py-2 font-medium md:px-6">Department</th>
-              <th className="px-2 py-2 text-right font-medium">Staff · source</th>
-              <th className="px-5 py-2 font-medium md:px-6">Used in</th>
+              <th className="px-4 py-1.5 font-medium">Department</th>
+              <th className="px-2 py-1.5 text-right font-medium">Staff</th>
+              <th className="px-4 py-1.5 font-medium">Used in</th>
             </tr>
           </thead>
           <tbody>
@@ -240,11 +265,11 @@ export function StaffTable({ api }: { api: SessionApi }) {
               const other = ids.filter((id) => !steps[id]);
               return (
                 <tr key={d.key} className={cn("border-b border-line", live.length > 0 && "bg-blue-50/60 dark:bg-blue-950/20")}>
-                  <td className="px-5 py-2 text-ink md:px-6">{d.label}</td>
-                  <td className="px-2 py-1.5">
-                    <ValueField api={api} field={d.key} unit="count" compact />
+                  <td className="px-4 py-1 text-ink">{d.label}</td>
+                  <td className="px-2 py-1">
+                    <ValueField api={api} field={d.key} unit="count" compact dense />
                   </td>
-                  <td className="px-5 py-2 text-xs md:px-6">
+                  <td className="px-4 py-1 text-xs leading-snug">
                     {live.map((id) => (
                       <p key={id} className="text-ink">
                         Step {steps[id]}: {stepTitle(id).toLowerCase()} ({id})
@@ -258,9 +283,9 @@ export function StaffTable({ api }: { api: SessionApi }) {
           </tbody>
           <tfoot>
             <tr className="font-medium">
-              <td className="px-5 py-3 text-ink md:px-6">Total</td>
-              <td className="num px-2 py-3 pr-[4.5rem] text-ink">{fmt.int(total)}</td>
-              <td className="px-5 py-3 text-xs text-ink-muted md:px-6">
+              <td className="px-4 py-2 text-ink">Total</td>
+              <td className="num px-2 py-2 pr-8 text-ink">{fmt.int(total)}</td>
+              <td className="px-4 py-2 text-xs text-ink-muted">
                 {employees ? (
                   total === employees ? (
                     "Matches total employees"
@@ -278,7 +303,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
           </tfoot>
         </table>
       </div>
-      <p className="p-5 pt-3 text-xs text-ink-muted md:px-6">
+      <p className="px-4 pb-3 pt-2 text-[11px] text-ink-muted">
         Shaded rows feed the ticked areas. Estimating staff never comes from Apollo: the AE enters it.
       </p>
     </section>
