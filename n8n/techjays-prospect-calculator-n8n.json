@@ -1,5 +1,5 @@
 {
-  "name": "TechJays: Prospect Lookup → Calculator (all-in-one)",
+  "name": "TechJays: Prospect Lookup \u2192 Calculator (all-in-one)",
   "nodes": [
     {
       "parameters": {
@@ -183,7 +183,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Takes Apollo People Match output and finds the employer's domain.\nconst d = $('Detect Input Type').first().json;\nconst p = $input.first().json.person || {};\nconst org = p.organization || {};\nconst site = (org.website_url || '').replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0];\nconst domain = (org.primary_domain || site || d.domain || '').toLowerCase() || null;\nconst person = p.id ? {\n  name: p.name || null, title: p.title || null, seniority: p.seniority || null,\n  email: p.email || d.email || null, linkedin_url: p.linkedin_url || d.linkedin_url || null, apollo_id: p.id\n} : null;\nreturn [{ json: { domain, company_name: org.name || null, person } }];"
+        "jsCode": "// Takes Apollo People Match output and finds the employer's domain.\nconst d = $('Detect Input Type').first().json;\n// If the Apollo call failed (bad key, key without master access, plan limit, no credits), n8n passes\n// { error: ... } through because the Apollo node continues on error. Keep the reason so the app shows it\n// instead of a misleading \"No company found\".\nconst raw = $input.first().json;\nconst e = raw.error;\nconst apollo_error = e ? String((e.message || '') + (e.description ? ': ' + e.description : '') || JSON.stringify(e)).slice(0, 300) : null;\nconst p = raw.person || {};\nconst org = p.organization || {};\nconst site = (org.website_url || '').replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0];\nconst domain = (org.primary_domain || site || d.domain || '').toLowerCase() || null;\nconst person = p.id ? {\n  name: p.name || null, title: p.title || null, seniority: p.seniority || null,\n  email: p.email || d.email || null, linkedin_url: p.linkedin_url || d.linkedin_url || null, apollo_id: p.id\n} : null;\nreturn [{ json: { domain: apollo_error ? null : domain, company_name: org.name || null, person, apollo_error } }];"
       },
       "id": "f20d4f36-784f-4d3a-8ff1-e41d7648cc22",
       "name": "Employer From Person",
@@ -246,7 +246,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Apollo organization search: one clear match -> continue; several -> ask the AE to choose.\nconst d = $('Detect Input Type').first().json;\nconst orgs = ($input.first().json.organizations || $input.first().json.accounts || [])\n  .filter(o => o.primary_domain || o.website_url);\nconst dom = o => (o.primary_domain || o.website_url.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0]).toLowerCase();\nconst target = (d.name || '').trim().toLowerCase();\nconst exact = orgs.filter(o => (o.name || '').trim().toLowerCase() === target);\n\nif (orgs.length === 0) return [{ json: { needs_choice: false, domain: null, company_name: d.name, person: null, candidates: [] } }];\nif (orgs.length === 1 || exact.length === 1) {\n  const o = exact[0] || orgs[0];\n  return [{ json: { needs_choice: false, domain: dom(o), company_name: o.name, person: null, candidates: [] } }];\n}\nconst candidates = orgs.slice(0, 5).map(o => ({\n  name: o.name, domain: dom(o), city: o.city || null, country: o.country || null,\n  employees: o.estimated_num_employees || null, linkedin_url: o.linkedin_url || null\n}));\nreturn [{ json: { needs_choice: true, domain: null, company_name: d.name, person: null, candidates } }];"
+        "jsCode": "// Apollo organization search: one clear match -> continue; several -> ask the AE to choose.\nconst d = $('Detect Input Type').first().json;\n// If the Apollo call failed (bad key, key without master access, plan limit, no credits), n8n passes\n// { error: ... } through because the Apollo node continues on error. Keep the reason so the app shows it\n// instead of a misleading \"No company found\".\nconst raw = $input.first().json;\nconst e = raw.error;\nconst apollo_error = e ? String((e.message || '') + (e.description ? ': ' + e.description : '') || JSON.stringify(e)).slice(0, 300) : null;\nif (apollo_error) return [{ json: { needs_choice: false, domain: null, company_name: d.name, person: null, candidates: [], apollo_error } }];\nconst orgs = ($input.first().json.organizations || $input.first().json.accounts || [])\n  .filter(o => o.primary_domain || o.website_url);\nconst dom = o => (o.primary_domain || o.website_url.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0]).toLowerCase();\nconst target = (d.name || '').trim().toLowerCase();\nconst exact = orgs.filter(o => (o.name || '').trim().toLowerCase() === target);\n\nif (orgs.length === 0) return [{ json: { needs_choice: false, domain: null, company_name: d.name, person: null, candidates: [] } }];\nif (orgs.length === 1 || exact.length === 1) {\n  const o = exact[0] || orgs[0];\n  return [{ json: { needs_choice: false, domain: dom(o), company_name: o.name, person: null, candidates: [] } }];\n}\nconst candidates = orgs.slice(0, 5).map(o => ({\n  name: o.name, domain: dom(o), city: o.city || null, country: o.country || null,\n  employees: o.estimated_num_employees || null, linkedin_url: o.linkedin_url || null\n}));\nreturn [{ json: { needs_choice: true, domain: null, company_name: d.name, person: null, candidates } }];"
       },
       "id": "9bcb630b-6c17-4b57-8861-1dc95733b872",
       "name": "Pick Company Match",
@@ -404,9 +404,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select fail_lookup($1::uuid, 'not_found', $2)",
+        "query": "select fail_lookup($1::uuid, $3::lookup_status, $2)",
         "options": {
-          "queryReplacement": "={{ [$('Log Lookup').first().json.lookup_id, $('Detect Input Type').first().json.free_email ? 'Personal email: enter the company website instead' : 'No company found'] }}"
+          "queryReplacement": "={{ [$('Log Lookup').first().json.lookup_id, $json.apollo_error ? 'Apollo error: ' + $json.apollo_error : ($('Detect Input Type').first().json.free_email ? 'Personal email: enter the company website instead' : 'No company found'), $json.apollo_error ? 'error' : 'not_found'] }}"
         }
       },
       "id": "39cb7606-418e-448e-b1cf-468eac340205",
@@ -427,7 +427,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { status: 'not_found', lookup_id: $('Log Lookup').first().json.lookup_id, free_email: $('Detect Input Type').first().json.free_email, message: $('Detect Input Type').first().json.free_email ? 'This is a personal email. Enter the company website instead.' : 'No company found. You can enter the numbers by hand.' } }}",
+        "responseBody": "={{ $('Found a Domain?').first().json.apollo_error ? { status: 'error', kind: 'apollo', lookup_id: $('Log Lookup').first().json.lookup_id, message: 'Apollo did not answer: ' + $('Found a Domain?').first().json.apollo_error + '. Check the Apollo credential (header X-Api-Key, a master API key) and your Apollo plan and credits.' } : { status: 'not_found', lookup_id: $('Log Lookup').first().json.lookup_id, free_email: $('Detect Input Type').first().json.free_email, message: $('Detect Input Type').first().json.free_email ? 'This is a personal email. Enter the company website instead.' : 'No company found. You can enter the numbers by hand.' } }}",
         "options": {
           "responseCode": 404
         }

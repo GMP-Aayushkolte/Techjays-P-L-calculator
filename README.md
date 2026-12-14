@@ -43,6 +43,8 @@ Import `n8n/techjays-prospect-calculator-n8n.json`. It is the existing workflow 
 
 Still to fill in from the original workflow: the Clay table webhook URL and callback host in **Send to Clay**, the MoltSets endpoint and its field names in **MoldSets Enrich** / **Map MoldSets Fields**, the Apollo API key credential and the Postgres credential.
 
+**Apollo credential:** in n8n create a **Header Auth** credential with Name `X-Api-Key` and Value = your Apollo API key, and select it on **Apollo People Match**, **Apollo Company Search** and **Apollo Company Enrich**. Create the key in Apollo under **Settings → Integrations → API** with **master key** turned on: company search and person match refuse ordinary keys. These endpoints also need an Apollo plan with API access and enough credits. If Apollo refuses a call, the lookup now fails with Apollo's own message instead of reporting "No company found".
+
 ### 3. Environment variables
 
 Copy `.env.example` to `.env.local` (locally) or set these in your host:
