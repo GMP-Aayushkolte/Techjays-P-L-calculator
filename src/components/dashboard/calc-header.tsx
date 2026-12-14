@@ -26,7 +26,7 @@ const SOURCE_TEXT: Record<Tone, string> = {
 };
 
 /** Title, the four facts the case starts from, and the colour legend. */
-export function CalcHeader({ api }: { api: SessionApi }) {
+export function CalcHeader({ api, onProject }: { api: SessionApi; onProject: () => void }) {
   const company = api.data.company.name;
   const project = api.meta.projectName || "Unnamed project";
   const tone = (field: string): Tone => {
@@ -48,20 +48,24 @@ export function CalcHeader({ api }: { api: SessionApi }) {
   ];
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-3">
       <div>
-        <h1 className="font-heading text-2xl font-extrabold text-ink md:text-3xl">
-          {company}: how the {project} ROI is calculated
+        <h1 className="font-heading text-2xl font-extrabold text-ink">
+          {company}: how the{" "}
+          <button type="button" onClick={onProject} className="underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-ink" title="Change project">
+            {project}
+          </button>{" "}
+          ROI is calculated
         </h1>
-        <p className="mt-1 text-sm text-ink-muted">
+        <p className="mt-1 text-xs text-ink-muted">
           Every number in every formula is coloured by where it comes from. Orange dashed numbers are assumptions still to be replaced with facts.
           Team sizes come from real department counts, with no percentage split.
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className={cn("rounded-card border-2 p-4", BORDER[t.tone])}>
-            <p className="font-heading text-2xl font-extrabold text-ink tnum">{t.value}</p>
+          <div key={t.label} className={cn("rounded-card border-2 px-4 py-2.5", BORDER[t.tone])}>
+            <p className="font-heading text-xl font-extrabold text-ink tnum">{t.value}</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted">
               <Swatch tone={t.tone} />
               {t.label} · {t.note}

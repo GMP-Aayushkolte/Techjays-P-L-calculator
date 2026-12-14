@@ -49,6 +49,7 @@ export function ValueField({
   label,
   withNote = false,
   compact = false,
+  dense = false,
   placeholder,
 }: {
   api: SessionApi;
@@ -57,6 +58,8 @@ export function ValueField({
   label?: string;
   withNote?: boolean;
   compact?: boolean;
+  /** Small input coloured by source, no badge: for tight tables. */
+  dense?: boolean;
   placeholder?: string;
 }) {
   const input = api.data.inputs.find((i) => i.field_key === field);
@@ -110,6 +113,7 @@ export function ValueField({
     <div className={cn(compact ? "" : "space-y-1.5")}>
       <div className="flex items-center gap-2">
         {label && <span className="flex-1 text-sm text-ink">{label}</span>}
+        {!dense && (
         <Tip content={hasHover ? hover : null}>
           <span className="inline-flex min-w-[78px] items-center justify-end gap-1.5">
             <SourceBadge kind={kind} />
@@ -120,11 +124,12 @@ export function ValueField({
             )}
           </span>
         </Tip>
+        )}
         <input
           inputMode="decimal"
           aria-label={label ?? field}
           value={text}
-          placeholder={empty ? placeholder ?? "Enter value" : undefined}
+          placeholder={empty ? (dense ? "–" : placeholder ?? "Enter value") : undefined}
           onFocus={(e) => {
             setFocused(true);
             setText(value == null ? "" : String(value));
@@ -147,13 +152,16 @@ export function ValueField({
             if (draft !== undefined) await api.commit(field, n);
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          title={dense ? (empty ? "Empty: enter a value" : isManual ? "Entered by the AE" : `From ${SOURCE_LABEL[input?.origin as DbSource] ?? "a source"}`) : undefined}
           className={cn(
-            "num h-9 w-28 rounded-btn border bg-card px-2.5 text-sm text-ink outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/30",
+            "num rounded-btn border bg-card text-ink outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/30",
+            dense ? "h-7 w-20 px-2 text-sm font-semibold" : "h-9 w-28 px-2.5 text-sm",
             empty ? "border-dashed border-ink-muted/50 placeholder:text-ink-muted/70" : "border-line",
+            dense && !empty && (isManual ? "border-dashed border-blue-500 text-blue-900" : "border-blue-400 bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100"),
             invalid && "border-bad",
           )}
         />
-        <div className="flex w-14 shrink-0 items-center justify-end gap-0.5">
+        <div className={cn("flex shrink-0 items-center justify-end gap-0.5", dense ? "w-6" : "w-14")}>
           {withNote && (
             <Tip content={input?.note ? "Edit note" : "Add a note from the call"}>
               <button
