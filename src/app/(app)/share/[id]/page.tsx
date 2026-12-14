@@ -28,7 +28,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         </p>
       </div>
       <section className="overflow-hidden rounded-card border border-line bg-card shadow-card">
-        <div className="h-1 bg-drg-gradient" aria-hidden />
+        <div className="h-1 bg-accent" aria-hidden />
         <div className="p-6">
           <p className="section-label">3-year net value · hard savings</p>
           <p className="mt-2 font-heading text-5xl font-extrabold text-ink tnum md:text-6xl">{fmt.usd(r.netValue3y)}</p>

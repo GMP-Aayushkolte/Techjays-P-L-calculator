@@ -6,7 +6,7 @@ export type BadgeKind = DbSource | "assumption";
 
 // Same pill shape for every source; only the tint changes.
 const STYLE: Record<BadgeKind, string> = {
-  apollo: "bg-tj-blue/[0.12] text-tj-blue border-transparent",
+  apollo: "bg-accent/[0.12] text-accent-ink border-transparent",
   clay: "bg-tj-navy/10 text-tj-navy border-transparent dark:bg-white/10 dark:text-white",
   moldsets: "bg-ink-muted/[0.12] text-ink-muted border-transparent",
   manual: "bg-card text-ink border-tj-navy dark:border-white",
