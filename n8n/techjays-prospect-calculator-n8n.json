@@ -1,0 +1,1174 @@
+{
+  "name": "TechJays: Prospect Lookup → Calculator (all-in-one)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "techjays-lookup",
+        "responseMode": "responseNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "e5fdffb0-7604-4831-bdd5-087b6d3aec6e",
+      "name": "Lookup Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        360
+      ],
+      "webhookId": "28576893-ea98-4336-a908-cd4a12b522f7",
+      "notes": "POST { \"input\": \"jane@acme.com\", \"user_id\": \"<app_users.id or empty>\", \"choose_domain\": \"<optional, after a candidate is picked>\" }"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Works out what the AE typed: email, LinkedIn person/company, domain or company name.\nconst body = $input.first().json.body || {};\nconst raw = String(body.input || '').trim();\nconst chosen = String(body.choose_domain || '').trim();      // set when the AE picks a candidate\nconst userId = body.user_id || '';\nconst FREE = ['gmail.com','googlemail.com','yahoo.com','outlook.com','hotmail.com','live.com','msn.com',\n              'icloud.com','me.com','aol.com','proton.me','protonmail.com','rediffmail.com'];\nconst cleanDomain = s => s.toLowerCase().replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split(/[\\/?#]/)[0];\n\nlet kind = 'unknown', domain = null, email = null, linkedin_url = null, name = null;\nif (chosen) { kind = 'domain'; domain = cleanDomain(chosen); }\nelse if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(raw)) { kind = 'email'; email = raw.toLowerCase(); domain = email.split('@')[1]; }\nelse if (/linkedin\\.com\\/in\\//i.test(raw)) { kind = 'linkedin_person'; linkedin_url = raw.split('?')[0]; }\nelse if (/linkedin\\.com\\/company\\//i.test(raw)) {\n  kind = 'linkedin_company'; linkedin_url = raw.split('?')[0];\n  name = decodeURIComponent(raw.split(/company\\//i)[1].split(/[\\/?#]/)[0]).replace(/-/g, ' ');\n}\nelse if (/^[^\\s]+\\.[a-z]{2,}(\\/.*)?$/i.test(raw.replace(/^https?:\\/\\//i, ''))) { kind = 'domain'; domain = cleanDomain(raw); }\nelse if (raw.length > 1) { kind = 'company_name'; name = raw; }\n\nconst freeEmail = email ? FREE.includes(domain) : false;\nconst route = (kind === 'email' || kind === 'linkedin_person') ? 'person'\n            : kind === 'domain' ? 'domain'\n            : (kind === 'company_name' || kind === 'linkedin_company') ? 'name' : 'unknown';\n\nreturn [{ json: {\n  raw_input: raw, kind, route, email, linkedin_url, name,\n  domain: freeEmail ? null : domain, free_email: freeEmail, user_id: userId,\n  normalized: (freeEmail ? null : domain) || email || linkedin_url || name || ''\n}}];"
+      },
+      "id": "79ba67f2-5754-435b-bcb7-e651e3108a9e",
+      "name": "Detect Input Type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into lookups (raw_input, input_kind, normalized_value, created_by) values ($1, $2::input_kind, nullif($3, ''), nullif($4, '')::uuid) returning id as lookup_id",
+        "options": {
+          "queryReplacement": "={{ [$('Detect Input Type').first().json.raw_input, $('Detect Input Type').first().json.kind, $('Detect Input Type').first().json.normalized, $('Detect Input Type').first().json.user_id] }}"
+        }
+      },
+      "id": "30e4fae4-1978-4544-ad66-fb780e67dfb9",
+      "name": "Log Lookup",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        480,
+        360
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "ee78dc83-9183-46b0-9436-a46365e13f5f",
+                    "leftValue": "={{ $('Detect Input Type').first().json.route }}",
+                    "rightValue": "person",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "person"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "4da0eddf-2277-4b25-a3f8-36c5efaac125",
+                    "leftValue": "={{ $('Detect Input Type').first().json.route }}",
+                    "rightValue": "domain",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "domain"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "6361ad4d-ba14-40e2-9efb-612ab4241c37",
+                    "leftValue": "={{ $('Detect Input Type').first().json.route }}",
+                    "rightValue": "name",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "name"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "0a651a3b-673e-41c3-bdd5-fb0aa1d284da",
+      "name": "Route by Input Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        720,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apollo.io/api/v1/people/match",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "={{ $('Detect Input Type').first().json.email || '' }}"
+            },
+            {
+              "name": "linkedin_url",
+              "value": "={{ $('Detect Input Type').first().json.linkedin_url || '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "56f4a0c2-9b22-43c3-8ec1-bfbfb5af7dc2",
+      "name": "Apollo People Match",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_APOLLO_CRED_ID",
+          "name": "Apollo API Key (x-api-key)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Takes Apollo People Match output and finds the employer's domain.\nconst d = $('Detect Input Type').first().json;\nconst p = $input.first().json.person || {};\nconst org = p.organization || {};\nconst site = (org.website_url || '').replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0];\nconst domain = (org.primary_domain || site || d.domain || '').toLowerCase() || null;\nconst person = p.id ? {\n  name: p.name || null, title: p.title || null, seniority: p.seniority || null,\n  email: p.email || d.email || null, linkedin_url: p.linkedin_url || d.linkedin_url || null, apollo_id: p.id\n} : null;\nreturn [{ json: { domain, company_name: org.name || null, person } }];"
+      },
+      "id": "f20d4f36-784f-4d3a-8ff1-e41d7648cc22",
+      "name": "Employer From Person",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Detect Input Type').first().json;\nreturn [{ json: { domain: d.domain, company_name: null, person: null } }];"
+      },
+      "id": "f3f986af-9cdb-4eb7-b47f-90d8a6a419d8",
+      "name": "Use Typed Domain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apollo.io/api/v1/mixed_companies/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q_organization_name",
+              "value": "={{ $('Detect Input Type').first().json.name }}"
+            },
+            {
+              "name": "per_page",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c22ec73a-faa7-4e6e-8f9a-39da5f39e8ae",
+      "name": "Apollo Company Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        720
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_APOLLO_CRED_ID",
+          "name": "Apollo API Key (x-api-key)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apollo organization search: one clear match -> continue; several -> ask the AE to choose.\nconst d = $('Detect Input Type').first().json;\nconst orgs = ($input.first().json.organizations || $input.first().json.accounts || [])\n  .filter(o => o.primary_domain || o.website_url);\nconst dom = o => (o.primary_domain || o.website_url.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0]).toLowerCase();\nconst target = (d.name || '').trim().toLowerCase();\nconst exact = orgs.filter(o => (o.name || '').trim().toLowerCase() === target);\n\nif (orgs.length === 0) return [{ json: { needs_choice: false, domain: null, company_name: d.name, person: null, candidates: [] } }];\nif (orgs.length === 1 || exact.length === 1) {\n  const o = exact[0] || orgs[0];\n  return [{ json: { needs_choice: false, domain: dom(o), company_name: o.name, person: null, candidates: [] } }];\n}\nconst candidates = orgs.slice(0, 5).map(o => ({\n  name: o.name, domain: dom(o), city: o.city || null, country: o.country || null,\n  employees: o.estimated_num_employees || null, linkedin_url: o.linkedin_url || null\n}));\nreturn [{ json: { needs_choice: true, domain: null, company_name: d.name, person: null, candidates } }];"
+      },
+      "id": "9bcb630b-6c17-4b57-8861-1dc95733b872",
+      "name": "Pick Company Match",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "25c1d8a3-b88a-435e-883f-502e35c5ec66",
+              "leftValue": "={{ $json.needs_choice }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3444d6fc-93bc-4f6a-a79a-70de727233d9",
+      "name": "Several Matches?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select fail_lookup($1::uuid, 'needs_choice', 'Several companies match', $2::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [$('Log Lookup').first().json.lookup_id, JSON.stringify($('Pick Company Match').first().json.candidates)] }}"
+        }
+      },
+      "id": "d0c5a313-70a9-400b-8c91-56d21137c106",
+      "name": "Save Candidates",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1680,
+        900
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'needs_choice', lookup_id: $('Log Lookup').first().json.lookup_id, candidates: $('Pick Company Match').first().json.candidates, hint: 'POST again with choose_domain set to the chosen domain' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "49cf29e8-3075-4a73-ad4f-622fbc4a0e3f",
+      "name": "Respond: Choose Company",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select fail_lookup($1::uuid, 'error', 'Could not tell what this input is')",
+        "options": {
+          "queryReplacement": "={{ [$('Log Lookup').first().json.lookup_id] }}"
+        }
+      },
+      "id": "fdd31d69-4e45-4335-b652-c8e5f5dd7b96",
+      "name": "Mark Unknown Input",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        960,
+        1080
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'error', lookup_id: $('Log Lookup').first().json.lookup_id, message: 'Enter a work email, LinkedIn URL, website or company name.' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "9535c09b-db2f-4489-9914-ade689b5e3f0",
+      "name": "Respond: Unknown Input",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "e978b544-848c-4ddb-b4a4-595505cd1277",
+              "leftValue": "={{ $json.domain }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "311a4adc-5e97-4df6-b3de-d6b59bdcba8c",
+      "name": "Found a Domain?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select fail_lookup($1::uuid, 'not_found', $2)",
+        "options": {
+          "queryReplacement": "={{ [$('Log Lookup').first().json.lookup_id, $('Detect Input Type').first().json.free_email ? 'Personal email: enter the company website instead' : 'No company found'] }}"
+        }
+      },
+      "id": "39cb7606-418e-448e-b1cf-468eac340205",
+      "name": "Mark Not Found",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1920,
+        540
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'not_found', lookup_id: $('Log Lookup').first().json.lookup_id, free_email: $('Detect Input Type').first().json.free_email, message: $('Detect Input Type').first().json.free_email ? 'This is a personal email. Enter the company website instead.' : 'No company found. You can enter the numbers by hand.' } }}",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "id": "2f67384a-218a-41b0-ac28-e9603e8b2e38",
+      "name": "Respond: Not Found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2160,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select * from start_company($1, $2, $3::uuid)",
+        "options": {
+          "queryReplacement": "={{ [$json.domain, $json.company_name || '', $('Log Lookup').first().json.lookup_id] }}"
+        }
+      },
+      "id": "6e26caee-6aae-48b9-8b66-35f298e90421",
+      "name": "Start Company",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1920,
+        360
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select save_person($1::uuid, $2::uuid, $3::jsonb) as person_id",
+        "options": {
+          "queryReplacement": "={{ [$json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($('Found a Domain?').first().json.person || null)] }}"
+        }
+      },
+      "id": "3115c0c0-f4d1-4f3c-a0b1-7ab71fa87a43",
+      "name": "Save Person",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2160,
+        360
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "4739500c-e6f5-4b92-96d5-fbfd77f82c45",
+              "leftValue": "={{ $('Start Company').first().json.apollo_fresh === true && !$('Lookup Request').first().json.body.force_refresh }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "52ebda7f-7723-433e-bfe8-0f8a4d84db76",
+      "name": "Apollo Data Fresh?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.apollo.io/api/v1/organizations/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "domain",
+              "value": "={{ $('Found a Domain?').first().json.domain }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "aeed177f-001b-43f7-86bd-d02f78dd671f",
+      "name": "Apollo Company Enrich",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        540
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_APOLLO_CRED_ID",
+          "name": "Apollo API Key (x-api-key)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns Apollo Organization Enrichment into calculator facts.\n// Departments are read straight from the raw JSON by the database (load_apollo_departments).\nconst r = $input.first().json;\nconst o = r.organization || {};\nconst num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? undefined : Number(v);\n// CHECK: Apollo appears to return growth as a fraction (0.0625 = 6.25%). Verify on a real\n// response; if it is already a percentage, remove the * 100 below.\nconst pct = v => num(v) === undefined ? undefined : Math.round(num(v) * 100 * 100) / 100;\nconst facts = {\n  total_employees: num(o.estimated_num_employees),\n  growth_6m_pct:  pct(o.organization_headcount_six_month_growth),\n  growth_12m_pct: pct(o.organization_headcount_twelve_month_growth),\n  growth_24m_pct: pct(o.organization_headcount_twenty_four_month_growth),\n  name: o.name, industry: o.industry, hq_city: o.city, hq_country: o.country\n};\nObject.keys(facts).forEach(k => (facts[k] === undefined || facts[k] === null) && delete facts[k]);\nreturn [{ json: { raw: r, facts } }];"
+      },
+      "id": "e21d058c-fc52-4941-8603-846b305ddc9e",
+      "name": "Map Apollo Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select ingest_facts($1::uuid, $2::uuid, 'apollo', 'organizations/enrich', $3::jsonb, $4::jsonb) as snapshot_id",
+        "options": {
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts)] }}"
+        }
+      },
+      "id": "ab9fd610-b8e5-416a-aecb-6be1db799ee5",
+      "name": "Save Apollo Data",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3120,
+        540
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_CLAY_TABLE_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lookup_id: $('Log Lookup').first().json.lookup_id, domain: $('Found a Domain?').first().json.domain, callback_url: 'https://YOUR-N8N-HOST/webhook/techjays-clay-callback' }) }}",
+        "options": {}
+      },
+      "id": "5315bb84-9d55-4509-93ff-d379e420b43c",
+      "name": "Send to Clay",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        540
+      ],
+      "onError": "continueRegularOutput",
+      "notes": "Clay enriches the row, then its HTTP API column posts the results to the Clay Callback workflow."
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "REPLACE_WITH_MOLDSETS_ENDPOINT",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "domain",
+              "value": "={{ $('Found a Domain?').first().json.domain }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fc0f6f87-8664-4ce7-a860-7770406d5a75",
+      "name": "MoldSets Enrich",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3600,
+        540
+      ],
+      "disabled": true,
+      "onError": "continueRegularOutput",
+      "notes": "Disabled until MoldSets API details are confirmed. Add its auth, then enable this and the next two nodes."
+    },
+    {
+      "parameters": {
+        "jsCode": "// TODO: map MoldSets' real field names once you have their API docs.\nconst r = $input.first().json;\nconst num = v => (v === null || v === undefined || isNaN(Number(v))) ? undefined : Number(v);\nconst facts = {\n  total_employees: num(r.employee_count),   // replace with MoldSets' field\n  locations:       num(r.locations_count),  // replace with MoldSets' field\n};\nObject.keys(facts).forEach(k => facts[k] === undefined && delete facts[k]);\nreturn [{ json: { raw: r, facts } }];"
+      },
+      "id": "c0bd83fe-571d-4962-a37c-f24cfccca70f",
+      "name": "Map MoldSets Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        540
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select ingest_facts($1::uuid, $2::uuid, 'moldsets', 'enrich', $3::jsonb, $4::jsonb) as snapshot_id",
+        "options": {
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts)] }}"
+        }
+      },
+      "id": "e6885f14-8712-4315-a6b7-57485374d86f",
+      "name": "Save MoldSets Data",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        4080,
+        540
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select finish_lookup($1::uuid, $2::uuid, nullif($3, '')::uuid) as session_id",
+        "options": {
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, $('Detect Input Type').first().json.user_id] }}"
+        }
+      },
+      "id": "f3c3a048-c996-4d72-a741-96bbe2e3b40d",
+      "name": "Finish Lookup",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        4320,
+        360
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select c.name as company_name, c.domain::text as domain, c.industry, i.* from v_session_inputs i join calculator_sessions s on s.id = i.session_id join companies c on c.id = s.company_id where i.session_id = $1::uuid order by i.field_key",
+        "options": {
+          "queryReplacement": "={{ [$json.session_id] }}"
+        }
+      },
+      "id": "414e29cb-8dd7-4c60-bc67-2af3f3c21996",
+      "name": "Read Calculator Inputs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        4560,
+        360
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One JSON answer for the dashboard: company, session and every calculator input with its source.\nconst rows = $input.all().map(i => i.json);\nconst first = rows[0] || {};\nconst s = $('Start Company').first().json;\nreturn [{ json: {\n  status: 'done',\n  lookup_id: $('Log Lookup').first().json.lookup_id,\n  session_id: $('Finish Lookup').first().json.session_id,\n  used_cache: s.apollo_fresh === true,\n  pending_sources: s.apollo_fresh === true ? [] : ['clay'],\n  company: { id: s.company_id, name: first.company_name, domain: first.domain, industry: first.industry },\n  inputs: rows.map(r => ({ field: r.field_key, value: r.value_num, origin: r.origin,\n                           note: r.note, source_value: r.source_value, fetched_at: r.source_fetched_at }))\n}}];"
+      },
+      "id": "f6ca168c-38f0-40b7-952a-fa0707d559a5",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "c3e3c202-6ea5-4c4e-99fb-7bea33796b1a",
+      "name": "Respond: Calculator Ready",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        5040,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "techjays-clay-callback",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "3bf155d2-1a12-41aa-a0a2-e76761779e43",
+      "name": "Clay Callback",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1440
+      ],
+      "webhookId": "6d45b279-8976-4b1b-bcf6-7375fbe4fd0b",
+      "notes": "Second trigger. Clay's HTTP API column posts { lookup_id, domain, locations, growth_6m_pct, growth_12m_pct, growth_24m_pct, total_employees } here."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Clay posts back: { lookup_id, domain, locations, growth_6m_pct, growth_12m_pct, growth_24m_pct, total_employees }\n// Set up the HTTP API column in Clay to send exactly these keys.\nconst b = $input.first().json.body || {};\nconst num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? undefined : Number(v);\nconst facts = {\n  locations: num(b.locations), total_employees: num(b.total_employees),\n  growth_6m_pct: num(b.growth_6m_pct), growth_12m_pct: num(b.growth_12m_pct), growth_24m_pct: num(b.growth_24m_pct)\n};\nObject.keys(facts).forEach(k => facts[k] === undefined && delete facts[k]);\nif (!b.domain) throw new Error('Clay callback is missing \"domain\"');\nreturn [{ json: { domain: String(b.domain).toLowerCase(), lookup_id: b.lookup_id || '', raw: b, facts } }];"
+      },
+      "id": "3a5d6f43-a7b8-4e0e-a1b6-e4056e2bc939",
+      "name": "Map Clay Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select ingest_facts_by_domain($1, nullif($2, '')::uuid, 'clay', 'webhook', $3::jsonb, $4::jsonb) as snapshot_id",
+        "options": {
+          "queryReplacement": "={{ [$json.domain, $json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts)] }}"
+        }
+      },
+      "id": "a3fc2dd3-e591-4e70-8b80-4891e88b2e23",
+      "name": "Save Clay Data",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        480,
+        1440
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      },
+      "notes": "Also updates any open calculator for this company, except fields the AE edited by hand."
+    }
+  ],
+  "connections": {
+    "Lookup Request": {
+      "main": [
+        [
+          {
+            "node": "Detect Input Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Input Type": {
+      "main": [
+        [
+          {
+            "node": "Log Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Lookup": {
+      "main": [
+        [
+          {
+            "node": "Route by Input Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Input Type": {
+      "main": [
+        [
+          {
+            "node": "Apollo People Match",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Use Typed Domain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Apollo Company Search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Unknown Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Unknown Input": {
+      "main": [
+        [
+          {
+            "node": "Respond: Unknown Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apollo People Match": {
+      "main": [
+        [
+          {
+            "node": "Employer From Person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Employer From Person": {
+      "main": [
+        [
+          {
+            "node": "Found a Domain?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Typed Domain": {
+      "main": [
+        [
+          {
+            "node": "Found a Domain?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apollo Company Search": {
+      "main": [
+        [
+          {
+            "node": "Pick Company Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Company Match": {
+      "main": [
+        [
+          {
+            "node": "Several Matches?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Several Matches?": {
+      "main": [
+        [
+          {
+            "node": "Save Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Found a Domain?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Candidates": {
+      "main": [
+        [
+          {
+            "node": "Respond: Choose Company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found a Domain?": {
+      "main": [
+        [
+          {
+            "node": "Start Company",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Not Found": {
+      "main": [
+        [
+          {
+            "node": "Respond: Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Company": {
+      "main": [
+        [
+          {
+            "node": "Save Person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Person": {
+      "main": [
+        [
+          {
+            "node": "Apollo Data Fresh?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apollo Data Fresh?": {
+      "main": [
+        [
+          {
+            "node": "Finish Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Apollo Company Enrich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apollo Company Enrich": {
+      "main": [
+        [
+          {
+            "node": "Map Apollo Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Apollo Fields": {
+      "main": [
+        [
+          {
+            "node": "Save Apollo Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Apollo Data": {
+      "main": [
+        [
+          {
+            "node": "Send to Clay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Clay": {
+      "main": [
+        [
+          {
+            "node": "MoldSets Enrich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MoldSets Enrich": {
+      "main": [
+        [
+          {
+            "node": "Map MoldSets Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map MoldSets Fields": {
+      "main": [
+        [
+          {
+            "node": "Save MoldSets Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save MoldSets Data": {
+      "main": [
+        [
+          {
+            "node": "Finish Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish Lookup": {
+      "main": [
+        [
+          {
+            "node": "Read Calculator Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Calculator Inputs": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response": {
+      "main": [
+        [
+          {
+            "node": "Respond: Calculator Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clay Callback": {
+      "main": [
+        [
+          {
+            "node": "Map Clay Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Clay Fields": {
+      "main": [
+        [
+          {
+            "node": "Save Clay Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

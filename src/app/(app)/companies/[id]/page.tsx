@@ -1,0 +1,17 @@
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+// Opens the latest calculator session for a company (used by the recent-lookups list).
+export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("calculator_sessions")
+    .select("id")
+    .eq("company_id", id)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) notFound();
+  redirect(`/sessions/${data.id}`);
+}

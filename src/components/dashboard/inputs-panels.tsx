@@ -1,0 +1,376 @@
+"use client";
+import { ArrowRight, Check, Loader2, X, AlertTriangle, MinusCircle } from "lucide-react";
+import { SourceBadge } from "@/components/source-badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tip } from "@/components/ui/tooltip";
+import { cn, fmt, timeAgo } from "@/lib/utils";
+import { DEPARTMENTS, DISCOVERY_FIELDS, PITCHES, SOURCE_LABEL, type ProviderSource, type Scenario } from "@/lib/fields";
+import { outputsForDept } from "@/lib/calculator";
+import type { SourceStatus } from "@/lib/session-data";
+import { ValueField, formatValue, conflictsFor } from "./value-field";
+import type { SessionApi } from "./use-session";
+
+// ---------- Header card -------------------------------------------------------
+
+export function HeaderCard({ api, onRefresh, refreshing }: { api: SessionApi; onRefresh: () => void; refreshing: boolean }) {
+  const { company } = api.data;
+  const apollo = api.data.sources.find((s) => s.source === "apollo");
+  const lookupAt = api.data.lookupCreatedAt ? new Date(api.data.lookupCreatedAt).getTime() : Date.now();
+  const cached = apollo?.fetched_at && new Date(apollo.fetched_at).getTime() < lookupAt - 60_000;
+  const hq = [company.hq_city, company.hq_country].filter(Boolean).join(", ");
+
+  return (
+    <section className="card">
+      <div className="flex flex-wrap items-start gap-4">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-tj-navy font-heading text-2xl font-bold text-white dark:bg-tj-blue">
+          {company.name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1 basis-56">
+          <h1 className="break-words font-heading text-2xl font-bold text-ink">{company.name}</h1>
+          <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-ink-muted">
+            {company.domain && (
+              <a href={`https://${company.domain}`} target="_blank" rel="noreferrer" className="text-tj-blue hover:underline">
+                {company.domain}
+              </a>
+            )}
+            {company.industry && <span>{company.industry}</span>}
+            {hq && <span>HQ {hq}</span>}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {api.data.sources.map((s) => (
+              <SourceChip key={s.source} s={s} pending={s.source === "clay" && api.clayPending} />
+            ))}
+          </div>
+        </div>
+        <div className="w-full border-t border-line pt-3 text-sm sm:w-auto sm:border-0 sm:pt-0 sm:text-right">
+          <p className="section-label">Last enriched</p>
+          <p className="mt-1 text-ink tnum">{company.last_enriched_at ? new Date(company.last_enriched_at).toLocaleDateString() : "Never"}</p>
+          {cached && <p className="mt-0.5 text-xs text-ink-muted">cached · fetched {timeAgo(apollo!.fetched_at)}</p>}
+          {company.domain && (
+            <button onClick={onRefresh} disabled={refreshing} className="link-arrow mt-2 disabled:opacity-50">
+              {refreshing ? "Refreshing…" : "Refresh data"} <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SourceChip({ s, pending }: { s: SourceStatus; pending: boolean }) {
+  const name = SOURCE_LABEL[s.source];
+  const state = pending ? "pending" : s.state;
+  const map: Record<SourceStatus["state"], { icon: React.ReactNode; text: string; cls: string }> = {
+    ok: { icon: <Check className="h-3.5 w-3.5" />, text: "", cls: "border-line text-ink" },
+    pending: { icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, text: "loading", cls: "border-line text-ink-muted" },
+    not_found: { icon: <X className="h-3.5 w-3.5" />, text: "not found", cls: "border-line text-ink-muted" },
+    error: { icon: <X className="h-3.5 w-3.5" />, text: "error", cls: "border-bad/40 text-bad" },
+    rate_limited: { icon: <AlertTriangle className="h-3.5 w-3.5" />, text: "limit reached", cls: "border-assumption/50 text-assumption" },
+    none: { icon: <MinusCircle className="h-3.5 w-3.5" />, text: "no data yet", cls: "border-line text-ink-muted" },
+  };
+  const m = map[state];
+  return (
+    <Tip content={s.fetched_at ? `Fetched ${new Date(s.fetched_at).toLocaleString()}` : null}>
+      <span className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-medium", m.cls)}>
+        {name} {m.icon} {m.text && <span>{m.text}</span>}
+      </span>
+    </Tip>
+  );
+}
+
+// ---------- Banners -----------------------------------------------------------
+
+export function DataBanners({ api }: { api: SessionApi }) {
+  const failed = api.data.sources.filter((s) => ["not_found", "error", "rate_limited"].includes(s.state));
+  const anyOk = api.data.sources.some((s) => s.state === "ok");
+  const firmo = ["total_employees", "locations", "growth_12m_pct"];
+  const nothing = !anyOk && api.data.inputs.filter((i) => firmo.includes(i.field_key)).every((i) => i.value_num == null || i.origin === "manual");
+
+  if (nothing && !api.clayPending) {
+    return (
+      <div className="rounded-card border border-dashed border-ink-muted/50 bg-card p-4 text-sm text-ink">
+        <strong>No source had data for this company.</strong> <span className="text-ink-muted">Enter the numbers from the call: every field is editable.</span>
+      </div>
+    );
+  }
+  if (!failed.length && !api.clayTimedOut) return null;
+  const parts = failed.map((s) => `${SOURCE_LABEL[s.source as ProviderSource]} (${s.state === "rate_limited" ? "limit reached" : s.state.replace("_", " ")})`);
+  if (api.clayTimedOut) parts.push("Clay (no reply yet)");
+  const limited = failed.some((s) => s.state === "rate_limited");
+  return (
+    <div className={cn("rounded-card border p-4 text-sm", limited ? "border-assumption/50 bg-assumption/5" : "border-line bg-card")}>
+      <strong className="text-ink">Partial data.</strong>{" "}
+      <span className="text-ink-muted">
+        Missing from {parts.join(", ")}. We prefilled what the other sources had; empty fields are marked for you to fill.
+        {limited && " Cached values stay usable until the limit resets."}
+      </span>
+    </div>
+  );
+}
+
+// ---------- Firmographics -----------------------------------------------------
+
+export function FirmographicsPanel({ api }: { api: SessionApi }) {
+  const fact = (k: string) => api.data.best.find((b) => b.field_key === k);
+  const g6 = fact("growth_6m_pct");
+  const g24 = fact("growth_24m_pct");
+  const g12 = api.inputs.growth_12m_pct;
+  const loading = api.clayPending;
+
+  return (
+    <section className="card">
+      <p className="section-label">Firmographics</p>
+      <div className="mt-4 space-y-3">
+        <ValueField api={api} field="total_employees" unit="count" label="Total employees" />
+        {loading && api.inputs.locations == null ? (
+          <LoadingRow label="Locations" />
+        ) : (
+          <ValueField api={api} field="locations" unit="count" label="Locations" />
+        )}
+        {loading && g12 == null ? (
+          <LoadingRow label="Growth, 12 months" />
+        ) : (
+          <ValueField api={api} field="growth_12m_pct" unit="pct" label="Growth, 12 months" />
+        )}
+      </div>
+
+      <div className="mt-5 border-t border-line pt-4">
+        <div className="flex items-end justify-between gap-4">
+          <div className="grid flex-1 grid-cols-3 gap-3 text-sm">
+            {[
+              { k: "growth_6m_pct", label: "6 months", f: g6, v: g6?.value_num },
+              { k: "growth_12m_pct", label: "12 months", f: fact("growth_12m_pct"), v: g12 },
+              { k: "growth_24m_pct", label: "24 months", f: g24, v: g24?.value_num },
+            ].map(({ k, label, f, v }) => {
+              const others = conflictsFor(k, api.data.facts, v ?? null, f?.source);
+              return (
+                <div key={k}>
+                  <p className="text-xs text-ink-muted">{label}</p>
+                  <Tip content={others.length ? others.map((o) => `${SOURCE_LABEL[o.source]}: ${formatValue(o.value_num, "pct")}`).join(" · ") : null}>
+                    <p className="mt-0.5 font-heading text-lg font-bold text-ink tnum">{v == null ? "–" : fmt.pct(v, 2)}</p>
+                  </Tip>
+                  {k === "growth_12m_pct" ? (
+                    <SourceBadge kind={api.drafts[k] !== undefined ? "manual" : api.data.inputs.find((i) => i.field_key === k)?.value_num == null ? "default" : api.data.inputs.find((i) => i.field_key === k)!.origin} className="mt-1" />
+                  ) : (
+                    <SourceBadge kind={f?.source ?? "default"} className="mt-1" />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <GrowthTrend points={[annualise(g24?.value_num, 24), annualise(g12, 12), annualise(g6?.value_num, 6)]} />
+        </div>
+        <p className="mt-2 text-xs text-ink-muted">
+          Headcount growth over each window. The trend line shows them per year, oldest to newest. The 12-month figure sets hires planned.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function LoadingRow({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex-1 text-sm text-ink">{label}</span>
+      <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+        <Loader2 className="h-3 w-3 animate-spin" /> Clay
+      </span>
+      <Skeleton className="h-9 w-28" />
+      <span className="w-14" />
+    </div>
+  );
+}
+
+/** Growth over an N-month window, as a yearly rate, so 6, 12 and 24 months compare like for like. */
+function annualise(pct: number | null | undefined, months: number): number | null {
+  if (pct == null) return null;
+  return (Math.pow(1 + pct / 100, 12 / months) - 1) * 100;
+}
+
+/** Tiny trend: 24 → 12 → 6 months (annualised), in TechJays blue. */
+function GrowthTrend({ points }: { points: (number | null)[] }) {
+  const vals = points.filter((p): p is number => p != null);
+  if (vals.length < 2) return null;
+  const w = 96, h = 36, pad = 4;
+  const min = Math.min(0, ...vals), max = Math.max(...vals, 0.01);
+  const xs = points.map((_, i) => pad + (i * (w - 2 * pad)) / (points.length - 1));
+  const y = (v: number) => h - pad - ((v - min) / (max - min || 1)) * (h - 2 * pad);
+  const pts = points.map((p, i) => (p == null ? null : `${xs[i]},${y(p)}`)).filter(Boolean).join(" ");
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label="Growth trend: 24, 12 and 6 months" className="shrink-0">
+      <line x1={pad} x2={w - pad} y1={y(0)} y2={y(0)} stroke="rgb(var(--line))" />
+      <polyline points={pts} fill="none" stroke="rgb(var(--tj-blue))" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      {points.map((p, i) => (p == null ? null : <circle key={i} cx={xs[i]} cy={y(p)} r={2.5} fill="rgb(var(--tj-blue))" />))}
+    </svg>
+  );
+}
+
+// ---------- Staff per department ---------------------------------------------
+
+export function StaffTable({ api }: { api: SessionApi }) {
+  const total = DEPARTMENTS.reduce((a, d) => a + (api.inputs[d.key] ?? 0), 0);
+  const employees = api.inputs.total_employees;
+  const pitchRows = new Set(api.result.rows.filter((r) => r.inPitch).map((r) => r.id));
+
+  return (
+    <section className="card p-0 md:p-0">
+      <div className="p-5 pb-3 md:p-6 md:pb-3">
+        <p className="section-label">Staff per department</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[520px] text-sm">
+          <thead className="sticky top-0 bg-card">
+            <tr className="border-y border-line text-left text-xs text-ink-muted">
+              <th className="px-5 py-2 font-medium md:px-6">Department</th>
+              <th className="px-2 py-2 text-right font-medium">Staff · source</th>
+              <th className="px-5 py-2 font-medium md:px-6">Used in</th>
+            </tr>
+          </thead>
+          <tbody>
+            {DEPARTMENTS.map((d) => (
+              <tr key={d.key} className="border-b border-line">
+                <td className="px-5 py-2 text-ink md:px-6">{d.label}</td>
+                <td className="px-2 py-1.5">
+                  <ValueField api={api} field={d.key} unit="count" compact />
+                </td>
+                <td className="px-5 py-2 md:px-6">
+                  <div className="flex flex-wrap gap-1">
+                    {outputsForDept(d.key).map((id) => (
+                      <span
+                        key={id}
+                        className={cn(
+                          "rounded px-1.5 py-0.5 text-[11px] font-semibold tnum",
+                          pitchRows.has(id) ? "bg-tj-blue/[0.12] text-tj-blue" : "bg-line/70 text-ink-muted",
+                        )}
+                      >
+                        {id}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-medium">
+              <td className="px-5 py-3 text-ink md:px-6">Total</td>
+              <td className="num px-2 py-3 pr-[4.5rem] text-ink">{fmt.int(total)}</td>
+              <td className="px-5 py-3 text-xs text-ink-muted md:px-6">
+                {employees ? (
+                  <>
+                    {fmt.pct((total / employees) * 100, 0)} of {fmt.int(employees)} employees
+                    {total > employees && <span className="ml-1 text-bad">: more than the company total</span>}
+                  </>
+                ) : (
+                  "Total employees unknown"
+                )}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+// ---------- Discovery inputs --------------------------------------------------
+
+export function DiscoveryPanel({ api }: { api: SessionApi }) {
+  return (
+    <section className="card">
+      <p className="section-label">Discovery inputs</p>
+      <p className="mt-1 text-xs text-ink-muted">From the call. When filled, these replace the matching assumptions.</p>
+      <div className="mt-4 space-y-3">
+        {DISCOVERY_FIELDS.map((f) => (
+          <ValueField key={f.key} api={api} field={f.key} unit={f.unit} label={f.label} placeholder={f.placeholder} withNote />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---------- Pitch, scenario, price ------------------------------------------
+
+export function ControlsPanel({ api }: { api: SessionApi }) {
+  const scenarios: Scenario[] = ["low", "base", "high"];
+  return (
+    <section className="card">
+      <p className="section-label">Pitch</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Pitch">
+        {PITCHES.map((p) => {
+          const on = api.meta.pitch === p.key;
+          return (
+            <button
+              key={p.key}
+              role="radio"
+              aria-checked={on}
+              onClick={() => api.updateMeta({ pitch: p.key })}
+              className={cn(
+                "rounded-btn border p-3 text-left transition-colors",
+                on ? "border-tj-blue bg-tj-blue/[0.06] ring-1 ring-tj-blue" : "border-line hover:border-tj-blue/60",
+              )}
+            >
+              <span className={cn("text-xs font-semibold", on ? "text-tj-blue" : "text-ink-muted")}>{p.key}</span>
+              <span className="block font-heading text-sm font-bold text-ink">{p.name}</span>
+              <span className="block text-xs text-ink-muted">{p.blurb}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-end gap-6">
+        <div>
+          <p className="section-label">Scenario</p>
+          <div className="mt-2 inline-flex rounded-btn border border-line p-0.5" role="radiogroup" aria-label="Scenario">
+            {scenarios.map((s) => (
+              <button
+                key={s}
+                role="radio"
+                aria-checked={api.meta.scenario === s}
+                onClick={() => api.updateMeta({ scenario: s })}
+                className={cn(
+                  "h-8 rounded-[6px] px-4 text-sm capitalize",
+                  api.meta.scenario === s ? "bg-tj-blue text-white" : "text-ink-muted hover:text-ink",
+                )}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+        <PriceInput api={api} />
+      </div>
+    </section>
+  );
+}
+
+function PriceInput({ api }: { api: SessionApi }) {
+  return (
+    <label className="block">
+      <span className="section-label">TechJays price</span>
+      <span className="relative mt-2 block">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">$</span>
+        <input
+          key={api.data.session.price_usd ?? 0}
+          inputMode="numeric"
+          defaultValue={fmt.int(api.meta.price)}
+          onFocus={(e) => {
+            e.currentTarget.value = String(api.meta.price);
+            e.currentTarget.select();
+          }}
+          onChange={(e) => {
+            const n = Number(e.currentTarget.value.replace(/[$,\s]/g, ""));
+            if (Number.isFinite(n) && n >= 0) api.updateMetaLocal({ price: n });
+          }}
+          onBlur={(e) => {
+            const n = Number(e.currentTarget.value.replace(/[$,\s]/g, ""));
+            if (Number.isFinite(n) && n >= 0) api.updateMeta({ price: n });
+            e.currentTarget.value = fmt.int(Number.isFinite(n) ? n : api.meta.price);
+          }}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="num h-9 w-36 rounded-btn border border-line bg-card pl-6 pr-2.5 text-sm text-ink outline-none focus:border-tj-blue focus:ring-2 focus:ring-tj-blue/30"
+        />
+      </span>
+    </label>
+  );
+}

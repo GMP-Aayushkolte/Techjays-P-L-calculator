@@ -1,0 +1,155 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { SessionData } from "@/lib/session-data";
+import { calculate, resolveSettings, type Inputs } from "@/lib/calculator";
+import type { PitchKey, Scenario } from "@/lib/fields";
+
+const CLAY_WAIT_MS = 3 * 60_000; // stop showing "loading" if Clay hasn't called back in 3 minutes
+const POLL_MS = 5_000;
+
+/**
+ * Dashboard state. Typing updates `drafts` straight away so the calculator
+ * recomputes on every keystroke; the value is saved through edit_input when the
+ * AE leaves the field. Pitch, scenario and price work the same way.
+ */
+export function useSession(initial: SessionData, pendingFromLookup: string[]) {
+  const [data, setData] = useState(initial);
+  const [drafts, setDrafts] = useState<Record<string, number | null>>({});
+  const [meta, setMeta] = useState({ pitch: initial.session.pitch, scenario: initial.session.scenario, price: initial.session.price_usd ?? 0 });
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const startedAt = useRef(Date.now());
+
+  const apply = useCallback((d: SessionData) => {
+    setData(d);
+    setMeta({ pitch: d.session.pitch, scenario: d.session.scenario, price: d.session.price_usd ?? 0 });
+  }, []);
+
+  const send = useCallback(
+    async (body: Record<string, unknown>) => {
+      setSaving(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/sessions/${data.session.id}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error ?? "Could not save.");
+        apply(json as SessionData);
+        return true;
+      } catch (e) {
+        setError((e as Error).message);
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [data.session.id, apply],
+  );
+
+  const setDraft = (field: string, value: number | null) => setDrafts((d) => ({ ...d, [field]: value }));
+  const clearDraft = (field: string) =>
+    setDrafts((d) => {
+      const rest = { ...d };
+      delete rest[field];
+      return rest;
+    });
+
+  const commit = async (field: string, value: number | null, note?: string | null) => {
+    const current = data.inputs.find((i) => i.field_key === field);
+    const noteChanged = note !== undefined && (note || null) !== (current?.note ?? null);
+    if (current && current.value_num === value && !noteChanged) return clearDraft(field);
+    await send({ action: "edit", field, value, note: note ?? current?.note ?? null });
+    clearDraft(field);
+  };
+  const reset = async (field: string) => {
+    await send({ action: "reset", field });
+    clearDraft(field);
+  };
+  const updateMeta = async (patch: Partial<{ pitch: PitchKey; scenario: Scenario; price: number }>) => {
+    setMeta((m) => ({ ...m, ...patch }));
+    await send({ action: "meta", ...patch });
+  };
+  /** Recalculate while typing without saving (saved on blur through updateMeta). */
+  const updateMetaLocal = (patch: Partial<{ price: number }>) => setMeta((m) => ({ ...m, ...patch }));
+
+  // Values used by the calculator: saved inputs overlaid with what the AE is typing.
+  const inputs: Inputs = useMemo(() => {
+    const base: Inputs = Object.fromEntries(data.inputs.map((i) => [i.field_key, i.value_num]));
+    return { ...base, ...drafts };
+  }, [data.inputs, drafts]);
+
+  const settings = useMemo(() => resolveSettings(data.settings), [data.settings]);
+  const result = useMemo(
+    () => calculate({ inputs, settings, pitch: meta.pitch, scenario: meta.scenario, price: meta.price }),
+    [inputs, settings, meta],
+  );
+
+  // Clay answers through a callback after the lookup returns: poll until it lands.
+  const clay = data.sources.find((s) => s.source === "clay");
+  const lookupAt = data.lookupCreatedAt ? new Date(data.lookupCreatedAt).getTime() : 0;
+  const clayArrived = !!clay?.fetched_at && new Date(clay.fetched_at).getTime() >= lookupAt - 1000;
+  const [clayTimedOut, setClayTimedOut] = useState(false);
+  const clayPending = pendingFromLookup.includes("clay") && !clayArrived && !clayTimedOut;
+
+  useEffect(() => {
+    if (!clayPending) return;
+    const t = setInterval(async () => {
+      if (Date.now() - startedAt.current > CLAY_WAIT_MS) {
+        setClayTimedOut(true);
+        return;
+      }
+      if (Object.keys(drafts).length) return; // don't swap data under an AE mid-edit
+      const res = await fetch(`/api/sessions/${data.session.id}`, { cache: "no-store" });
+      if (res.ok) apply((await res.json()) as SessionData);
+    }, POLL_MS);
+    return () => clearInterval(t);
+  }, [clayPending, data.session.id, drafts, apply]);
+
+  const saveResult = async (action: "save" | "share") => {
+    setSaving(true);
+    setError(null);
+    try {
+      // Make sure the last typed value is stored before the server recomputes.
+      for (const [f, v] of Object.entries(drafts)) await commit(f, v);
+      const res = await fetch(`/api/sessions/${data.session.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Could not save.");
+      return json as { result_id: string; share_path: string };
+    } catch (e) {
+      setError((e as Error).message);
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return {
+    data,
+    apply,
+    inputs,
+    drafts,
+    setDraft,
+    commit,
+    reset,
+    meta,
+    updateMeta,
+    updateMetaLocal,
+    settings,
+    result,
+    clayPending,
+    clayTimedOut,
+    error,
+    setError,
+    saving,
+    saveResult,
+  };
+}
+
+export type SessionApi = ReturnType<typeof useSession>;

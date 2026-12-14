@@ -1,0 +1,162 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbSource, ProviderSource } from "./fields";
+
+// Everything the dashboard needs for one calculator session.
+// Columns are listed explicitly: raw provider payloads (which can include
+// revenue) are never sent to the browser.
+
+export interface SessionRow {
+  id: string;
+  company_id: string;
+  lookup_id: string | null;
+  name: string;
+  pitch: "C1" | "C2" | "C3" | "C4";
+  scenario: "low" | "base" | "high";
+  price_usd: number | null;
+  status: "draft" | "shared" | "archived";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompanyRow {
+  id: string;
+  name: string;
+  domain: string | null;
+  linkedin_url: string | null;
+  industry: string | null;
+  hq_city: string | null;
+  hq_country: string | null;
+  last_enriched_at: string | null;
+}
+
+export interface SessionInput {
+  field_key: string;
+  value_num: number | null;
+  origin: DbSource;
+  note: string | null;
+  updated_at: string;
+  source_fetched_at: string | null;
+  source_value: number | null;
+  differs_from_source: boolean | null;
+}
+
+export interface Fact {
+  field_key: string;
+  value_num: number | null;
+  source: DbSource;
+  fetched_at: string;
+}
+
+export interface SourceStatus {
+  source: ProviderSource;
+  state: "ok" | "not_found" | "error" | "rate_limited" | "pending" | "none";
+  fetched_at: string | null;
+  expires_at: string | null;
+}
+
+export interface EditRow {
+  id: string;
+  field_key: string;
+  old_value: number | null;
+  new_value: number | null;
+  old_origin: DbSource | null;
+  note: string | null;
+  edited_at: string;
+  editor: { full_name: string | null; email: string } | null;
+}
+
+export interface SettingRow {
+  key: string;
+  value: number;
+  unit: string | null;
+  source_note: string;
+  is_assumption: boolean;
+  updated_at: string;
+}
+
+export interface SessionData {
+  session: SessionRow;
+  company: CompanyRow;
+  inputs: SessionInput[];
+  /** All current facts from every source (for conflicts and the 6/24-month growth). */
+  facts: Fact[];
+  /** Chosen value per field (v_company_best_facts). */
+  best: Fact[];
+  sources: SourceStatus[];
+  settings: SettingRow[];
+  edits: EditRow[];
+  lookupCreatedAt: string | null;
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+export async function loadSession(supabase: SupabaseClient, id: string): Promise<SessionData | null> {
+  const { data: session } = await supabase
+    .from("calculator_sessions")
+    .select("id, company_id, lookup_id, name, pitch, scenario, price_usd, status, created_at, updated_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (!session) return null;
+
+  const companyId = session.company_id as string;
+  const [company, inputs, facts, best, snaps, settings, edits, lookup] = await Promise.all([
+    supabase
+      .from("companies")
+      .select("id, name, domain, linkedin_url, industry, hq_city, hq_country, last_enriched_at")
+      .eq("id", companyId)
+      .single(),
+    supabase
+      .from("v_session_inputs")
+      .select("field_key, value_num, origin, note, updated_at, source_fetched_at, source_value, differs_from_source")
+      .eq("session_id", id),
+    supabase
+      .from("company_facts")
+      .select("field_key, value_num, source, fetched_at")
+      .eq("company_id", companyId)
+      .eq("is_current", true),
+    supabase.from("v_company_best_facts").select("field_key, value_num, source, fetched_at").eq("company_id", companyId),
+    supabase
+      .from("source_snapshots")
+      .select("source, state, fetched_at, expires_at")
+      .eq("company_id", companyId)
+      .order("fetched_at", { ascending: false })
+      .limit(30),
+    supabase.from("calculator_settings").select("key, value, unit, source_note, is_assumption, updated_at").order("key"),
+    supabase
+      .from("input_edits")
+      .select("id, field_key, old_value, new_value, old_origin, note, edited_at, editor:app_users!input_edits_edited_by_fkey(full_name, email)")
+      .eq("session_id", id)
+      .order("edited_at", { ascending: false })
+      .limit(200),
+    session.lookup_id
+      ? supabase.from("lookups").select("created_at").eq("id", session.lookup_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const lookupCreatedAt = (lookup.data as { created_at: string } | null)?.created_at ?? null;
+
+  // Latest snapshot per provider becomes its status chip.
+  const sources: SourceStatus[] = (["apollo", "clay", "moldsets"] as ProviderSource[]).map((src) => {
+    const s = (snaps.data ?? []).find((r) => r.source === src);
+    if (!s) return { source: src, state: "none", fetched_at: null, expires_at: null };
+    return { source: src, state: s.state, fetched_at: s.fetched_at, expires_at: s.expires_at };
+  });
+
+  return {
+    session: { ...(session as SessionRow), price_usd: num(session.price_usd) },
+    company: company.data as CompanyRow,
+    inputs: (inputs.data ?? []).map((r) => ({ ...r, value_num: num(r.value_num), source_value: num(r.source_value) })) as SessionInput[],
+    facts: (facts.data ?? []).map((r) => ({ ...r, value_num: num(r.value_num) })) as Fact[],
+    best: (best.data ?? []).map((r) => ({ ...r, value_num: num(r.value_num) })) as Fact[],
+    sources,
+    settings: (settings.data ?? []).map((r) => ({ ...r, value: Number(r.value) })) as SettingRow[],
+    edits: (edits.data ?? []).map((r) => ({
+      ...r,
+      old_value: num(r.old_value),
+      new_value: num(r.new_value),
+      editor: Array.isArray(r.editor) ? r.editor[0] ?? null : r.editor,
+    })) as EditRow[],
+    lookupCreatedAt,
+  };
+}
