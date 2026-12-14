@@ -4,14 +4,10 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ALL_AREAS, DEFAULT_SETTINGS, USE_CASES, calculateRange, type CalcResult, type Inputs, type Settings } from "@/lib/calculator";
 import {
-  AreaSteps,
+  CalcSteps,
   CostPerEmployeeStep,
-  CostStep,
-  ThreeYearStep,
   Footnotes,
   Legend,
-  PnlStep,
-  RoiStep,
 } from "@/components/dashboard/outcomes-panels";
 import { inputTone, staffSummary, type Tone } from "@/components/dashboard/tones";
 import { PoweredByDrg, TechJaysLogo } from "@/components/brand/logos";
@@ -104,7 +100,6 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
   const people = hoursRows.reduce((a, x) => a + x.people * x.capFactor, 0);
   // Start with the two biggest cost-saving areas: hard savings are the easiest first win to prove.
   const firstTwo = (hoursRows.length >= 2 ? hoursRows : counted).slice(0, 2);
-  const stepCount = r.rows.filter((x) => x.inPitch).length;
   const safetyPct = Math.round(r.safety * 100);
   const empty = r.annualValue <= 0;
 
@@ -313,12 +308,8 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         </summary>
         <div className="mt-4 space-y-3">
           <Legend />
-          <AreaSteps r={r} staffTone={staffTone} scenario="base" />
-          <CostStep r={r} n={stepCount + 2} />
-          <PnlStep r={r} n={stepCount + 3} />
-          <RoiStep r={r} n={stepCount + 4} />
-          <ThreeYearStep r={r} n={stepCount + 5} />
-          <CostPerEmployeeStep r={r} n={stepCount + 6} />
+          <CalcSteps r={r} staffTone={staffTone} scenario="base" />
+          <CostPerEmployeeStep r={r} />
           <Footnotes r={r} company={company} staffLine={staffSummary(values)} />
         </div>
       </details>

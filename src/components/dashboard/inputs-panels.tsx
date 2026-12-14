@@ -4,12 +4,12 @@ import { Button } from "@/components/ui/button";
 import { SourceBadge } from "@/components/source-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
-import { cn, fmt, timeAgo } from "@/lib/utils";
+import { fmt, timeAgo } from "@/lib/utils";
 import { DEPARTMENTS, DISCOVERY_FIELDS, SOURCE_LABEL } from "@/lib/fields";
 import { outputsForDept } from "@/lib/calculator";
 import { ValueField, formatValue, conflictsFor } from "./value-field";
 import type { SessionApi } from "./use-session";
-import { stepNumbers, stepTitle } from "./outcomes-panels";
+import { areaName, stepNumbers } from "./outcomes-panels";
 
 // ---------- Header card -------------------------------------------------------
 
@@ -185,20 +185,17 @@ export function StaffTable({ api }: { api: SessionApi }) {
 
   return (
     <section className="card p-0 md:p-0">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 p-4 pb-2">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center self-center rounded-full bg-tj-navy text-xs font-bold text-white dark:bg-white dark:text-black">
-          1
-        </span>
-        <h3 className="font-heading text-base font-extrabold text-ink">Staff per department</h3>
-        <span className="text-xs text-ink-muted">from the company lookup, no guessed percentages</span>
+      <div className="p-5 pb-3">
+        <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Staff per department</h3>
+        <p className="mt-0.5 text-xs text-ink-muted">From the company lookup: real department counts, no guessed percentages</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] text-[13px]">
           <thead>
-            <tr className="border-y border-line text-left text-xs text-ink-muted">
-              <th className="px-4 py-1.5 font-medium">Department</th>
-              <th className="px-2 py-1.5 text-right font-medium">Staff</th>
-              <th className="px-4 py-1.5 font-medium">Used in</th>
+            <tr className="border-y border-line text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+              <th className="px-5 py-2">Department</th>
+              <th className="px-2 py-2 text-right">Staff</th>
+              <th className="px-5 py-2">Used in</th>
             </tr>
           </thead>
           <tbody>
@@ -207,15 +204,17 @@ export function StaffTable({ api }: { api: SessionApi }) {
               const live = ids.filter((id) => steps[id]);
               const other = ids.filter((id) => !steps[id]);
               return (
-                <tr key={d.key} className={cn("border-b border-line", live.length > 0 && "bg-blue-50/60 dark:bg-blue-950/20")}>
-                  <td className="px-4 py-1 text-ink">{d.label}</td>
-                  <td className="px-2 py-1">
+                <tr key={d.key} className="border-b border-line">
+                  <td className="px-5 py-2 text-ink">{d.label}</td>
+                  <td className="px-2 py-2">
                     <ValueField api={api} field={d.key} unit="count" compact dense />
                   </td>
-                  <td className="px-4 py-1 text-xs leading-snug">
+                  <td className="px-5 py-2 text-xs leading-snug">
                     {live.map((id) => (
                       <p key={id} className="text-ink">
-                        Step {steps[id]}: {stepTitle(id).toLowerCase()} ({id})
+                        <span className="mr-1.5 font-semibold text-ink-muted">{id}</span>
+                        {areaName(id)}
+                        <span className="text-ink-muted"> · step {steps[id]}</span>
                       </p>
                     ))}
                     {other.length > 0 && <p className="text-ink-muted">Other areas ({other.join(", ")})</p>}
@@ -226,9 +225,9 @@ export function StaffTable({ api }: { api: SessionApi }) {
           </tbody>
           <tfoot>
             <tr className="font-medium">
-              <td className="px-4 py-2 text-ink">Total</td>
-              <td className="num px-2 py-2 pr-8 text-ink">{fmt.int(total)}</td>
-              <td className="px-4 py-2 text-xs text-ink-muted">
+              <td className="px-5 py-2.5 text-ink">Total</td>
+              <td className="num px-2 py-2.5 pr-8 text-ink">{fmt.int(total)}</td>
+              <td className="px-5 py-2.5 text-xs text-ink-muted">
                 {employees ? (
                   total === employees ? (
                     "Matches total employees"
@@ -246,7 +245,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
           </tfoot>
         </table>
       </div>
-      <p className="px-4 pb-3 pt-2 text-[11px] text-ink-muted">
+      <p className="px-5 pb-4 pt-1 text-[11px] text-ink-muted">
         Estimating staff is not in the company data: the AE enters it. Click any staff number to change it.
       </p>
     </section>
