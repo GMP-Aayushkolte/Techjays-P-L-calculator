@@ -11,6 +11,7 @@ const DEPT_NAME: Record<string, string> = Object.fromEntries(DEPARTMENTS.map((d)
 import type { SourceStatus } from "@/lib/session-data";
 import { ValueField, formatValue, conflictsFor } from "./value-field";
 import type { SessionApi } from "./use-session";
+import { stepNumbers, stepTitle } from "./outcomes-panels";
 
 // ---------- Header card -------------------------------------------------------
 
@@ -212,12 +213,16 @@ function GrowthTrend({ points }: { points: (number | null)[] }) {
 export function StaffTable({ api }: { api: SessionApi }) {
   const total = DEPARTMENTS.reduce((a, d) => a + (api.inputs[d.key] ?? 0), 0);
   const employees = api.inputs.total_employees;
-  const pitchRows = new Set(api.result.rows.filter((r) => r.inPitch).map((r) => r.id));
+  const steps = stepNumbers(api.result);
 
   return (
     <section className="card p-0 md:p-0">
-      <div className="p-5 pb-3 md:p-6 md:pb-3">
-        <p className="section-label">Staff per department</p>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 p-5 pb-3 md:p-6 md:pb-3">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center self-center rounded-full bg-tj-navy text-xs font-bold text-white dark:bg-white dark:text-black">
+          1
+        </span>
+        <h3 className="font-heading text-lg font-extrabold text-ink">Staff per department</h3>
+        <span className="text-xs text-ink-muted">from Apollo / Clay / MoltSets, no guessed percentages</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-sm">
@@ -229,29 +234,27 @@ export function StaffTable({ api }: { api: SessionApi }) {
             </tr>
           </thead>
           <tbody>
-            {DEPARTMENTS.map((d) => (
-              <tr key={d.key} className="border-b border-line">
-                <td className="px-5 py-2 text-ink md:px-6">{d.label}</td>
-                <td className="px-2 py-1.5">
-                  <ValueField api={api} field={d.key} unit="count" compact />
-                </td>
-                <td className="px-5 py-2 md:px-6">
-                  <div className="flex flex-wrap gap-1">
-                    {outputsForDept(d.key).map((id) => (
-                      <span
-                        key={id}
-                        className={cn(
-                          "rounded px-1.5 py-0.5 text-[11px] font-semibold tnum",
-                          pitchRows.has(id) ? "bg-accent/[0.12] text-accent-ink" : "bg-line/70 text-ink-muted",
-                        )}
-                      >
-                        {id}
-                      </span>
+            {DEPARTMENTS.map((d) => {
+              const ids = outputsForDept(d.key);
+              const live = ids.filter((id) => steps[id]);
+              const other = ids.filter((id) => !steps[id]);
+              return (
+                <tr key={d.key} className={cn("border-b border-line", live.length > 0 && "bg-blue-50/60 dark:bg-blue-950/20")}>
+                  <td className="px-5 py-2 text-ink md:px-6">{d.label}</td>
+                  <td className="px-2 py-1.5">
+                    <ValueField api={api} field={d.key} unit="count" compact />
+                  </td>
+                  <td className="px-5 py-2 text-xs md:px-6">
+                    {live.map((id) => (
+                      <p key={id} className="text-ink">
+                        Step {steps[id]}: {stepTitle(id).toLowerCase()} ({id})
+                      </p>
                     ))}
-                  </div>
-                </td>
-              </tr>
-            ))}
+                    {other.length > 0 && <p className="text-ink-muted">Other areas ({other.join(", ")})</p>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="font-medium">
@@ -259,10 +262,14 @@ export function StaffTable({ api }: { api: SessionApi }) {
               <td className="num px-2 py-3 pr-[4.5rem] text-ink">{fmt.int(total)}</td>
               <td className="px-5 py-3 text-xs text-ink-muted md:px-6">
                 {employees ? (
-                  <>
-                    {fmt.pct((total / employees) * 100, 0)} of {fmt.int(employees)} employees
-                    {total > employees && <span className="ml-1 text-bad">: more than the company total</span>}
-                  </>
+                  total === employees ? (
+                    "Matches total employees"
+                  ) : (
+                    <>
+                      {fmt.pct((total / employees) * 100, 0)} of {fmt.int(employees)} employees
+                      {total > employees && <span className="ml-1 text-bad">: more than the company total</span>}
+                    </>
+                  )
                 ) : (
                   "Total employees unknown"
                 )}
@@ -271,6 +278,9 @@ export function StaffTable({ api }: { api: SessionApi }) {
           </tfoot>
         </table>
       </div>
+      <p className="p-5 pt-3 text-xs text-ink-muted md:px-6">
+        Shaded rows feed the ticked areas. Estimating staff never comes from Apollo: the AE enters it.
+      </p>
     </section>
   );
 }

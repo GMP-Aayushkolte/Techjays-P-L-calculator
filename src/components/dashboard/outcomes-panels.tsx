@@ -1,481 +1,583 @@
 "use client";
-import { SourceBadge } from "@/components/source-badge";
-import { Tip } from "@/components/ui/tooltip";
+import type { ReactNode } from "react";
 import { cn, fmt } from "@/lib/utils";
 import { DEPARTMENTS } from "@/lib/fields";
-import {
-  DEFAULT_SETTINGS,
-  type CalcResult,
-  type SettingKey,
-} from "@/lib/calculator";
-import type { SettingRow } from "@/lib/session-data";
-import type { SessionApi } from "./use-session";
+import { DEFAULT_SETTINGS, SETTING_KIND, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
 
 export const SETTING_LABEL: Record<string, string> = {
-  cost_per_hour: "Cost per hour worked",
-  productive_hours: "Productive hours per person-year",
-  cost_per_hire: "Cost per hire",
-  cut_estimating: "Estimating time cut",
+  cost_per_hour: "Cost per hour worked (wages + benefits)",
+  work_hours_year: "Work hours a year",
+  safety_cut: "Safety cut on every AI time cut",
+  months_to_live: "Months to go live",
+  cut_estimating: "AI time cut: estimating",
   cut_win_rate: "Win-rate lift",
-  cut_reporting: "Reporting time cut",
-  cut_documents: "Document prep time cut",
-  cut_default: "Time cut, other tasks",
-  bookings_per_rep: "Bookings per sales rep",
-  bid_share: "Share of bookings won through bids",
-  gross_margin: "Gross margin",
-  running_cost_pct: "Running cost, % of price a year",
-  discount_rate: "Discount rate (NPV)",
-  share_estimating: "Estimators' time on estimates",
-  share_proposals: "Sales time on proposals and documents",
+  cut_reporting: "AI time cut: reporting",
+  cut_documents: "AI time cut: documents",
+  cut_default: "AI time cut: other tasks",
+  bookings_per_rep: "Sales per sales person a year",
+  bid_share: "Share of sales won by bidding",
+  gross_margin: "Profit margin on new revenue",
+  share_estimating: "Estimators' time spent quoting",
+  share_proposals: "Admin time on documents",
   share_coordination: "Admin time on project coordination",
   share_invoicing: "Finance time on invoicing and AP / AR",
   share_reporting: "Finance time on reporting",
-  share_service_inbox: "Customer service time on the inbox",
+  share_service_inbox: "Customer service time in the inbox",
   share_hr_admin: "HR time on onboarding and admin",
   share_dispatch: "Operations time on dispatch and scheduling",
-  share_site_rollup: "Operations time on multi-site roll-ups",
+  share_site_rollup: "Operations time on site reports",
   scenario_low: "Low scenario multiplier",
   scenario_high: "High scenario multiplier",
+  productive_hours: "Productive hours a year (no longer used)",
+  cost_per_hire: "Cost per hire (no longer used)",
+  running_cost_pct: "Running cost (no longer used)",
+  discount_rate: "Discount rate (no longer used)",
 };
 
-export function formatSetting(
-  key: string,
-  value: number,
-  unit?: string | null,
-) {
-  if (
-    unit === "USD" ||
-    key === "cost_per_hour" ||
-    key === "cost_per_hire" ||
-    key === "bookings_per_rep"
-  ) {
-    return key === "cost_per_hour" ? `$${value.toFixed(2)}` : fmt.usd(value);
-  }
-  if (unit === "h/yr" || key === "productive_hours")
-    return `${fmt.int(value)} h`;
-  if (key.startsWith("scenario_")) return `× ${value}`;
+export function formatSetting(key: string, value: number, unit?: string | null) {
+  if (key === "cost_per_hour") return `$${value.toFixed(2)}`;
+  if (unit === "USD" || key === "cost_per_hire" || key === "bookings_per_rep") return fmt.usd(value);
+  if (unit === "h/yr" || key === "productive_hours" || key === "work_hours_year") return `${fmt.int(value)} h`;
+  if (key === "months_to_live") return `${value} months`;
+  if (key === "safety_cut" || key.startsWith("scenario_")) return `× ${value}`;
   return fmt.pct(value * 100, (value * 100) % 1 === 0 ? 0 : 1);
 }
 
-// ---------- Headline + KPIs ---------------------------------------------------
+// ---------- Colour by source --------------------------------------------------
 
-/** No savings and no upside: the only numbers left would be the price, shown as a loss. */
-const nothingToCount = (r: CalcResult) =>
-  r.totals.hardPerYear === 0 && r.totals.upsidePerYear === 0;
+/** Where a number comes from. Every chip is coloured by this. */
+export type Tone = "prospect" | "ae" | "public" | "techjays" | "assumption" | "result" | "final" | "missing";
 
-export function HeadlineCard({ api }: { api: SessionApi }) {
-  const r = api.result;
-  const n = api.meta.areas.length;
-  const negative = r.netValue3y < 0;
-  const empty = nothingToCount(r);
-  return (
-    <section className="rounded-card border-2 border-accent bg-tj-navy p-5 text-white md:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">
-          3-year net value · hard savings
-        </p>
-        <p className="text-xs text-white/70">
-          {api.meta.projectName || "Unnamed project"} · {n}{" "}
-          {n === 1 ? "area" : "areas"} ·{" "}
-          <span className="capitalize">{api.meta.scenario}</span> scenario
-        </p>
-      </div>
-      {empty ? (
-        <>
-          <p className="mt-2 font-heading text-5xl font-extrabold text-white/40 md:text-6xl">
-            –
-          </p>
-          <p className="mt-3 text-sm text-white/75">
-            {n === 0
-              ? "Tick at least one area under “What the project covers” to see savings."
-              : "No savings yet: the ticked areas need staff numbers and headcount growth. Fill them in on the left."}
-          </p>
-        </>
-      ) : (
-        <p
-          className={cn(
-            "mt-2 font-heading text-5xl font-extrabold tnum md:text-6xl",
-            negative ? "text-bad" : "text-accent",
-          )}
-        >
-          {fmt.usd(r.netValue3y)}
-        </p>
-      )}
-      {!empty && (
-        <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-          <p className="text-white/70">
-            With revenue upside{" "}
-            <strong
-              className={cn(
-                "tnum",
-                r.netValue3yWithUpside >= 0 ? "text-white" : "text-bad",
-              )}
-            >
-              {fmt.usd(r.netValue3yWithUpside)}
-            </strong>
-          </p>
-          <p className="text-white/70">
-            Capacity freed, not counted{" "}
-            <Tip content="People-time freed beyond the hires the company would have made. Real capacity, but not counted as savings.">
-              <strong className="text-white tnum">
-                {fmt.one(r.capacityNotCounted.people)} FTE ·{" "}
-                {fmt.usd(r.capacityNotCounted.value)}/yr
-              </strong>
-            </Tip>
-          </p>
-        </div>
-      )}
-    </section>
-  );
+const TONE: Record<Tone, string> = {
+  prospect: "border-blue-500 bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100",
+  ae: "border-dashed border-blue-500 bg-card text-blue-900 dark:text-blue-100",
+  public: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100",
+  techjays: "border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-100",
+  assumption: "border-dashed border-orange-400 bg-orange-50 text-orange-900 dark:bg-orange-950/40 dark:text-orange-100",
+  result: "border-tj-navy bg-tj-navy text-white dark:border-white dark:bg-white dark:text-black",
+  final: "border-rose-500 bg-rose-500 text-white",
+  missing: "border-dashed border-ink-muted/50 bg-card text-ink-muted",
+};
+
+export const LEGEND: { tone: Tone; label: string }[] = [
+  { tone: "prospect", label: "Prospect fact (Apollo / Clay / MoltSets)" },
+  { tone: "ae", label: "Entered by the AE" },
+  { tone: "public", label: "Public fact (US government, BLS)" },
+  { tone: "techjays", label: "TechJays fact (published or internal)" },
+  { tone: "assumption", label: "Assumption, to replace" },
+  { tone: "result", label: "Result" },
+];
+
+export const settingTone = (key: SettingKey): Tone => SETTING_KIND[key];
+
+/** Origin of a calculator input → chip colour. */
+export function inputTone(origin: string | null | undefined, value: number | null | undefined): Tone {
+  if (value == null) return "missing";
+  if (origin === "apollo" || origin === "clay" || origin === "moldsets") return "prospect";
+  if (origin === "manual") return "ae";
+  return "assumption";
 }
 
-export function KpiRow({ r }: { r: CalcResult }) {
-  const empty = nothingToCount(r);
-  const items = empty
-    ? ["3-year ROI", "Payback", "Year-1 EBITDA impact", "NPV"].map((label) => ({
-        label,
-        value: "–",
-        bad: false,
-      }))
-    : [
-        {
-          label: "3-year ROI",
-          value: r.roi3y == null ? "–" : fmt.pct(r.roi3y * 100, 0),
-          bad: (r.roi3y ?? 0) < 0,
-        },
-        {
-          label: "Payback",
-          value:
-            r.paybackMonths == null
-              ? "Not within 10 yrs"
-              : `${r.paybackMonths} months`,
-          bad: r.paybackMonths == null,
-        },
-        {
-          label: "Year-1 EBITDA impact",
-          value: fmt.usdShort(r.ebitdaYear1),
-          bad: r.ebitdaYear1 < 0,
-        },
-        { label: "NPV", value: fmt.usdShort(r.npv), bad: r.npv < 0 },
-      ];
+export function Swatch({ tone }: { tone: Tone }) {
+  return <span className={cn("inline-block h-3 w-3 shrink-0 rounded-[3px] border", TONE[tone])} aria-hidden />;
+}
+
+export function Legend() {
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {items.map((k) => (
-        <div key={k.label} className="tile">
-          <p
-            className={cn(
-              "font-heading text-2xl font-extrabold tnum md:text-3xl",
-              k.bad ? "text-bad" : "text-ink",
-            )}
-          >
-            {k.value}
-          </p>
-          <p className="mt-1 text-sm text-ink-muted">{k.label}</p>
-        </div>
+    <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink">
+      {LEGEND.map((l) => (
+        <span key={l.tone} className="inline-flex items-center gap-1.5">
+          <Swatch tone={l.tone} /> {l.label}
+        </span>
       ))}
     </div>
   );
 }
 
-// ---------- 3-year P&L ------------------------------------------------------
-
-export function PnlTable({ r }: { r: CalcResult }) {
-  const money = (v: number, tone?: "dir" | "up") => (
-    <span
-      className={cn(
-        tone === "dir" && (v < 0 ? "text-bad" : v > 0 ? "text-good" : ""),
-        tone === "up" && v > 0 && "text-good",
-      )}
-    >
-      {v === 0 ? "–" : fmt.usd(v)}
+function Chip({ v, label, tone }: { v: ReactNode; label: string; tone: Tone }) {
+  return (
+    <span className={cn("inline-flex min-w-[64px] flex-col items-center rounded-lg border px-2.5 py-1.5 text-center", TONE[tone])}>
+      <span className="font-heading text-base font-extrabold leading-tight tnum">{v}</span>
+      <span className="mt-0.5 text-[10px] leading-tight opacity-80">{label}</span>
     </span>
   );
-  const rows: {
-    label: string;
-    get: (y: CalcResult["pnl"][number]) => React.ReactNode;
-    strong?: boolean;
-    sep?: boolean;
-  }[] = [
-    { label: "Hard savings", get: (y) => money(y.hardSavings) },
-    { label: "TechJays price", get: (y) => money(-y.price) },
-    { label: "Running cost", get: (y) => money(-y.runningCost) },
-    {
-      label: "Net cash flow",
-      get: (y) => money(y.netCashFlow, "dir"),
-      strong: true,
-      sep: true,
-    },
-    { label: "Cumulative", get: (y) => money(y.cumulative, "dir") },
-    {
-      label: "Revenue upside",
-      get: (y) => money(y.revenueUpside, "up"),
-      sep: true,
-    },
-    {
-      label: "Net with upside",
-      get: (y) => money(y.netWithUpside, "dir"),
-      strong: true,
-    },
-  ];
+}
+
+function Op({ children }: { children: ReactNode }) {
+  return <span className="px-0.5 text-base font-semibold text-ink-muted">{children}</span>;
+}
+
+function Chain({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-1.5">{children}</div>;
+}
+
+function Step({ n, title, proof, children }: { n: number | string; title: string; proof?: string; children: ReactNode }) {
   return (
-    <section className="card p-0 md:p-0">
-      <div className="flex items-end justify-between gap-4 p-5 pb-3 md:p-6 md:pb-3">
-        <div>
-          <p className="section-label">3-year P&amp;L</p>
-          <p className="mt-1 text-xs text-ink-muted">
-            Year 1 counts 62.5% of a full year: 3 months build, 3 at half speed,
-            6 at full.
-          </p>
-        </div>
-        <CumulativeChart r={r} />
+    <section className="card">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center self-center rounded-full bg-tj-navy text-xs font-bold text-white dark:bg-white dark:text-black">
+          {n}
+        </span>
+        <h3 className="font-heading text-lg font-extrabold text-ink">{title}</h3>
+        {proof && <span className="text-xs text-ink-muted">proof: {proof}</span>}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-sm">
-          <thead className="sticky top-0 bg-card">
-            <tr className="border-y border-line text-xs text-ink-muted">
-              <th className="px-5 py-2 text-left font-medium md:px-6" />
-              {r.pnl.map((y) => (
-                <th
-                  key={y.year}
-                  className="num px-4 py-2 font-medium last:pr-5 md:last:pr-6"
-                >
-                  Year {y.year}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr
-                key={row.label}
-                className={cn(
-                  "border-b border-line last:border-0",
-                  row.sep && "border-t border-t-line",
-                )}
-              >
-                <td
-                  className={cn(
-                    "px-5 py-2 md:px-6",
-                    row.strong ? "font-semibold text-ink" : "text-ink",
-                  )}
-                >
-                  {row.label}
-                </td>
-                {r.pnl.map((y) => (
-                  <td
-                    key={y.year}
-                    className={cn(
-                      "num px-4 py-2 last:pr-5 md:last:pr-6",
-                      row.strong && "font-semibold",
-                    )}
-                  >
-                    {row.get(y)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <div className="mt-4 space-y-2.5">{children}</div>
     </section>
   );
 }
 
-/** Cumulative cash position by year: black bars, red below zero. */
-function CumulativeChart({ r }: { r: CalcResult }) {
-  const vals = r.pnl.map((y) => y.cumulative);
-  const max = Math.max(...vals.map(Math.abs), 1);
-  const w = 132,
-    h = 48,
-    bw = 22,
-    gap = (w - bw * 4) / 3;
-  const zero = h / 2;
+// ---------- Numbers ------------------------------------------------------------
+
+const k = (v: number) => fmt.usdShort(v).replace("K", "k");
+const pct = (v: number) => {
+  const p = v * 100;
+  return `${Math.abs(p % 1) < 0.05 ? p.toFixed(0) : p.toFixed(1)}%`;
+};
+const hours = (v: number) => `${fmt.int(v)} h`;
+const two = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : "–");
+
+// ---------- Step labels -------------------------------------------------------
+
+const DEPT_NOUN: Record<string, string> = {
+  dept_estimating: "estimators",
+  dept_admin: "admin staff",
+  dept_sales: "sales people",
+  dept_finance: "finance staff",
+  dept_customer_service: "service staff",
+  dept_hr: "HR staff",
+  dept_operations: "operations staff",
+};
+
+const SHARE_NOUN: Record<string, string> = {
+  B1: "time spent quoting",
+  B3: "time on documents",
+  B4: "time coordinating",
+  B5: "time on invoicing",
+  B6: "time on reports",
+  B7: "time in the inbox",
+  B8: "time on HR admin",
+  B9: "time dispatching",
+  B10: "time on site reports",
+};
+
+const STEP_TITLE: Record<string, string> = {
+  B1: "Estimating hours saved",
+  B2: "New revenue from a higher win rate",
+  B3: "Document work saved",
+  B4: "Project coordination hours saved",
+  B5: "Invoicing and AP / AR hours saved",
+  B6: "Management reporting hours saved",
+  B7: "Customer service hours saved",
+  B8: "HR onboarding and admin hours saved",
+  B9: "Dispatch and scheduling hours saved",
+  B10: "Multi-site roll-up hours saved",
+};
+
+const PROOF: Record<string, string> = {
+  B1: "Vortex, Specialty Pipes & Tubes, Cowboy Logistics",
+  B2: "ACCO bidding platform",
+  B3: "ACCO submittals, TechJays deck system",
+};
+
+const CUT_OF: Record<string, SettingKey> = {
+  B1: "cut_estimating",
+  B2: "cut_win_rate",
+  B3: "cut_documents",
+  B4: "cut_default",
+  B5: "cut_default",
+  B6: "cut_reporting",
+  B7: "cut_default",
+  B8: "cut_default",
+  B9: "cut_default",
+  B10: "cut_reporting",
+};
+
+const SHARE_OF: Record<string, SettingKey> = {
+  B1: "share_estimating",
+  B3: "share_proposals",
+  B4: "share_coordination",
+  B5: "share_invoicing",
+  B6: "share_reporting",
+  B7: "share_service_inbox",
+  B8: "share_hr_admin",
+  B9: "share_dispatch",
+  B10: "share_site_rollup",
+};
+
+/** Step numbers: 1 is the staff table, then one per ticked area in B-order. */
+export function stepNumbers(r: CalcResult): Record<string, number> {
+  const out: Record<string, number> = {};
+  r.rows.filter((x) => x.inPitch).forEach((x, i) => (out[x.id] = i + 2));
+  return out;
+}
+
+export const stepTitle = (id: string) => STEP_TITLE[id] ?? id;
+
+// ---------- Steps -------------------------------------------------------------
+
+/** Colour of each department count, keyed by department field. */
+export type StaffTone = Record<string, Tone>;
+
+function AreaStep({ row, r, n, staffTone, scenario }: { row: OutputRow; r: CalcResult; n: number; staffTone: StaffTone; scenario: string }) {
+  const title = `${stepTitle(row.id)} (${row.id})`;
+  const safety = <Chip v={row.safety} label="safety cut" tone="assumption" />;
+  // A low/high scenario scales the TechJays %, so it is no longer the published figure.
+  const aiTone: Tone = scenario === "base" ? settingTone(CUT_OF[row.id]) : "assumption";
+
+  if (row.basis === "missing") {
+    return (
+      <Step n={n} title={title} proof={PROOF[row.id]}>
+        <p className="text-sm text-ink-muted">No {DEPT_NOUN[row.dept] ?? "staff"} count yet. Enter it in step 1 to see this step.</p>
+      </Step>
+    );
+  }
+
+  if (row.kind === "revenue") {
+    return (
+      <Step n={n} title={title} proof={PROOF[row.id]}>
+        <Chain>
+          {row.basis === "discovery" ? (
+            <>
+              <Chip v={fmt.int(row.estimates)} label="bids a year" tone="ae" />
+              <Op>×</Op>
+              <Chip v={k(row.jobValue ?? 0)} label="average job value" tone="ae" />
+              <Op>×</Op>
+              <Chip
+                v={row.winTarget != null ? `+${fmt.one(row.winTarget - (row.winNow ?? 0))} pts` : `${pct(row.ai)} × ${row.safety}`}
+                label={row.winTarget != null ? "win rate gained" : "better win rate × safety cut"}
+                tone={row.winTarget != null ? "ae" : aiTone}
+              />
+            </>
+          ) : (
+            <>
+              <Chip v={fmt.int(row.staff)} label={DEPT_NOUN[row.dept]} tone={staffTone[row.dept] ?? "missing"} />
+              <Op>×</Op>
+              <Chip v={k(row.perPerson)} label="sales per person a year" tone="assumption" />
+              <Op>×</Op>
+              <Chip v={pct(row.bidShare)} label="share won by bidding" tone="assumption" />
+              <Op>×</Op>
+              <Chip v={pct(row.ai)} label="better win rate" tone={aiTone} />
+              <Op>×</Op>
+              {safety}
+            </>
+          )}
+          <Op>=</Op>
+          <Chip v={k(row.newRevenue)} label="new revenue" tone="result" />
+          <Op>→</Op>
+          <Chip v={pct(row.margin)} label="profit margin" tone="assumption" />
+          <Op>=</Op>
+          <Chip v={k(row.profitPerYear)} label="profit a year" tone="final" />
+        </Chain>
+      </Step>
+    );
+  }
+
   return (
-    <svg
-      width={w}
-      height={h}
-      viewBox={`0 0 ${w} ${h}`}
-      aria-label="Cumulative cash flow by year"
-      className="shrink-0"
-    >
-      <line x1={0} x2={w} y1={zero} y2={zero} stroke="rgb(var(--line))" />
-      {vals.map((v, i) => {
-        const bh = (Math.abs(v) / max) * (h / 2 - 2);
-        return (
-          <rect
-            key={i}
-            x={i * (bw + gap)}
-            y={v >= 0 ? zero - bh : zero}
-            width={bw}
-            height={Math.max(bh, 1)}
-            rx={2}
-            fill={v >= 0 ? "rgb(var(--ink))" : "rgb(var(--bad))"}
-          >
-            <title>{`Year ${i}: ${fmt.usd(v)}`}</title>
-          </rect>
-        );
-      })}
-    </svg>
+    <Step n={n} title={title} proof={PROOF[row.id]}>
+      <Chain>
+        {row.basis === "discovery" ? (
+          <>
+            <Chip v={fmt.int(row.estimates)} label="estimates a year" tone="ae" />
+            <Op>×</Op>
+            <Chip v={`${fmt.int(row.minutes)} min`} label="per estimate" tone="ae" />
+            <Op>÷</Op>
+            <Chip v={60} label="minutes an hour" tone="public" />
+          </>
+        ) : (
+          <>
+            <Chip v={fmt.int(row.staff)} label={DEPT_NOUN[row.dept]} tone={staffTone[row.dept] ?? "missing"} />
+            <Op>×</Op>
+            <Chip v={fmt.int(r.hoursYear)} label="work hours a year" tone="public" />
+            <Op>×</Op>
+            <Chip v={pct(row.share)} label={SHARE_NOUN[row.id]} tone={settingTone(SHARE_OF[row.id])} />
+          </>
+        )}
+        <Op>×</Op>
+        <Chip v={pct(row.ai)} label="time cut by AI" tone={aiTone} />
+        <Op>×</Op>
+        {safety}
+        <Op>=</Op>
+        <Chip v={hours(row.hoursSaved)} label="hours saved" tone="result" />
+      </Chain>
+      <Chain>
+        <Chip v={hours(row.hoursSaved)} label="hours saved" tone="result" />
+        <Op>÷</Op>
+        <Chip v={fmt.int(r.hoursYear)} label="hours per person" tone="public" />
+        <Op>=</Op>
+        <Chip v={two(row.people)} label="people" tone="result" />
+        <Op>×</Op>
+        <Chip v={fmt.usd(r.costPerEmployee)} label="cost per employee" tone="public" />
+        <Op>=</Op>
+        <Chip v={k(row.savedPerYear)} label="saved a year" tone="final" />
+      </Chain>
+    </Step>
   );
 }
 
-// ---------- Outputs B1–B10 ----------------------------------------------------
-
-export function OutputsTable({ r }: { r: CalcResult }) {
-  const deptLabel = Object.fromEntries(
-    DEPARTMENTS.map((d) => [d.key, d.label]),
+export function AreaSteps({ r, staffTone, scenario }: { r: CalcResult; staffTone: StaffTone; scenario: string }) {
+  const nums = stepNumbers(r);
+  const on = r.rows.filter((x) => x.inPitch);
+  if (!on.length) {
+    return (
+      <section className="card">
+        <p className="text-sm text-ink-muted">Tick at least one area under “What the project covers” to see how the savings are calculated.</p>
+      </section>
+    );
+  }
+  return (
+    <>
+      {on.map((row) => (
+        <AreaStep key={row.id} row={row} r={r} n={nums[row.id]} staffTone={staffTone} scenario={scenario} />
+      ))}
+    </>
   );
+}
+
+export function PnlStep({ r, n }: { r: CalcResult; n: number }) {
+  const hoursRows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
+  return (
+    <Step n={n} title="Add up the P&L">
+      <Chain>
+        {hoursRows.map((x, i) => (
+          <span key={x.id} className="contents">
+            {i > 0 && <Op>+</Op>}
+            <Chip v={k(x.savedPerYear)} label={x.id} tone="result" />
+          </span>
+        ))}
+        {hoursRows.length > 0 && (
+          <>
+            <Op>=</Op>
+            <Chip v={k(r.costSavings)} label="cost savings" tone="result" />
+            <Op>+</Op>
+          </>
+        )}
+        <Chip v={k(r.profitNewRevenue)} label="profit on new revenue" tone="result" />
+        <Op>=</Op>
+        <Chip v={k(r.annualValue)} label="annual value" tone="result" />
+      </Chain>
+      <Chain>
+        <Chip v={k(r.annualValue)} label="annual value" tone="result" />
+        <Op>×</Op>
+        <Chip v={`${12 - r.monthsToLive} / 12`} label="months live in year 1" tone={settingTone("months_to_live")} />
+        <Op>=</Op>
+        <Chip v={k(r.year1Value)} label="year-1 value" tone="result" />
+        <Op>−</Op>
+        <Chip v={k(r.price)} label="TechJays price" tone="assumption" />
+        <Op>=</Op>
+        <Chip v={k(r.year1Profit)} label="year-1 profit impact" tone="final" />
+      </Chain>
+    </Step>
+  );
+}
+
+export function RoiStep({ r, n }: { r: CalcResult; n: number }) {
+  return (
+    <Step n={n} title="ROI and payback">
+      <Chain>
+        <Chip v={k(r.year1Profit)} label="year-1 profit" tone="result" />
+        <Op>÷</Op>
+        <Chip v={k(r.price)} label="price" tone="assumption" />
+        <Op>=</Op>
+        <Chip v={r.roiYear1 == null ? "–" : `${fmt.one(r.roiYear1)}×`} label="net ROI, year 1" tone="final" />
+      </Chain>
+      <Chain>
+        <Chip v={r.monthsToLive} label="months to go live" tone={settingTone("months_to_live")} />
+        <Op>+</Op>
+        <Chip v={k(r.price)} label="price" tone="assumption" />
+        <Op>÷</Op>
+        <Chip v={k(r.monthlyValue)} label="value per month" tone="result" />
+        <Op>=</Op>
+        <Chip v={r.paybackMonths == null ? "–" : `${fmt.one(r.paybackMonths)} mo`} label="payback" tone="final" />
+      </Chain>
+    </Step>
+  );
+}
+
+export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n: number }) {
+  const bls = Math.abs(r.costPerHour - DEFAULT_SETTINGS.cost_per_hour) < 0.005;
+  return (
+    <Step n={n} title="How cost per employee is calculated">
+      <Chain>
+        <Chip v={`$${r.costPerHour.toFixed(2)}`} label="employer cost per hour" tone="public" />
+        <Op>×</Op>
+        <Chip v={fmt.int(r.hoursYear)} label="hours a year (40 × 52)" tone="public" />
+        <Op>=</Op>
+        <Chip v={fmt.usd(r.costPerEmployee)} label="per employee a year" tone="final" />
+        {bls && (
+          <>
+            <span className="px-2 text-ink-muted">·</span>
+            <Chip v="$32.82" label="wages and salaries" tone="public" />
+            <Op>+</Op>
+            <Chip v="$14.07" label="benefits" tone="public" />
+            <Op>=</Op>
+            <Chip v="$46.89" label="per hour" tone="public" />
+          </>
+        )}
+      </Chain>
+      {bls ? (
+        <p className="text-xs leading-relaxed text-ink-muted">
+          Source: US Bureau of Labor Statistics, June 2026. Average for all US private-sector workers, salary plus benefits (health insurance, paid
+          leave, retirement). It is a government fact, so the AE never needs the prospect&apos;s salaries. It is on the safe side: full-time workers
+          alone cost $54.00 an hour, about $112k a year.
+        </p>
+      ) : (
+        <p className="text-xs text-ink-muted">Cost per hour is set in Settings.</p>
+      )}
+    </Step>
+  );
+}
+
+// ---------- Where each "time saved by AI" % comes from -------------------------
+
+const PCT_SOURCES: { key: SettingKey; usedFor: string; source: string }[] = [
+  { key: "cut_estimating", usedFor: "Estimating (B1)", source: "TechJays CEO Coaching partner page: 70% reduction in overall estimating time" },
+  { key: "cut_win_rate", usedFor: "Win rate (B2)", source: "Same page: 27% improvement in win rates from streamlined, automated estimation" },
+  { key: "cut_reporting", usedFor: "Reporting (B6), site roll-ups (B10)", source: "Same page: about 80% time saved on approvals and reporting functions" },
+  { key: "cut_documents", usedFor: "Documents (B3)", source: "TechJays' own workbook: proposal decks went from 11 hours to 3 hours, so (11 − 3) ÷ 11 = 72.7%" },
+  { key: "cut_default", usedFor: "Coordination, invoicing, service inbox, HR, dispatch (B4, B5, B7, B8, B9)", source: "Our placeholder: no TechJays number exists yet" },
+];
+
+export function PctSources({ settings, company }: { settings: Record<string, number>; company: string }) {
+  const get = (key: SettingKey) => settings[key] ?? DEFAULT_SETTINGS[key];
+  const safety = get("safety_cut");
   return (
     <section className="card p-0 md:p-0">
       <div className="p-5 pb-3 md:p-6 md:pb-3">
-        <p className="section-label">Outputs</p>
-        <p className="mt-1 text-xs text-ink-muted">
-          Rows in the chosen areas count toward the results and are marked in
-          green.
-        </p>
+        <h3 className="font-heading text-lg font-extrabold text-ink">Where each “time saved by AI” % comes from</h3>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="sticky top-0 bg-card">
-            <tr className="border-y border-line text-xs text-ink-muted">
-              <th className="px-5 py-2 text-left font-medium md:px-6">
-                Output
-              </th>
-              <th className="num px-3 py-2 font-medium">Hours freed</th>
-              <th className="num px-3 py-2 font-medium">People freed</th>
-              <th className="num px-3 py-2 font-medium">Hires planned</th>
-              <th className="num px-3 py-2 font-medium">Hires avoided</th>
-              <th className="num px-3 py-2 font-medium">Hard $/yr</th>
-              <th className="num px-3 py-2 pr-5 font-medium md:pr-6">
-                Upside $/yr
-              </th>
+        <table className="w-full min-w-[440px] text-sm">
+          <thead>
+            <tr className="border-y border-line text-left text-xs text-ink-muted">
+              <th className="px-5 py-2 font-medium md:px-6">AI time saved</th>
+              <th className="px-2 py-2 font-medium">Used for</th>
+              <th className="px-5 py-2 font-medium md:px-6">Source</th>
             </tr>
           </thead>
           <tbody>
-            {r.rows.map((row) => (
-              <tr
-                key={row.id}
-                className={cn(
-                  "border-b border-line border-l-[3px]",
-                  row.inPitch
-                    ? "border-l-accent"
-                    : "border-l-transparent text-ink-muted",
-                )}
-              >
-                <td className="px-5 py-2 md:px-6">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "w-7 text-xs font-semibold tnum",
-                        row.inPitch ? "text-accent-ink" : "text-ink-muted",
-                      )}
-                    >
-                      {row.id}
-                    </span>
-                    <span className={row.inPitch ? "text-ink" : ""}>
-                      {row.name}
-                    </span>
-                    {row.basis === "assumption" && (
-                      <SourceBadge kind="assumption" className="scale-90" />
+            {PCT_SOURCES.map((p) => {
+              const v = get(p.key);
+              const isDefault = Math.abs(v - DEFAULT_SETTINGS[p.key]) < 0.0005;
+              return (
+                <tr key={p.key} className="border-b border-line align-top">
+                  <td
+                    className={cn(
+                      "px-5 py-2.5 font-heading font-extrabold tnum md:px-6",
+                      settingTone(p.key) === "techjays" ? "text-violet-700 dark:text-violet-300" : "text-orange-600",
                     )}
-                    {row.basis === "missing" && (
-                      <SourceBadge kind="default" className="scale-90" />
-                    )}
-                  </div>
-                  <p className="ml-9 text-[11px] text-ink-muted">
-                    {deptLabel[row.dept]}
-                  </p>
-                </td>
-                <td className="num px-3 py-2">{fmt.int(row.hoursFreed)}</td>
-                <td className="num px-3 py-2">{fmt.one(row.peopleFreed)}</td>
-                <td className="num px-3 py-2">{fmt.one(row.hiresPlanned)}</td>
-                <td className="num px-3 py-2">
-                  {row.inPitch ? fmt.one(row.hiresAvoided) : "–"}
-                </td>
-                <td className="num px-3 py-2">
-                  {row.inPitch && row.hardPerYear
-                    ? fmt.usd(row.hardPerYear)
-                    : "–"}
-                </td>
-                <td
-                  className={cn(
-                    "num px-3 py-2 pr-5 md:pr-6",
-                    row.inPitch && row.upsidePerYear > 0 && "text-good",
-                  )}
-                >
-                  {row.inPitch && row.upsidePerYear
-                    ? fmt.usd(row.upsidePerYear)
-                    : "–"}
-                </td>
-              </tr>
-            ))}
+                  >
+                    {pct(v)}
+                  </td>
+                  <td className="px-2 py-2.5 text-ink">{p.usedFor}</td>
+                  <td className="px-5 py-2.5 text-ink-muted md:px-6">{isDefault ? p.source : "Changed in Settings"}</td>
+                </tr>
+              );
+            })}
           </tbody>
-          <tfoot>
-            <tr className="font-semibold text-ink">
-              <td className="px-5 py-3 md:px-6">Project areas</td>
-              <td className="num px-3 py-3">{fmt.int(r.totals.hoursFreed)}</td>
-              <td className="num px-3 py-3">{fmt.one(r.totals.peopleFreed)}</td>
-              <td className="num px-3 py-3">
-                {fmt.one(r.totals.hiresPlanned)}
-              </td>
-              <td className="num px-3 py-3">
-                {fmt.one(r.totals.hiresAvoided)}
-              </td>
-              <td className="num px-3 py-3">{fmt.usd(r.totals.hardPerYear)}</td>
-              <td className="num px-3 py-3 pr-5 text-good md:pr-6">
-                {fmt.usd(r.totals.upsidePerYear)}
-              </td>
-            </tr>
-          </tfoot>
         </table>
       </div>
+      <p className="p-5 pt-3 text-xs text-ink-muted md:px-6">
+        Each % is multiplied by the {safety} safety cut before use, e.g. estimating {pct(get("cut_estimating"))} × {safety} ={" "}
+        {pct(get("cut_estimating") * safety)} time saved for {company}.
+      </p>
     </section>
   );
 }
 
-// ---------- Assumptions in play ---------------------------------------------
+// ---------- Results -----------------------------------------------------------
 
-/** Every constant the current result leans on, so a guess is never presented as fact. */
-export function AssumptionsUsed({
-  r,
-  settings,
-}: {
-  r: CalcResult;
-  settings: SettingRow[];
-}) {
-  const byKey = Object.fromEntries(settings.map((s) => [s.key, s]));
-  const list = r.usedAssumptions
-    .map((k) => ({ key: k, row: byKey[k] as SettingRow | undefined }))
-    // Keys missing from calculator_settings use built-in defaults: always assumptions.
-    .filter(({ row }) => !row || row.is_assumption);
-  if (!list.length) return null;
+export function ResultCards({ r }: { r: CalcResult }) {
+  const hoursRows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
+  const empty = r.annualValue === 0;
+  const cards: { title: string; value: string; lines: string[]; hot?: boolean }[] = [
+    {
+      title: "Cost savings a year",
+      value: k(r.costSavings),
+      lines: hoursRows.length ? hoursRows.map((x) => `+ ${stepTitle(x.id)} ${k(x.savedPerYear)} (${x.id})`) : ["No hours-saving areas ticked"],
+    },
+    {
+      title: "Annual value",
+      value: k(r.annualValue),
+      lines: [`= Cost savings ${k(r.costSavings)}`, `+ Profit on new revenue ${k(r.profitNewRevenue)}`, `(${k(r.newRevenue)} new revenue)`],
+    },
+    {
+      title: "Year-1 profit impact",
+      value: k(r.year1Profit),
+      hot: true,
+      lines: [
+        `= Annual value ${k(r.annualValue)} × ${12 - r.monthsToLive}/12`,
+        `(first ${r.monthsToLive} months go on building it)`,
+        `− TechJays price ${k(r.price)}`,
+      ],
+    },
+    {
+      title: "Net ROI, year 1",
+      value: r.roiYear1 == null ? "–" : `${fmt.one(r.roiYear1)}×`,
+      lines:
+        r.roiYear1 == null
+          ? ["Enter the TechJays price"]
+          : [`= Year-1 profit ${k(r.year1Profit)}`, `÷ TechJays price ${k(r.price)}`, `Every $1 spent returns $${r.roiYear1.toFixed(2)} extra`],
+    },
+    {
+      title: "Payback",
+      value: r.paybackMonths == null ? "–" : `${fmt.one(r.paybackMonths)} mo`,
+      lines:
+        r.paybackMonths == null
+          ? ["No value yet"]
+          : [`= ${r.monthsToLive} months to go live`, `+ price ${k(r.price)} ÷ value per month`, `(${k(r.annualValue)} ÷ 12 = ${k(r.monthlyValue)} a month)`],
+    },
+  ];
   return (
-    <section className="rounded-card border border-dashed border-assumption/60 bg-card p-5">
-      <div className="flex items-center gap-2">
-        <SourceBadge kind="assumption" />
-        <p className="section-label">Assumptions in this result</p>
-      </div>
-      <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-        {list.map(({ key, row }) => (
-          <li key={key} className="flex justify-between gap-3">
-            <Tip
-              content={
-                row?.source_note ??
-                "Built-in default: add it to calculator_settings to edit it"
-              }
-            >
-              <span className="text-ink-muted underline decoration-dotted decoration-assumption underline-offset-4">
-                {SETTING_LABEL[key] ?? key}
-              </span>
-            </Tip>
-            <span className="text-assumption tnum">
-              {formatSetting(key, row?.value ?? defaultFor(key), row?.unit)}
-            </span>
-          </li>
+    <section>
+      <h2 className="font-heading text-xl font-extrabold text-ink">The results and how each one is calculated</h2>
+      {empty && <p className="mt-1 text-sm text-ink-muted">No value yet: tick at least one area and make sure its staff count is filled in.</p>}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {cards.map((c) => (
+          <div key={c.title} className={cn("rounded-card p-4 text-white", c.hot && !empty ? "bg-rose-500" : "bg-[#141414]")}>
+            <p className={cn("font-heading text-3xl font-extrabold tnum", empty && "text-white/40")}>{empty ? "–" : c.value}</p>
+            <p className="mt-1 text-sm font-semibold">{c.title}</p>
+            {!empty && (
+              <div className="mt-3 space-y-0.5 text-xs text-white/75">
+                {c.lines.map((l) => (
+                  <p key={l}>{l}</p>
+                ))}
+              </div>
+            )}
+          </div>
         ))}
-      </ul>
+      </div>
     </section>
   );
 }
 
-const defaultFor = (key: string) => DEFAULT_SETTINGS[key as SettingKey];
+/** Small print under the results: where every kind of number comes from. */
+export function Footnotes({ r, company, staffLine }: { r: CalcResult; company: string; staffLine: string }) {
+  const notes: [string, string][] = [
+    [staffLine, `Department counts for ${company}: Apollo / Clay / MoltSets, or entered by the AE`],
+    [fmt.usd(r.costPerEmployee), `BLS: $${r.costPerHour.toFixed(2)} per hour × ${fmt.int(r.hoursYear)} hours`],
+    [fmt.int(r.hoursYear), "Standard full-time year: 40 hours × 52 weeks"],
+    ["70%, 27%, 80%, 72.7%", "TechJays published results and internal workbook"],
+    [`${r.monthsToLive} months`, `TechJays: production in under ${r.monthsToLive} months`],
+    [String(r.safety), "Assumption: our safety cut; replace with TechJays' low-high results"],
+    ["Time shares, $1.2M, 50%, 30%", "Assumptions: no fact source yet; replace with the prospect's numbers from the call"],
+    [k(r.price), "TechJays price: the AE enters the real quote"],
+  ];
+  return (
+    <section className="space-y-3">
+      <div className="grid gap-x-8 gap-y-1.5 text-xs text-ink sm:grid-cols-2 xl:grid-cols-3">
+        {notes.map(([a, b]) => (
+          <p key={a}>
+            <strong className="font-semibold">{a}</strong> <span className="text-ink-muted">{b}</span>
+          </p>
+        ))}
+      </div>
+      <p className="text-xs text-ink-muted">Totals use unrounded values, so the parts can differ from the sums by $1k.</p>
+    </section>
+  );
+}
+
+/** "39, 88, 59 …" for the footnotes. */
+export function staffSummary(inputs: Record<string, number | null | undefined>) {
+  const vals = DEPARTMENTS.map((d) => inputs[d.key]).filter((v): v is number => typeof v === "number");
+  return vals.length ? `${vals.slice(0, 3).map((v) => fmt.int(v)).join(", ")}${vals.length > 3 ? " …" : ""}` : "Staff counts";
+}

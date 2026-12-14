@@ -66,7 +66,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
     const { error } = await supabase.from("calculator_sessions").update(patch).eq("id", id);
     if (error && /project_name|areas/.test(error.message)) {
-      return json({ error: "Project name and areas can't be saved yet: run supabase/project-areas.sql in the Supabase SQL editor once." }, 400);
+      return json({ error: "Project name and areas can't be saved yet: run supabase/calculator-v2.sql in the Supabase SQL editor once." }, 400);
     }
     if (error) return json({ error: error.message }, 400);
   } else {
