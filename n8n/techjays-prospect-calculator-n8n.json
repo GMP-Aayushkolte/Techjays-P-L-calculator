@@ -1,5 +1,5 @@
 {
-  "name": "TechJays: Prospect Lookup \u2192 Calculator (all-in-one)",
+  "name": "TechJays: Prospect Lookup → Calculator (all-in-one)",
   "nodes": [
     {
       "parameters": {
@@ -183,7 +183,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Takes Apollo People Match output and finds the employer's domain.\nconst d = $('Detect Input Type').first().json;\n// If the Apollo call failed (bad key, key without master access, plan limit, no credits), n8n passes\n// { error: ... } through because the Apollo node continues on error. Keep the reason so the app shows it\n// instead of a misleading \"No company found\".\nconst raw = $input.first().json;\nconst e = raw.error;\nconst apollo_error = e ? String((e.message || '') + (e.description ? ': ' + e.description : '') || JSON.stringify(e)).slice(0, 300) : null;\nconst p = raw.person || {};\nconst org = p.organization || {};\nconst site = (org.website_url || '').replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0];\nconst domain = (org.primary_domain || site || d.domain || '').toLowerCase() || null;\nconst person = p.id ? {\n  name: p.name || null, title: p.title || null, seniority: p.seniority || null,\n  email: p.email || d.email || null, linkedin_url: p.linkedin_url || d.linkedin_url || null, apollo_id: p.id\n} : null;\nreturn [{ json: { domain: apollo_error ? null : domain, company_name: org.name || null, person, apollo_error } }];"
+        "jsCode": "// Takes Apollo People Match output and finds the employer's domain.\nconst d = $('Detect Input Type').first().json;\n// If the Apollo call failed (bad key, key without master access, plan limit, no credits), n8n passes\n// { error: ... } through because the Apollo node continues on error. Keep the reason so the app shows it\n// instead of a misleading \"No company found\".\nconst raw = $input.first().json;\nconst e = raw.error;\nconst apollo_error = e ? String((e.message || '') + (e.description ? ': ' + e.description : '') || JSON.stringify(e)).slice(0, 300) : null;\nconst p = raw.person || {};\nconst org = p.organization || {};\nconst site = (org.website_url || '').replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0];\nconst domain = (org.primary_domain || site || d.domain || '').toLowerCase() || null;\nconst person = p.id ? {\n  name: p.name || null, title: p.title || null, seniority: p.seniority || null,\n  email: p.email || d.email || null, linkedin_url: p.linkedin_url || d.linkedin_url || null, apollo_id: p.id,\n  headline: p.headline || null, city: p.city || null, state: p.state || null, country: p.country || null,\n  departments: p.departments || []\n} : null;\nreturn [{ json: { domain: apollo_error ? null : domain, company_name: org.name || null, person, apollo_error } }];"
       },
       "id": "f20d4f36-784f-4d3a-8ff1-e41d7648cc22",
       "name": "Employer From Person",
