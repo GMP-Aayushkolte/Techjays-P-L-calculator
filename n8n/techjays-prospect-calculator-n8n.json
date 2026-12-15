@@ -694,7 +694,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        4320,
+        5520,
         360
       ],
       "credentials": {
@@ -717,7 +717,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        4560,
+        5760,
         360
       ],
       "credentials": {
@@ -736,7 +736,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4800,
+        6000,
         360
       ]
     },
@@ -752,7 +752,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        5040,
+        6240,
         360
       ]
     },
@@ -810,6 +810,125 @@
         }
       },
       "notes": "Also updates any open calculator for this company, except fields the AE edited by hand."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "637e4292-02f0-4c0d-a550-a458275c01d9",
+              "leftValue": "={{ (() => { try { const d = $('Apollo Company Enrich').first().json.organization?.departmental_head_count || {}; return Object.values(d).some(v => Number(v) > 0); } catch (e) { return false; } })() }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9fd5133d-1dd5-4b75-8a80-d5b1e9599e3f",
+      "name": "Apollo Has Departments?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4320,
+        540
+      ],
+      "notes": "True: Apollo already split staff by department, keep it. False: count each department with MoltSets."
+    },
+    {
+      "parameters": {
+        "jsCode": "// One MoltSets people search per calculator department. MoltSets reports how many people match,\n// so limit 1 is enough: we only read the total.\n// CHECK the department names on a first run: if a count comes back empty, try the name MoltSets\n// shows in its own people results (e.g. \"Human Resources\" vs \"HR\").\nconst domain = $('Found a Domain?').first().json.domain;\nconst depts = [\n  { field: 'dept_sales',            filter: { department: 'Sales' } },\n  { field: 'dept_finance',          filter: { department: 'Finance' } },\n  { field: 'dept_hr',               filter: { department: 'Human Resources' } },\n  { field: 'dept_operations',       filter: { department: 'Operations' } },\n  { field: 'dept_customer_service', filter: { department: 'Customer Service' } },\n  { field: 'dept_admin',            filter: { department: 'Administrative' } },\n  { field: 'dept_estimating',       filter: { title: ['Estimator', 'Estimating', 'Cost Estimator', 'Quantity Surveyor'] } },\n];\nreturn depts.map(d => ({ json: { field: d.field, body: { company_domain: domain, ...d.filter, limit: 1 } } }));"
+      },
+      "id": "d6731c01-95dd-4935-9cf0-2a07ce689740",
+      "name": "MoltSets Department List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moltsets.com/api/v1/tools/search_people",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "techjays-roi-calculator/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "id": "0fb036b4-128d-43f0-bcdc-906a00df2d8e",
+      "name": "MoltSets Department Count",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4800,
+        700
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_MOLTSETS_CRED_ID",
+          "name": "Moltsets API"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Runs once per department (7 calls, limit 1 each)."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads the total from each department search and turns them into calculator facts.\n// MoltSets puts the count at results.total; a few shapes are checked in case it moves.\nconst list = $('MoltSets Department List').all();\nconst answers = $input.all();\nconst facts = {};\nconst raw = {};\nanswers.forEach((a, i) => {\n  const r = a.json || {};\n  const field = list[i]?.json.field;\n  if (!field) return;\n  raw[field] = r;\n  const total = [r.results?.total, r.total, r.data?.total, r.results?.count, r.count]\n    .find(v => v !== undefined && v !== null && !isNaN(Number(v)));\n  if (total !== undefined && !r.error) facts[field] = Number(total);\n});\n// Nothing usable (bad key, wrong department names, no credits): save nothing rather than zeros.\nconst ok = Object.values(facts).some(v => v > 0);\nreturn [{ json: { raw, facts, ok } }];"
+      },
+      "id": "8c1fd911-4dd4-4079-8f66-491c7515bcea",
+      "name": "Map MoltSets Departments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5040,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select case when $5::boolean then ingest_facts($1::uuid, $2::uuid, 'moldsets', 'departments', $3::jsonb, $4::jsonb) end as snapshot_id",
+        "options": {
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts), $json.ok === true] }}"
+        }
+      },
+      "id": "c1b487a2-4141-4846-8131-418fdaa3cc1b",
+      "name": "Save MoltSets Departments",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        5280,
+        700
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
     }
   ],
   "connections": {
@@ -1112,7 +1231,7 @@
       "main": [
         [
           {
-            "node": "Finish Lookup",
+            "node": "Apollo Has Departments?",
             "type": "main",
             "index": 0
           }
@@ -1168,6 +1287,68 @@
         [
           {
             "node": "Save Clay Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apollo Has Departments?": {
+      "main": [
+        [
+          {
+            "node": "Finish Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MoltSets Department List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MoltSets Department List": {
+      "main": [
+        [
+          {
+            "node": "MoltSets Department Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MoltSets Department Count": {
+      "main": [
+        [
+          {
+            "node": "Map MoltSets Departments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map MoltSets Departments": {
+      "main": [
+        [
+          {
+            "node": "Save MoltSets Departments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save MoltSets Departments": {
+      "main": [
+        [
+          {
+            "node": "Finish Lookup",
             "type": "main",
             "index": 0
           }
