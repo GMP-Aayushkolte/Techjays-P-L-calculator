@@ -41,7 +41,15 @@ export function useCountUp(target: number | null, { first = 900, change = 450 } 
 /** Formats a counting number; `format` gets the in-between values too. */
 export function CountUp({ value, format }: { value: number | null; format: (v: number | null) => string }) {
   const v = useCountUp(value);
-  return <>{format(v)}</>;
+  // The server HTML holds the final value; keep it invisible until the count starts, so it never
+  // flashes the answer, drops to $0, then counts up again.
+  const [ready, setReady] = useState(false);
+  useIsoLayoutEffect(() => setReady(true), []);
+  return (
+    <span className="transition-opacity duration-150" style={{ opacity: ready ? 1 : 0 }}>
+      {format(v)}
+    </span>
+  );
 }
 
 /** A soft highlight behind a value each time it changes (never on first render). */
