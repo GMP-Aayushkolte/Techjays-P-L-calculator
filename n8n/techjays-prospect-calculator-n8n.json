@@ -1,5 +1,5 @@
 {
-  "name": "TechJays: Prospect Lookup \u2192 Calculator (all-in-one)",
+  "name": "TechJays: Prospect Lookup → Calculator (all-in-one)",
   "nodes": [
     {
       "parameters": {
@@ -896,6 +896,205 @@
           "name": "TechJays Postgres"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "e5b4d12c-03b6-4a22-ac76-240f193d2c95",
+              "leftValue": "={{ $('Apollo Company Enrich').isExecuted && !!$('Found a Domain?').first().json.domain }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "496de075-3567-4f32-b0b5-165b23e62a76",
+      "name": "Count Employees?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        6480,
+        1150
+      ],
+      "notes": "Runs after the AE already has the calculator, only when Apollo was called on this lookup."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apollo.io/api/v1/mixed_people/api_search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q_organization_domains_list[]",
+              "value": "={{ $('Found a Domain?').first().json.domain }}"
+            },
+            {
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body || !Array.isArray($response.body.people) || $response.body.people.length < 100 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 500,
+              "requestInterval": 400
+            }
+          }
+        }
+      },
+      "id": "2404ea56-eaaa-4e4d-a08e-ca17dee0d169",
+      "name": "Apollo Employee Pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6720,
+        1150
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_APOLLO_CRED_ID",
+          "name": "Apollo API Key (x-api-key)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Every employee profile Apollo has for the domain, 100 a page. Apollo stops at 500 pages (50,000 people). One call every 0.4 s, so the largest companies take about 3.5 minutes. CHECK on the first run: Apollo's API people search is mixed_people/api_search; if your plan uses mixed_people/search, change the URL."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Every Apollo profile page -> one count per job title.\n// Titles are lower-cased and trimmed so \"CFO\" and \"cfo \" are classified once.\nconst pages = $input.all().map(i => i.json);\nconst failed = pages.find(p => p.error || (!Array.isArray(p.people) && !Array.isArray(p.contacts)));\nconst people = pages.flatMap(p => [...(p.people || []), ...(p.contacts || [])]);\nconst titles = {};\nlet noTitle = 0;\nfor (const person of people) {\n  const t = String(person.title || '').trim().toLowerCase().replace(/\\s+/g, ' ');\n  if (!t) { noTitle++; continue; }\n  titles[t] = (titles[t] || 0) + 1;\n}\nconst apolloTotal = Number(pages[0]?.total_entries ?? pages[0]?.pagination?.total_entries ?? people.length);\n// Nothing to classify (bad endpoint, no credits, no profiles): stop here and change nothing.\nif (!Object.keys(titles).length) return [];\n\n// OpenAI gets the distinct titles in batches; most companies repeat the same few hundred titles.\nconst BATCH = 250;\nconst list = Object.keys(titles).sort((a, b) => titles[b] - titles[a]);\nconst out = [];\nfor (let i = 0; i < list.length; i += BATCH) {\n  out.push({ json: { batch: list.slice(i, i + BATCH), titles, profiles: people.length, no_title: noTitle,\n                     apollo_total: apolloTotal, pages: pages.length, partial: !!failed } });\n}\nreturn out;"
+      },
+      "id": "0531866a-d12f-42f6-a6c0-80801e297fc3",
+      "name": "Collect Job Titles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6960,
+        1150
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"gpt-4o-mini\", temperature: 0, response_format: { type: \"json_object\" }, messages: [ { role: \"system\", content: \"You sort job titles into company departments for a staffing model. For each title answer exactly one code: s = sales or business development (incl. account managers, bid/tender managers), e = estimating (estimators, cost estimators, quantity surveyors, pricing/quoting analysts), a = admin or project coordination (administrative assistants, office staff, project coordinators, project administrators), f = finance or accounting (incl. AP/AR, payroll, controllers, CFO), c = customer service or support, h = HR, recruiting, people and talent, o = operations (production, manufacturing, supply chain, logistics, field service, plant, warehouse, quality), x = anything else (engineering, IT, marketing, R&D, legal, executives without a function, unclear). Answer JSON {\\\"labels\\\": [...]} with one code per title, in the same order, same count.\" }, { role: \"user\", content: JSON.stringify($json.batch.map((t, i) => (i + 1) + \". \" + t)) } ] }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 3,
+              "batchInterval": 1000
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "cc2b44b2-348f-4256-985a-1c80199756ea",
+      "name": "OpenAI Sort Titles",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7200,
+        1150
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_OPENAI_CRED_ID",
+          "name": "OpenAI account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "One call per 250 distinct job titles. Uses gpt-4o-mini: change the model in the body if you prefer another."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Labels from OpenAI -> staff per calculator department.\nconst batches = $('Collect Job Titles').all().map(i => i.json);\nconst answers = $input.all().map(i => i.json);\nconst first = batches[0];\nconst FIELD = { s: 'dept_sales', e: 'dept_estimating', a: 'dept_admin', f: 'dept_finance',\n                c: 'dept_customer_service', h: 'dept_hr', o: 'dept_operations' };\nconst facts = {};\nconst top = {};\nlet classified = 0, other = 0, skipped = 0;\nbatches.forEach((b, i) => {\n  let labels = [];\n  try { labels = JSON.parse(answers[i]?.choices?.[0]?.message?.content || '{}').labels || []; } catch (e) {}\n  // A batch that came back the wrong length cannot be matched title by title: leave it out.\n  if (labels.length !== b.batch.length) { skipped += b.batch.length; return; }\n  b.batch.forEach((title, j) => {\n    const n = first.titles[title];\n    const field = FIELD[String(labels[j]).trim().toLowerCase()];\n    if (!field) { other += n; return; }\n    classified += n;\n    facts[field] = (facts[field] || 0) + n;\n    (top[field] = top[field] || []).push([title, n]);\n  });\n});\nObject.keys(top).forEach(k => (top[k] = top[k].sort((a, b) => b[1] - a[1]).slice(0, 15)));\nconst raw = { method: 'apollo people search + OpenAI title classification', apollo_total_entries: first.apollo_total,\n              profiles_read: first.profiles, pages: first.pages, partial: first.partial, no_title: first.no_title,\n              in_departments: classified, other_functions: other, unclassified_titles: skipped, counts: facts, top_titles: top };\nreturn [{ json: { raw, facts, ok: Object.values(facts).some(v => v > 0) } }];"
+      },
+      "id": "c3d53b28-c19e-4f53-91c2-e41e5757896c",
+      "name": "Count Staff per Department",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7440,
+        1150
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select case when $4::boolean then ingest_facts($1::uuid, $2::uuid, 'apollo', 'people/departments', $3::jsonb, $5::jsonb) end as snapshot_id",
+        "options": {
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), $json.ok === true, JSON.stringify($json.facts)] }}"
+        }
+      },
+      "id": "c5ad5e40-520e-46ff-bf0f-8313158153b4",
+      "name": "Save Staff per Department",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        7680,
+        1150
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select refresh_open_sessions($1::uuid) as calculators_updated",
+        "options": {
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id] }}"
+        }
+      },
+      "id": "6c370cd8-6e58-436a-9408-fb189257756f",
+      "name": "Update Open Calculators",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        7920,
+        1150
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      },
+      "notes": "Puts the new counts into the AE's open calculator. Numbers the AE typed in are kept."
     }
   ],
   "connections": {
@@ -1298,6 +1497,83 @@
         [
           {
             "node": "Finish Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond: Calculator Ready": {
+      "main": [
+        [
+          {
+            "node": "Count Employees?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count Employees?": {
+      "main": [
+        [
+          {
+            "node": "Apollo Employee Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apollo Employee Pages": {
+      "main": [
+        [
+          {
+            "node": "Collect Job Titles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Job Titles": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Sort Titles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Sort Titles": {
+      "main": [
+        [
+          {
+            "node": "Count Staff per Department",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count Staff per Department": {
+      "main": [
+        [
+          {
+            "node": "Save Staff per Department",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Staff per Department": {
+      "main": [
+        [
+          {
+            "node": "Update Open Calculators",
             "type": "main",
             "index": 0
           }

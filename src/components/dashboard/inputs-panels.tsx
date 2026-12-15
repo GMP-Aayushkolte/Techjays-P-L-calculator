@@ -187,7 +187,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
     <section className="card p-0 md:p-0">
       <div className="p-5 pb-3">
         <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Staff per department</h3>
-        <p className="mt-0.5 text-xs text-ink-muted">From the company lookup: real department counts, no guessed percentages</p>
+        <p className="mt-0.5 text-xs text-ink-muted">From the company lookup: Apollo employee profiles, sorted into departments by job title</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] text-[13px]">
@@ -246,7 +246,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
         </table>
       </div>
       <p className="px-5 pb-4 pt-1 text-[11px] text-ink-muted">
-        Estimating staff is not in the company data: the AE enters it. Click any staff number to change it.
+        Counts are people with an Apollo profile, so they can be lower than total employees. They fill in a few minutes after the lookup: reload to see them. Click any staff number to change it.
       </p>
     </section>
   );
