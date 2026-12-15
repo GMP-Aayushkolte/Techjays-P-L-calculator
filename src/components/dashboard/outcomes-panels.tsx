@@ -35,6 +35,9 @@ export const SETTING_LABEL: Record<string, string> = {
   cost_per_hire: "Cost per hire (no longer used)",
   running_cost_pct: "Running cost a year (licence, support, hosting), % of price",
   internal_hours: "Prospect's team time to set it up",
+  price_base: "Suggested price: base, for a small company",
+  price_base_employees: "Suggested price: company size the base covers",
+  price_size_exponent: "Suggested price: growth with headcount (0.5 = square root)",
   discount_rate: "Discount rate (no longer used)",
 };
 
@@ -44,6 +47,9 @@ export function formatSetting(key: string, value: number, unit?: string | null) 
   if (unit === "h/yr" || key === "productive_hours" || key === "work_hours_year" || key === "internal_hours") return `${fmt.int(value)} h`;
   if (key === "months_to_live") return `${value} months`;
   if (key === "roi_flag") return `${value}×`;
+  if (key === "price_base") return fmt.usd(value);
+  if (key === "price_base_employees") return `${fmt.int(value)} employees`;
+  if (key === "price_size_exponent") return `^ ${value}`;
   if (key === "cap_upside_ratio") return `${value}× cost savings`;
   if (key === "safety_cut" || key.startsWith("scenario_")) return `× ${value}`;
   return fmt.pct(value * 100, (value * 100) % 1 === 0 ? 0 : 1);
@@ -684,7 +690,7 @@ export function CostStep({ r, n }: { r: CalcResult; n: number }) {
         <Line op="×" label="Cost per hour" note="salary plus benefits">
           <Chip v={`$${r.costPerHour.toFixed(2)}`} label="cost per hour" tone={e.tone("cost_per_hour")} edit={e.setting("cost_per_hour", r.costPerHour, "usd")} cell />
         </Line>
-        <Line op="+" label="TechJays price">
+        <Line op="+" label="TechJays price" note={<PriceHint r={r} />}>
           <Chip v={k(r.price)} label="TechJays price" tone="assumption" edit={e.price(r.price)} cell />
         </Line>
         <Line op="=" label="One-time cost" kind="sub" note={`${k(teamCost)} team time + ${k(r.price)} price`}>
@@ -701,6 +707,26 @@ export function CostStep({ r, n }: { r: CalcResult; n: number }) {
         </Line>
       </Ledger>
     </Step>
+  );
+}
+
+/** Under the price: what fits a company this size, with a one-click switch in the calculator. */
+function PriceHint({ r }: { r: CalcResult }) {
+  const ed = useContext(EditContext);
+  if (r.suggestedPrice == null || r.employees == null) return null;
+  const same = Math.abs(r.suggestedPrice - r.price) < 1;
+  return (
+    <span className={cn(!same && r.price < r.suggestedPrice * 0.75 && "text-orange-700 dark:text-orange-400")}>
+      {same ? "Fits" : "Suggested"} for {fmt.int(r.employees)} employees{same ? "" : `: ${k(r.suggestedPrice)}`}
+      {!same && ed && (
+        <>
+          {" · "}
+          <button type="button" onClick={() => ed.setPrice(r.suggestedPrice!)} className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            Use it
+          </button>
+        </>
+      )}
+    </span>
   );
 }
 

@@ -71,6 +71,11 @@ export const DEFAULT_SETTINGS = {
   // Full cost: yearly running cost as a share of the price, and the prospect's team time to set it up.
   running_cost_pct: 0.2,
   internal_hours: 200,
+  // Suggested price: price_base for a company of price_base_employees, growing with the square root
+  // of headcount (10× the staff → about 3.2× the price), so large enterprises get a price that fits.
+  price_base: 200_000,
+  price_base_employees: 1000,
+  price_size_exponent: 0.5,
   // No longer used by the maths; kept so older saved settings still load.
   productive_hours: 1800,
   cost_per_hire: 5475,
@@ -109,6 +114,9 @@ export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumptio
   cost_per_hire: "assumption",
   running_cost_pct: "assumption",
   internal_hours: "assumption",
+  price_base: "assumption",
+  price_base_employees: "assumption",
+  price_size_exponent: "assumption",
   discount_rate: "assumption",
 };
 
@@ -263,6 +271,23 @@ export interface CalcResult {
   caps: CapNote[];
   /** Warnings for the AE: the result would not survive a CFO's first question. */
   flags: string[];
+  /** Price that fits the company's size (see suggestedPrice), or null with no headcount. */
+  suggestedPrice: number | null;
+  /** Employees the suggestion is based on. */
+  employees: number | null;
+}
+
+/**
+ * A price that fits the company's size: price_base up to price_base_employees, then growing with
+ * headcount ^ price_size_exponent. Rounded to $50k (to $100k from $1M). Null without a headcount.
+ */
+export function suggestedPrice(employees: number | null | undefined, s: Settings): number | null {
+  if (employees == null || !Number.isFinite(employees) || employees <= 0) return null;
+  const base = Math.max(0, s.price_base);
+  const factor = Math.max(1, Math.pow(employees / Math.max(1, s.price_base_employees), Math.max(0, s.price_size_exponent)));
+  const raw = base * factor;
+  const step = raw >= 1e6 ? 100_000 : 50_000;
+  return Math.max(step, Math.round(raw / step) * step);
 }
 
 export interface YearLine {
@@ -422,6 +447,17 @@ export function calculate(p: CalcParams): CalcResult {
   }
   const threeYearValue = years.reduce((a, y) => a + y.value, 0);
   const threeYearCost = years.reduce((a, y) => a + y.cost, 0);
+  const deptSum = Object.entries(inputs)
+    .filter(([k, v]) => k.startsWith("dept_") && has(v))
+    .reduce((a, [, v]) => a + (v as number), 0);
+  const employees = has(inputs.total_employees) ? inputs.total_employees : deptSum > 0 ? deptSum : null;
+  const suggested = suggestedPrice(employees, s);
+  if (suggested != null && price < suggested * 0.75) {
+    used.add("price_base");
+    flags.push(
+      `The price (${usdShort(price)}) is low for a company of ${fmt0(employees!)} people; ${usdShort(suggested)} fits its size. A CXO compares the price with the size of the result: use the suggested price in step 3, or confirm the price with TechJays.`,
+    );
+  }
   if (roiYear1 != null && roiYear1 > s.roi_flag) {
     used.add("roi_flag");
     flags.push(
@@ -461,12 +497,15 @@ export function calculate(p: CalcParams): CalcResult {
     usedSettings: Array.from(used),
     caps,
     flags,
+    suggestedPrice: suggested,
+    employees,
   };
 }
 
 const fmt0 = (v: number) => Math.round(v).toLocaleString("en-US");
 function usdShort(v: number) {
   const a = Math.abs(v);
+  if (a >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
   if (a >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
   if (a >= 1e3) return `$${Math.round(v / 1e3)}k`;
   return `$${Math.round(v)}`;

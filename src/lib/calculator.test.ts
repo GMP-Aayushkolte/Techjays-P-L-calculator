@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculate, calculateRange, DEFAULT_SETTINGS, resolveSettings, type Inputs } from "./calculator";
+import { calculate, calculateRange, DEFAULT_SETTINGS, resolveSettings, suggestedPrice, type Inputs } from "./calculator";
 
 const s = { ...DEFAULT_SETTINGS };
 
@@ -141,7 +141,7 @@ describe("credibility caps", () => {
   it("flags a year-1 ROI above 20×", () => {
     const r = calculate({ ...base, price: 50_000 });
     expect(r.roiYear1!).toBeGreaterThan(20);
-    expect(r.flags.length).toBe(1);
+    expect(r.flags.some((f) => f.startsWith("Year-1 ROI is"))).toBe(true);
   });
 
   it("range: conservative < expected < upside, conservative has no new revenue", () => {
@@ -176,5 +176,24 @@ describe("full cost and 3 years", () => {
   it("never pays back when running cost eats the value", () => {
     const x = calculate({ ...base, inputs: { dept_estimating: 1 }, areas: ["B1"] });
     expect(x.paybackMonths).toBeNull();
+  });
+});
+
+describe("suggested price", () => {
+  const s = { ...DEFAULT_SETTINGS };
+  it("keeps the base price for small companies and grows with the square root of headcount", () => {
+    expect(suggestedPrice(null, s)).toBeNull();
+    expect(suggestedPrice(200, s)).toBe(200_000);
+    expect(suggestedPrice(1000, s)).toBe(200_000);
+    expect(suggestedPrice(10_000, s)).toBe(650_000); // 632k, rounded to $50k
+    expect(suggestedPrice(310_000, s)).toBe(3_500_000); // 3.52M, rounded to $100k
+  });
+  it("flags a price far below what fits the company, and not one that fits", () => {
+    const inputs = { total_employees: 310_000, dept_admin: 88 };
+    const low = calculate({ inputs, settings: s, areas: ["B5"], scenario: "base", price: 200_000 });
+    expect(low.suggestedPrice).toBe(3_500_000);
+    expect(low.flags.some((f) => f.includes("is low for a company"))).toBe(true);
+    const fits = calculate({ inputs, settings: s, areas: ["B5"], scenario: "base", price: 3_500_000 });
+    expect(fits.flags.some((f) => f.includes("is low for a company"))).toBe(false);
   });
 });
