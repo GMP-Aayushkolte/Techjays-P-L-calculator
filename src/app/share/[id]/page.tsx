@@ -17,7 +17,6 @@ import {
   Percent,
   Receipt,
   Rocket,
-  Search,
   ShieldCheck,
   Sparkles,
   Target,
@@ -403,9 +402,9 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         </div>
       </Slide>
 
-      {/* Slide 6: next steps, as the deck's closing slide */}
+      {/* Slide 6: where to start, from the calculator's two biggest areas */}
       <section className="print-break avoid-break grid gap-4 overflow-hidden rounded-[28px] bg-deck-slide lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] print:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-        <div className="flex flex-col justify-between gap-8 p-8 md:p-10">
+        <div className="flex flex-col justify-center p-8 md:p-10">
           <div>
             <h2 className="text-[2rem] font-bold leading-[1.1] tracking-[-0.02em] text-deck-ink md:text-[2.6rem]">
               Where should AI create
@@ -416,45 +415,38 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
               {firstTwo.every((x) => x.kind === "hours") ? "cost savings" : "areas"}, worth {money(firstTwo.reduce((a, x) => a + x.counted, 0))} a year.
             </p>
           </div>
-          <dl className="grid grid-cols-[auto_auto_1fr] gap-x-3 gap-y-1.5 text-[15px]">
-            <dt className="font-semibold text-deck-ink">Mail</dt>
-            <dd>:</dd>
-            <dd className="text-deck-ink">info@techjays.com</dd>
-            <dt className="font-semibold text-deck-ink">Office</dt>
-            <dd>:</dd>
-            <dd className="text-deck-ink">California, USA</dd>
-            <dt className="font-semibold text-deck-ink">Web</dt>
-            <dd>:</dd>
-            <dd>
-              <a href="https://www.techjays.com" className="text-deck-bright hover:underline">www.techjays.com</a>
-            </dd>
-          </dl>
         </div>
         <div className="relative overflow-hidden bg-deck-purple p-6 md:rounded-tl-[44px] md:p-8">
           <Ring className="-right-10 -top-20 h-72 w-72" />
           <div className="relative">
-            <div className="mx-auto hidden max-w-[80%] grid-cols-3 items-center sm:grid print:grid">
-              {[0, 1, 2].map((i) => (
+            <div
+              className="mx-auto hidden max-w-[80%] items-center sm:grid print:grid"
+              style={{ gridTemplateColumns: `repeat(${firstTwo.length + 1}, minmax(0, 1fr))` }}
+            >
+              {Array.from({ length: firstTwo.length + 1 }, (_, i) => (
                 <div key={i} className="relative flex justify-center">
-                  {i < 2 && <span className="absolute left-1/2 top-1/2 h-px w-full bg-white/80" aria-hidden />}
+                  {i < firstTwo.length && <span className="absolute left-1/2 top-1/2 h-px w-full bg-white/80" aria-hidden />}
                   <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#9B7FD9]">
                     <Check className="h-5 w-5" strokeWidth={2.5} />
                   </span>
                 </div>
               ))}
             </div>
-            <ol className="mt-5 grid gap-3 sm:grid-cols-3 print:grid-cols-3">
-              <NextStep icon={Search} title="Confirm the numbers">
-                A 30-minute working session to replace any estimate with {company}&apos;s own figures.
-              </NextStep>
-              <NextStep icon={BarChart3} title="Prioritize impact">
-                The two biggest areas first: {money(firstTwo.reduce((a, x) => a + x.counted, 0))} of value a year.
-              </NextStep>
+            <ol className={cn("mt-5 grid gap-3", firstTwo.length === 1 ? "sm:grid-cols-2 print:grid-cols-2" : "sm:grid-cols-3 print:grid-cols-3")}>
+              {firstTwo.map((x, i) => (
+                <NextStep key={x.id} icon={AREA_ICON[x.id] ?? Sparkles} title={`${i === 0 ? "Start" : "Then"}: ${nameOf(x.id)}`}>
+                  {money(x.counted)} a year
+                  {x.kind === "hours" ? `, ${intl(x.hoursSaved * x.capFactor)} hours given back` : " in profit on new revenue"}.
+                </NextStep>
+              ))}
               <NextStep icon={Rocket} title={`Live in ${r.monthsToLive} months`}>
-                Value starts in month {r.monthsToLive + 1}; repaid by month {Math.ceil(r.paybackMonths ?? 12)}.
+                Value starts in month {r.monthsToLive + 1}
+                {r.paybackMonths != null ? `; paid back by month ${Math.ceil(r.paybackMonths)}` : ""}.
               </NextStep>
             </ol>
-            <p className="mt-6 text-center text-2xl font-bold text-white md:text-3xl">Let&apos;s Reimagine Together</p>
+            <p className="mt-6 text-center text-2xl font-bold text-white md:text-3xl">
+              {money(firstTwo.reduce((a, x) => a + x.counted, 0))} a year from the first {firstTwo.length === 1 ? "area" : "two areas"}
+            </p>
           </div>
         </div>
       </section>
@@ -514,7 +506,6 @@ function Shell({ company, date, children }: { company: string; date: string; chi
       <footer>
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-deck-ink/60 md:px-8">
           <span>Prepared by TechJays for {company} · Confidential · Estimates, not a guarantee of results</span>
-          <a href="https://www.techjays.com" className="font-medium text-deck-bright hover:underline">www.techjays.com</a>
         </div>
       </footer>
     </div>
