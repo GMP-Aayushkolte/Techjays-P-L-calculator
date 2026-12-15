@@ -39,7 +39,7 @@ type LookupResponse =
   | { status: "error"; kind?: string; message: string; cached?: { session_id: string; company_name: string } | null };
 
 const STATUS_STYLE: Record<string, string> = {
-  done: "bg-accent text-white",
+  done: "bg-accent text-on-accent",
   partial: "bg-accent/20 text-accent-ink",
   needs_choice: "bg-lilac text-tj-navy dark:text-white",
   pending: "bg-line text-ink-muted",

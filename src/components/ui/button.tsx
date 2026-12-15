@@ -3,13 +3,13 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-// Deck blue is the only primary action colour. Every button lifts on hover and presses in on click.
+// TechJays ink (the logo colour) is the only primary action colour. Every button lifts on hover and presses in on click.
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-btn text-sm font-medium transition duration-200 ease-brand active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        primary: "bg-accent text-white font-semibold shadow-[0_6px_18px_rgb(36_64_216/0.28)] hover:-translate-y-px hover:bg-accent/90 hover:shadow-[0_10px_24px_rgb(36_64_216/0.34)] motion-reduce:hover:translate-y-0",
+        primary: "bg-accent text-on-accent font-semibold shadow-[0_6px_18px_rgb(0_0_0/0.18)] hover:-translate-y-px hover:bg-accent/90 hover:shadow-[0_10px_24px_rgb(0_0_0/0.22)] motion-reduce:hover:translate-y-0",
         outline: "border border-line bg-card text-ink hover:-translate-y-px hover:border-accent/50 hover:text-accent-ink motion-reduce:hover:translate-y-0",
         ghost: "text-ink-muted hover:bg-line/60 hover:text-ink",
         // Quiet secondary action in the header.

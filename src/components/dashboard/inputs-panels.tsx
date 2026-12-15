@@ -158,7 +158,7 @@ function annualise(pct: number | null | undefined, months: number): number | nul
   return (Math.pow(1 + pct / 100, 12 / months) - 1) * 100;
 }
 
-/** Tiny trend: 24 → 12 → 6 months (annualised), in TechJays blue. */
+/** Tiny trend: 24 → 12 → 6 months (annualised), in the accent colour. */
 function GrowthTrend({ points }: { points: (number | null)[] }) {
   const vals = points.filter((p): p is number => p != null);
   if (vals.length < 2) return null;

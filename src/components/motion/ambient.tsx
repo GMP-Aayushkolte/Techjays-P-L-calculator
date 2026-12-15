@@ -1,5 +1,5 @@
 /**
- * Slow background depth in TechJays colours: two soft blue and lilac glows that drift over
+ * Slow background depth in TechJays colours: two soft neutral glows that drift over
  * 40 seconds and a faint grid that fades out below the header. Transform and opacity only,
  * behind everything, and still for reduced motion (globals.css, "Ambient").
  */

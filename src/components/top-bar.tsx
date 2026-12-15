@@ -41,7 +41,8 @@ export function TopBar({ last }: { last: LastLookup | null }) {
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3.5 md:px-8 md:py-4">
         <Link href="/" className="group flex min-w-0 items-center gap-4" aria-label="ValueSight home">
           <span className="shrink-0">
-            <TechJaysLogo variant="dark" className="h-7 transition-transform duration-300 ease-brand group-hover:scale-[1.03] dark:brightness-0 dark:invert" />
+            <TechJaysLogo variant="black" className="h-7 transition-transform duration-300 ease-brand group-hover:scale-[1.03] dark:hidden" />
+            <TechJaysLogo variant="white" className="hidden h-7 transition-transform duration-300 ease-brand group-hover:scale-[1.03] dark:block" />
             <span className="mt-0.5 hidden pl-[38px] text-[9.5px] font-medium text-ink-muted sm:block">The AI Reimagination Company</span>
           </span>
           <span className="hidden h-9 w-px bg-line sm:block" aria-hidden />

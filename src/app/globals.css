@@ -3,45 +3,51 @@
 @tailwind utilities;
 
 /*
-  TechJays brand tokens, from the TechJays corporate deck: deck blue for the one primary action
-  and highlights, deep TechJays navy for hero tiles, lavender-white canvas, soft blue tiles.
+  TechJays brand tokens, from the official logo and techjays.com: logo black and the site's
+  ink (#191A42) for the primary action and highlights, neutral greys for tiles and lines.
   Stored as "R G B" so Tailwind can apply opacity (bg-accent/15).
-  --tj-navy #1B2A8A   --accent #2440D8   --bg #F8F9FF   --tile #ECF0FE   --line #E4E6F2
+  --tj-navy #121212   --accent #191A42   --bg #FAFAFA   --tile #F0F0F0   --line #E4E4E7
 */
 :root {
-  --tj-navy: 27 42 138;
+  --tj-navy: 18 18 18;
   --tj-white: 255 255 255;
-  --accent: 36 64 216;
-  --accent-ink: 36 64 216;
-  --bg: 248 249 255;
+  --accent: 25 26 66;
+  --accent-ink: 25 26 66;
+  --on-accent: 255 255 255;
+  --hero-from: 39 42 48;
+  --hero-to: 10 10 12;
+  --bg: 250 250 250;
   --card: 255 255 255;
-  --tile: 236 240 254;
-  --ink: 11 11 18;
-  --ink-muted: 88 90 110;
-  --line: 228 230 242;
+  --tile: 240 240 240;
+  --ink: 18 18 18;
+  --ink-muted: 107 114 128;
+  --line: 228 228 231;
   --good: 22 140 80;
   --bad: 214 69 69;
   --assumption: 191 115 10;
-  --lilac: 230 226 251;
+  --lilac: 232 232 236;
 
   /* Kept for older components that still reference the gradient. */
-  --drg-grad-start: #2440D8;
-  --drg-grad-end: #C384E2;
+  --drg-grad-start: #191A42;
+  --drg-grad-end: #3A3A3A;
 }
 
-/* Dark theme: deep navy canvas, a lighter deck blue so it reads on dark. */
+/* Dark theme: charcoal canvas, the logo's white as the accent. */
 .dark {
-  --tj-navy: 36 64 216;
-  --accent: 110 132 255;
-  --accent-ink: 150 168 255;
-  --bg: 11 12 26;
-  --card: 21 23 42;
-  --tile: 30 33 58;
-  --ink: 240 241 250;
-  --ink-muted: 160 164 190;
-  --line: 44 47 74;
+  --tj-navy: 240 240 240;
+  --accent: 240 240 242;
+  --accent-ink: 230 230 235;
+  --on-accent: 18 18 18;
+  --hero-from: 58 60 70;
+  --hero-to: 30 31 36;
+  --bg: 14 14 16;
+  --card: 26 27 31;
+  --tile: 36 37 42;
+  --ink: 242 242 244;
+  --ink-muted: 160 162 172;
+  --line: 50 52 58;
   --good: 70 200 130;
-  --lilac: 44 40 80;
+  --lilac: 48 50 58;
 }
 
 /* CXO summary in the TechJays deck style: light only, deck blue as the accent,
@@ -57,6 +63,7 @@
   --line: 228 230 242;
   --accent: 36 64 216;
   --accent-ink: 36 64 216;
+  --on-accent: 255 255 255;
   --good: 36 64 216;
   color-scheme: light;
 }
@@ -126,20 +133,20 @@ body { font-feature-settings: "cv11"; }
   position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
   cursor: pointer;
   background:
-    radial-gradient(900px 500px at 85% 10%, rgb(195 132 226 / 0.22), transparent 70%),
-    radial-gradient(900px 600px at 10% 90%, rgb(36 64 216 / 0.12), transparent 70%),
+    radial-gradient(900px 500px at 85% 10%, rgb(25 26 66 / 0.06), transparent 70%),
+    radial-gradient(900px 600px at 10% 90%, rgb(0 0 0 / 0.05), transparent 70%),
     rgb(var(--bg));
   animation: intro-out 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.85s both;
 }
 html[data-intro="skip"] .brand-intro { display: none; }
 .brand-intro-leave { animation: intro-out 0.25s ease-out both !important; }
 .intro-mark path {
-  fill: rgb(var(--tj-navy)); fill-opacity: 0;
-  stroke: rgb(var(--accent)); stroke-width: 1.4; stroke-dasharray: 1; stroke-dashoffset: 1;
+  fill: #000; fill-opacity: 0;
+  stroke: #000; stroke-width: 1.4; stroke-dasharray: 1; stroke-dashoffset: 1;
   animation: intro-draw 0.75s cubic-bezier(0.65, 0, 0.35, 1) both, intro-fill 0.4s ease-out 0.55s both;
 }
-.intro-word path { fill: rgb(var(--tj-navy)); opacity: 0; animation: intro-letter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.dark .intro-mark path, .dark .intro-word path { fill: rgb(var(--ink)); }
+.intro-word path { fill: #000; opacity: 0; animation: intro-letter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.dark .intro-mark path, .dark .intro-word path { fill: #fff; stroke: #fff; }
 .intro-sweep {
   position: absolute; inset: -20% -10%; pointer-events: none; mix-blend-mode: soft-light;
   background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.9) 50%, transparent 65%);
@@ -163,13 +170,13 @@ html[data-intro="skip"] .brand-intro { display: none; }
 /* ---------- Ambient (components/motion/ambient.tsx) ---------- */
 .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .ambient-glow { position: absolute; border-radius: 9999px; filter: blur(80px); will-change: transform; }
-.ambient-glow-a { width: 46vw; height: 46vw; top: -18vw; right: -10vw; background: rgb(195 132 226 / 0.20); animation: drift-a 40s ease-in-out infinite alternate; }
-.ambient-glow-b { width: 40vw; height: 40vw; bottom: -20vw; left: -12vw; background: rgb(36 64 216 / 0.12); animation: drift-b 46s ease-in-out infinite alternate; }
-.dark .ambient-glow-a { background: rgb(150 90 230 / 0.16); }
-.dark .ambient-glow-b { background: rgb(60 90 255 / 0.14); }
+.ambient-glow-a { width: 46vw; height: 46vw; top: -18vw; right: -10vw; background: rgb(25 26 66 / 0.07); animation: drift-a 40s ease-in-out infinite alternate; }
+.ambient-glow-b { width: 40vw; height: 40vw; bottom: -20vw; left: -12vw; background: rgb(0 0 0 / 0.05); animation: drift-b 46s ease-in-out infinite alternate; }
+.dark .ambient-glow-a { background: rgb(255 255 255 / 0.05); }
+.dark .ambient-glow-b { background: rgb(255 255 255 / 0.035); }
 .ambient-grid {
   position: absolute; inset: 0 0 auto 0; height: 520px;
-  background-image: linear-gradient(rgb(var(--accent) / 0.06) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--accent) / 0.06) 1px, transparent 1px);
+  background-image: linear-gradient(rgb(var(--ink) / 0.045) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--ink) / 0.045) 1px, transparent 1px);
   background-size: 44px 44px;
   mask-image: radial-gradient(ellipse 70% 100% at 50% 0%, #000 0%, transparent 75%);
   -webkit-mask-image: radial-gradient(ellipse 70% 100% at 50% 0%, #000 0%, transparent 75%);

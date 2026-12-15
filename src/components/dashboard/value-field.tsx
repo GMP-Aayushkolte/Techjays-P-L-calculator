@@ -171,7 +171,7 @@ export function ValueField({
             "num rounded-btn border bg-card text-ink outline-none transition-[border-color,box-shadow,transform,background-color] duration-200 ease-brand hover:border-accent/60 focus:-translate-y-px focus:border-accent focus:shadow-[0_0_0_4px_rgb(var(--accent)/0.16),0_6px_16px_rgb(36_64_216/0.12)] motion-reduce:focus:translate-y-0",
             dense ? "h-7 w-20 px-2 text-sm font-semibold" : "h-9 w-28 px-2.5 text-sm",
             empty ? "border-dashed border-ink-muted/50 placeholder:text-ink-muted/70" : "border-line",
-            dense && !empty && (isManual ? "border-dashed border-blue-500 text-blue-900" : "border-blue-400 bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100"),
+            dense && !empty && (isManual ? "border-dashed border-accent text-accent-ink" : "border-accent/70 bg-tile text-accent-ink"),
             invalid && "border-bad bg-bad/5 focus:border-bad focus:shadow-[0_0_0_4px_rgb(var(--bad)/0.15)]",
           )}
         />

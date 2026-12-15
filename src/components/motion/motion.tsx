@@ -70,7 +70,7 @@ export function Flash({ value, children, className }: { value: string | number; 
 }
 
 /**
- * A headline number that briefly pops and rings in deck blue when its value changes, so viewers on
+ * A headline number that briefly pops and rings in the accent colour when its value changes, so viewers on
  * a live call see what moved. Never on first render; off for reduced motion.
  */
 export function Pulse({ value, children }: { value: number | string | null; children: ReactNode }) {
@@ -124,7 +124,7 @@ export function StepProgress({ steps, every = 900 }: { steps: string[]; every?: 
           <li key={s} className={`flex items-center gap-3 text-sm transition-colors duration-300 ${state === "next" ? "text-ink-muted/60" : "text-ink"}`}>
             <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
               {state === "done" ? (
-                <span className="animate-pop flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-black text-white">✓</span>
+                <span className="animate-pop flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-black text-on-accent">✓</span>
               ) : state === "now" ? (
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" />
               ) : (

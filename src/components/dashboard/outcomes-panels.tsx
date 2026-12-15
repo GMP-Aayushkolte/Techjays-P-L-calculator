@@ -68,13 +68,13 @@ import { inputTone, staffSummary, type Tone } from "./tones";
 export { inputTone, staffSummary, type Tone };
 
 const TONE: Record<Tone, string> = {
-  prospect: "border-blue-500 bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100",
-  ae: "border-dashed border-blue-500 bg-card text-blue-900 dark:text-blue-100",
+  prospect: "border-accent bg-tile text-accent-ink",
+  ae: "border-dashed border-accent bg-card text-accent-ink",
   public: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100",
   techjays: "border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-100",
   assumption: "border-dashed border-orange-400 bg-orange-50 text-orange-900 dark:bg-orange-950/40 dark:text-orange-100",
   result: "border-tj-navy bg-tj-navy text-white dark:border-white dark:bg-white dark:text-black",
-  final: "border-accent bg-accent text-white",
+  final: "border-accent bg-accent text-on-accent",
   missing: "border-dashed border-ink-muted/50 bg-card text-ink-muted",
 };
 
@@ -223,7 +223,7 @@ function useEdits() {
     input: (field: string, value: number | null, kind: ChipEdit["kind"] = "num"): ChipEdit | undefined =>
       ed ? { value, kind, onSave: (v) => ed.setInput(field, v) } : undefined,
     price: (value: number): ChipEdit | undefined => (ed ? { value, kind: "usd", onSave: (v) => ed.setPrice(v ?? 0) } : undefined),
-    /** Tone of a setting: blue dashed once the AE changed it for this calculator. */
+    /** Tone of a setting: dashed once the AE changed it for this calculator. */
     tone: (key: SettingKey, base?: Tone): Tone => (ed?.overridden.has(key) ? "ae" : base ?? settingTone(key)),
     ed,
   };
@@ -1070,7 +1070,7 @@ export function ResultStrip({ r }: { r: CalcResult }) {
             style={rise(i).style}
             className={cn(
               "animate-rise motion-lift flex flex-col rounded-card border p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-card",
-              t.hero ? "border-transparent bg-[linear-gradient(140deg,rgb(var(--accent)),rgb(var(--tj-navy)))] text-white shadow-[0_12px_30px_rgb(36_64_216/0.28)]" : "border-line bg-card",
+              t.hero ? "border-transparent bg-[linear-gradient(140deg,rgb(var(--hero-from)),rgb(var(--hero-to)))] text-white shadow-[0_12px_30px_rgb(0_0_0/0.22)]" : "border-line bg-card",
             )}
           >
             <p className={cn("text-[11px] font-bold uppercase tracking-[0.1em]", t.hero ? "text-white/70" : "text-ink-muted")}>{t.label}</p>

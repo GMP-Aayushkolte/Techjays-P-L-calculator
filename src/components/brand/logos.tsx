@@ -1,12 +1,14 @@
 /* eslint-disable @next/next/no-img-element */
 import { cn } from "@/lib/utils";
 
-// Official TechJays logo files from techjays.com (/images/logos/techjays-white.svg,
-// and techjays-black.svg recoloured to TechJays navy for light backgrounds).
-export function TechJaysLogo({ variant = "white", className }: { variant?: "white" | "dark"; className?: string }) {
+// Official TechJays logo files from techjays.com (/images/logos/techjays-white.svg and
+// techjays-black.svg), used unchanged: black on light backgrounds, white on dark ones.
+// "navy" is the older recoloured file, kept only for the CXO deck's slide styling.
+export function TechJaysLogo({ variant = "white", className }: { variant?: "white" | "dark" | "black"; className?: string }) {
+  const src = variant === "white" ? "/brand/techjays-white.svg" : variant === "black" ? "/brand/techjays-black.svg" : "/brand/techjays-dark.svg";
   return (
     <img
-      src={variant === "white" ? "/brand/techjays-white.svg" : "/brand/techjays-dark.svg"}
+      src={src}
       alt="TechJays"
       className={cn("h-6 w-auto", className)}
     />

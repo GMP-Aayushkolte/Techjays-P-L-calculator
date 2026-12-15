@@ -159,7 +159,7 @@ export function Dashboard({
         <Reveal as="section" className="space-y-3">
           <SectionTitle
             title="Starting facts"
-            note="What the case is built on. Blue comes from the company data or the AE; orange is an assumption to confirm."
+            note="What the case is built on. Dark outline comes from the company data or the AE; orange is an assumption to confirm."
           />
           <FactTiles api={api} />
         </Reveal>

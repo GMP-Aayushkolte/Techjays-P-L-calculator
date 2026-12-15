@@ -6,8 +6,8 @@ import { Swatch, inputTone, type Tone } from "./outcomes-panels";
 import type { SessionApi } from "./use-session";
 
 const BORDER: Record<Tone, string> = {
-  prospect: "border-blue-500 bg-blue-50/60 dark:bg-blue-950/30",
-  ae: "border-dashed border-blue-500 bg-card",
+  prospect: "border-accent bg-tile/60",
+  ae: "border-dashed border-accent bg-card",
   public: "border-emerald-300 bg-emerald-50/60",
   techjays: "border-violet-300 bg-violet-50/60",
   assumption: "border-dashed border-orange-400 bg-orange-50/70 dark:bg-orange-950/30",

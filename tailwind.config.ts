@@ -13,6 +13,7 @@ export default {
         "tj-navy": v("tj-navy"),
         accent: v("accent"),
         "accent-ink": v("accent-ink"),
+        "on-accent": v("on-accent"),
         tile: v("tile"),
         "tj-white": v("tj-white"),
         bg: v("bg"),
@@ -39,8 +40,8 @@ export default {
       },
       borderRadius: { card: "20px", btn: "12px" },
       boxShadow: {
-        card: "0 1px 2px rgb(30 40 120 / 0.04), 0 8px 28px rgb(60 70 160 / 0.07)",
-        lift: "0 2px 4px rgb(30 40 120 / 0.06), 0 16px 40px rgb(60 70 160 / 0.14)",
+        card: "0 1px 2px rgb(0 0 0 / 0.04), 0 8px 28px rgb(0 0 0 / 0.06)",
+        lift: "0 2px 4px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.12)",
       },
       transitionTimingFunction: { brand: "cubic-bezier(0.22, 1, 0.36, 1)" },
       backgroundImage: {
