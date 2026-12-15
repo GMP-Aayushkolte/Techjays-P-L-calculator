@@ -374,7 +374,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       {/* Slide 4: where the value comes from, as the deck's client-results cards */}
       <Slide>
         <SlideTitle title="Where the Value Comes From" kicker="largest first, a year once live" />
-        <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
+        <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3 print:grid-cols-4 print:gap-3">
           {counted.map((x) => {
             const Icon = AREA_ICON[x.id] ?? Sparkles;
             return (
@@ -468,7 +468,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
                 A 30-minute working session to replace any estimate with {company}&apos;s own figures.
               </NextStep>
               <NextStep icon={BarChart3} title="Prioritize impact">
-                {firstTwo.map((x) => nameOf(x.id)).join(" and ")} first.
+                The two biggest areas first: {money(firstTwo.reduce((a, x) => a + x.counted, 0))} of value a year.
               </NextStep>
               <NextStep icon={Rocket} title={`Live in ${r.monthsToLive} months`}>
                 Value starts in month {r.monthsToLive + 1}; repaid by month {Math.ceil(r.paybackMonths ?? 12)}.
