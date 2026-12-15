@@ -813,47 +813,14 @@
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose"
-          },
-          "conditions": [
-            {
-              "id": "637e4292-02f0-4c0d-a550-a458275c01d9",
-              "leftValue": "={{ (() => { try { const d = $('Apollo Company Enrich').first().json.organization?.departmental_head_count || {}; return Object.values(d).some(v => Number(v) > 0); } catch (e) { return false; } })() }}",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "9fd5133d-1dd5-4b75-8a80-d5b1e9599e3f",
-      "name": "Apollo Has Departments?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [
-        4320,
-        540
-      ],
-      "notes": "True: Apollo already split staff by department, keep it. False: count each department with MoltSets."
-    },
-    {
-      "parameters": {
-        "jsCode": "// One MoltSets people search per calculator department. MoltSets reports how many people match,\n// so limit 1 is enough: we only read the total.\n// CHECK the department names on a first run: if a count comes back empty, try the name MoltSets\n// shows in its own people results (e.g. \"Human Resources\" vs \"HR\").\nconst domain = $('Found a Domain?').first().json.domain;\nconst depts = [\n  { field: 'dept_sales',            filter: { department: 'Sales' } },\n  { field: 'dept_finance',          filter: { department: 'Finance' } },\n  { field: 'dept_hr',               filter: { department: 'Human Resources' } },\n  { field: 'dept_operations',       filter: { department: 'Operations' } },\n  { field: 'dept_customer_service', filter: { department: 'Customer Service' } },\n  { field: 'dept_admin',            filter: { department: 'Administrative' } },\n  { field: 'dept_estimating',       filter: { title: ['Estimator', 'Estimating', 'Cost Estimator', 'Quantity Surveyor'] } },\n];\nreturn depts.map(d => ({ json: { field: d.field, body: { company_domain: domain, ...d.filter, limit: 1 } } }));"
+        "jsCode": "// Fills each department Apollo did not count, one MoltSets people search per department.\n// MoltSets reports how many people match, so limit 1 is enough: we only read the total.\n// Apollo has no \"estimating\" department, so estimating is always asked for.\n// CHECK the department names on a first run: if a count comes back empty, try the name MoltSets\n// shows in its own people results (e.g. \"Human Resources\" vs \"HR\").\nconst domain = $('Found a Domain?').first().json.domain;\n\n// Apollo's own department counts, if Apollo ran on this lookup.\nlet apollo = {};\ntry { apollo = $('Apollo Company Enrich').first().json.organization?.departmental_head_count || {}; } catch (e) {}\nconst has = (...keys) => keys.some(k => Number(apollo[k]) > 0);\n\nconst depts = [\n  { field: 'dept_sales',            apollo: has('sales', 'business_development'),    filter: { department: 'Sales' } },\n  { field: 'dept_finance',          apollo: has('finance', 'accounting'),            filter: { department: 'Finance' } },\n  { field: 'dept_hr',               apollo: has('human_resources'),                  filter: { department: 'Human Resources' } },\n  { field: 'dept_operations',       apollo: has('operations'),                       filter: { department: 'Operations' } },\n  { field: 'dept_customer_service', apollo: has('support', 'customer_service'),      filter: { department: 'Customer Service' } },\n  { field: 'dept_admin',            apollo: has('administrative'),                   filter: { department: 'Administrative' } },\n  { field: 'dept_estimating',       apollo: false,                                   filter: { title: ['Estimator', 'Estimating', 'Cost Estimator', 'Quantity Surveyor'] } },\n];\n// Never empty: estimating is always on the list, so the lookup always reaches Finish Lookup.\nreturn depts\n  .filter(d => !d.apollo)\n  .map(d => ({ json: { field: d.field, body: { company_domain: domain, ...d.filter, limit: 1 } } }));"
       },
       "id": "d6731c01-95dd-4935-9cf0-2a07ce689740",
       "name": "MoltSets Department List",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4560,
+        4320,
         700
       ]
     },
@@ -1231,7 +1198,7 @@
       "main": [
         [
           {
-            "node": "Apollo Has Departments?",
+            "node": "MoltSets Department List",
             "type": "main",
             "index": 0
           }
@@ -1287,24 +1254,6 @@
         [
           {
             "node": "Save Clay Data",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Apollo Has Departments?": {
-      "main": [
-        [
-          {
-            "node": "Finish Lookup",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "MoltSets Department List",
             "type": "main",
             "index": 0
           }
