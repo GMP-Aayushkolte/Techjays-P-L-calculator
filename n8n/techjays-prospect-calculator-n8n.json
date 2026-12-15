@@ -625,7 +625,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ domain: $('Found a Domain?').first().json.domain, limit: 1 }) }}",
+        "jsonBody": "={{ JSON.stringify({ domain: $('Found a Domain?').first().json.domain, limit: 5 }) }}",
         "options": {}
       },
       "id": "fc0f6f87-8664-4ce7-a860-7770406d5a75",
@@ -637,7 +637,7 @@
         540
       ],
       "onError": "continueRegularOutput",
-      "notes": "MoltSets tools are POST + JSON body. Credential: Header Auth, name 'Authorization', value 'Bearer <your key>'.",
+      "notes": "MoltSets tools are POST + JSON body. limit 5: enough to see whether the domain has several sites (one record per location). Credential: Header Auth, name 'Authorization', value 'Bearer <your key>'.",
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_MOLTSETS_CRED_ID",
@@ -647,7 +647,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Turns MoltSets search_companies into calculator facts.\n// The response shape is not documented publicly, so this looks in the usual places.\n// After the first real run, open this node's input and tighten the field names if needed.\nconst r = $input.first().json;\nconst num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? undefined : Number(v);\nconst list = [r.data, r.results, r.companies, r.data && r.data.companies, r.data && r.data.results, r.result]\n  .find(x => Array.isArray(x)) || [];\nconst c = list[0] || (r.data && !Array.isArray(r.data) ? r.data : {}) || {};\nconst first = (...vals) => vals.find(v => v !== undefined && v !== null && v !== '');\nconst locs = first(c.locations_count, c.location_count, c.number_of_locations, c.num_locations, c.office_count,\n  Array.isArray(c.locations) ? c.locations.length : c.locations);\nconst facts = {\n  total_employees: num(first(c.employee_count, c.employees, c.num_employees, c.estimated_num_employees, c.headcount)),\n  locations: num(locs),\n  industry: first(c.industry, c.linkedin_industry) || undefined,\n};\nObject.keys(facts).forEach(k => (facts[k] === undefined || facts[k] === null) && delete facts[k]);\n// A failed call (bad key, wrong URL, no credits) is not \"nothing found\": save nothing.\nconst failed = !!r.error || r.status === 'error' || (r.status && r.status !== 'ok' && r.status !== 'not_found');\nreturn [{ json: { raw: r, facts, ok: !failed } }];"
+        "jsCode": "// Turns MoltSets search_companies into calculator facts.\n// The response shape is not documented publicly, so this looks in the usual places.\n// After the first real run, open this node's input and tighten the field names if needed.\nconst r = $input.first().json;\nconst num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? undefined : Number(v);\nconst block = (r.results && !Array.isArray(r.results)) ? r.results : {};\nconst list = [block.results, r.data, r.results, r.companies, r.data && r.data.companies, r.data && r.data.results, r.result]\n  .find(x => Array.isArray(x)) || [];\nconst c = list[0] || (r.data && !Array.isArray(r.data) ? r.data : {}) || {};\nconst first = (...vals) => vals.find(v => v !== undefined && v !== null && v !== '');\n\n// Locations, best evidence first:\n// 1) a location count on the company record itself;\n// 2) MoltSets keeps one record per site: if the domain has several records in different cities,\n//    the number of records is the number of locations. One record alone proves nothing, so it is not saved.\nlet locations = num(first(c.locations_count, c.location_count, c.number_of_locations, c.num_locations, c.office_count,\n  Array.isArray(c.locations) ? c.locations.length : c.locations));\nconst total = num(first(block.total, r.total, r.data && r.data.total));\nconst place = x => [x.city, x.state, x.country].filter(Boolean).join('|').toLowerCase();\nconst sites = new Set(list.map(place).filter(Boolean));\nif (locations === undefined && total !== undefined && total > 1 && sites.size > 1) locations = total;\n\nconst facts = {\n  total_employees: num(first(c.employee_count, c.employees, c.num_employees, c.estimated_num_employees, c.headcount)),\n  locations,\n  industry: first(c.industry, c.linkedin_industry) || undefined,\n};\nObject.keys(facts).forEach(k => (facts[k] === undefined || facts[k] === null) && delete facts[k]);\n// A failed call (bad key, wrong URL, no credits) is not \"nothing found\": save nothing.\nconst failed = !!r.error || r.status === 'error' || (r.status && r.status !== 'ok' && r.status !== 'not_found');\nreturn [{ json: { raw: r, facts, ok: !failed } }];"
       },
       "id": "c0bd83fe-571d-4962-a37c-f24cfccca70f",
       "name": "Map MoldSets Fields",
