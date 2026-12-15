@@ -1,4 +1,6 @@
 "use client";
+import { rise } from "@/components/motion/motion";
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -121,7 +123,7 @@ export function Dashboard({
 
   return (
     <div className="space-y-8">
-      <div className="space-y-3">
+      <div className="animate-rise space-y-3">
         <CompanyBar
           api={api}
           onRefresh={refresh}
@@ -134,7 +136,7 @@ export function Dashboard({
         {(api.error || notice) && (
           <p
             role="status"
-            className={api.error ? "text-sm text-bad" : "text-sm text-ink"}
+            className={cn("animate-rise", api.error ? "text-sm text-bad" : "text-sm text-ink")}
           >
             {api.error ?? notice}
           </p>
@@ -142,13 +144,15 @@ export function Dashboard({
       </div>
 
       <section className="space-y-4">
-        <CalcHeader api={api} />
+        <div {...rise(1)}>
+          <CalcHeader api={api} />
+        </div>
         <ResultStrip r={api.result} />
         <CredibilityPanel r={api.result} />
       </section>
 
       <EditContext.Provider value={editor}>
-        <section className="space-y-3">
+        <section {...rise(8)} className="animate-rise space-y-3">
           <SectionTitle
             title="Starting facts"
             note="What the case is built on. Blue comes from the company data or the AE; orange is an assumption to confirm."
@@ -156,7 +160,7 @@ export function Dashboard({
           <FactTiles api={api} />
         </section>
 
-        <section className="space-y-3">
+        <section {...rise(9)} className="animate-rise space-y-3">
           <SectionTitle
             title="How the return is calculated"
             note={
@@ -186,7 +190,7 @@ export function Dashboard({
           />
         </section>
 
-        <section className="space-y-3">
+        <section {...rise(10)} className="animate-rise space-y-3">
           <SectionTitle
             title="Inputs and sources"
             note="Where every number comes from."

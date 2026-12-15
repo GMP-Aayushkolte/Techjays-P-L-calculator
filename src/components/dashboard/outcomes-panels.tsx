@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { cn, fmt } from "@/lib/utils";
+import { CountUp, Flash, rise } from "@/components/motion/motion";
 import { DEFAULT_SETTINGS, SETTING_KIND, USE_CASES, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
 
 export const SETTING_LABEL: Record<string, string> = {
@@ -246,7 +247,7 @@ function Step({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-card border border-line bg-card p-5", className)}>
+    <section className={cn("rounded-card border border-line bg-card p-5 transition-shadow duration-300 hover:shadow-card", className)}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {n != null && (
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-tj-navy text-xs font-black text-white dark:bg-white dark:text-black">
@@ -519,7 +520,7 @@ function Num({ v, kind = "value" }: { v: ReactNode; kind?: "value" | "sub" | "to
             : "text-sm font-semibold text-ink",
       )}
     >
-      {v}
+      <Flash value={String(v)} className="px-1 -mx-1">{v}</Flash>
     </span>
   );
 }
@@ -576,7 +577,7 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
                 />
               );
               return (
-                <tr key={row.id} className="border-b border-line align-middle last:border-0 hover:bg-bg/60">
+                <tr key={row.id} className="border-b border-line align-middle transition-colors last:border-0 hover:bg-bg/60">
                   <td className="py-2.5 pl-5 pr-3">
                     <div className="flex items-center gap-2.5">
                       <span className="w-9 shrink-0 rounded bg-tile text-center px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">{row.id}</span>
@@ -616,10 +617,10 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
                       <td className="px-2 py-2.5 text-center">
                         <Chip v={pct(row.ai)} label="time cut by AI" tone={aiTone} edit={e.setting(cut, row.ai, "pct", scale)} className={cell} compact />
                       </td>
-                      <td className="px-3 py-2.5 text-right tnum text-ink">{hours(row.hoursSaved)}</td>
-                      <td className="px-3 py-2.5 text-right tnum text-ink">{fmt.one(row.people)}</td>
+                      <td className="px-3 py-2.5 text-right tnum text-ink"><Flash value={hours(row.hoursSaved)} className="px-1 -mx-1">{hours(row.hoursSaved)}</Flash></td>
+                      <td className="px-3 py-2.5 text-right tnum text-ink"><Flash value={fmt.one(row.people)} className="px-1 -mx-1">{fmt.one(row.people)}</Flash></td>
                       <td className="py-2.5 pl-3 pr-5 text-right">
-                        <p className="font-heading text-base font-extrabold tnum text-ink">{k(row.counted)}</p>
+                        <p className="font-heading text-base font-extrabold tnum text-ink"><Flash value={k(row.counted)} className="px-1 -mx-1">{k(row.counted)}</Flash></p>
                         {row.capFactor < 1 && (
                           <p className="text-[11px] text-orange-600">capped from {k(row.savedPerYear)}</p>
                         )}
@@ -637,7 +638,7 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
               </td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalHours)}</td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{fmt.one(totalPeople)}</td>
-              <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-black tnum text-rose-600">{k(r.costSavings)}</td>
+              <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-black tnum text-rose-600"><Flash value={k(r.costSavings)} className="px-1 -mx-1">{k(r.costSavings)}</Flash></td>
             </tr>
           </tfoot>
         </table>
@@ -973,55 +974,61 @@ export function CredibilityPanel({ r }: { r: CalcResult }) {
 
 export function ResultStrip({ r }: { r: CalcResult }) {
   const empty = r.annualValue === 0;
-  const x = (v: string) => (empty ? "–" : v);
   const live = 12 - r.monthsToLive;
-  const tiles: { label: string; value: string; lines: string[]; hero?: boolean }[] = [
+  const tiles: { label: string; n: number | null; f: (v: number) => string; lines: string[]; hero?: boolean }[] = [
     {
       label: "Net gain, year 1",
-      value: x(k(r.year1Profit)),
+      n: r.year1Profit,
+      f: k,
       hero: true,
       lines: [`= Annual value × ${live}/12 = ${k(r.year1Value)}`, `− all-in year-1 cost ${k(r.year1Cost)}`],
     },
     {
       label: "ROI, year 1",
-      value: x(times(r.roiYear1)),
+      n: r.roiYear1,
+      f: times,
       lines: [`= Net gain ${k(r.year1Profit)}`, `÷ year-1 cost ${k(r.year1Cost)}`],
     },
     {
       label: "Payback",
-      value: x(r.paybackMonths == null ? "–" : `${fmt.one(r.paybackMonths)} mo`),
+      n: r.paybackMonths,
+      f: (v) => (v == null ? "–" : `${fmt.one(v)} mo`),
       lines: [`= ${r.monthsToLive} months to go live`, `+ ${k(r.oneTimeCost)} ÷ ${k(r.monthlyValue - r.runningCostYear / 12)} a month`],
     },
     {
       label: "Net gain, 3 years",
-      value: x(k(r.threeYearNet)),
+      n: r.threeYearNet,
+      f: k,
       lines: [`= ${k(r.threeYearValue)} value − ${k(r.threeYearCost)} cost`, `${times(r.roi3y)} ROI over 3 years`],
     },
     {
       label: "Value a year, once live",
-      value: x(k(r.annualValue)),
+      n: r.annualValue,
+      f: k,
       lines: [`= Cost savings ${k(r.costSavings)}`, `+ profit on new revenue ${k(r.profitNewRevenue)}`],
     },
     {
       label: "All-in cost, year 1",
-      value: x(k(r.year1Cost)),
+      n: r.year1Cost,
+      f: k,
       lines: [`= Price ${k(r.price)} + team time ${k(r.internalCost)}`, `+ running cost ${k((r.runningCostYear * live) / 12)}`],
     },
   ];
   return (
     <section>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {tiles.map((t) => (
+        {tiles.map((t, i) => (
           <div
             key={t.label}
+            style={rise(i).style}
             className={cn(
-              "flex flex-col rounded-card border p-4",
+              "animate-rise motion-lift flex flex-col rounded-card border p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-card",
               t.hero ? "border-tj-navy bg-tj-navy text-white dark:border-line dark:bg-tile" : "border-line bg-card",
             )}
           >
             <p className={cn("text-[11px] font-bold uppercase tracking-[0.1em]", t.hero ? "text-white/70" : "text-ink-muted")}>{t.label}</p>
             <p className={cn("mt-2 font-heading text-[1.7rem] font-black leading-none tnum", t.hero ? "text-accent" : "text-ink", empty && "opacity-40")}>
-              {t.value}
+              {empty ? "–" : <CountUp value={t.n} format={(v) => (v == null ? "–" : t.f(v))} />}
             </p>
             <div className={cn("mt-auto space-y-0.5 pt-3 text-[11px] leading-snug tnum", t.hero ? "text-white/70" : "text-ink-muted")}>
               {empty ? <p>Enter staff numbers to see this</p> : t.lines.map((l) => <p key={l}>{l}</p>)}
