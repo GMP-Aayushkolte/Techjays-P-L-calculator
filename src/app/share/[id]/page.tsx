@@ -150,7 +150,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
             </>
           )}
         </p>
-        <dl className={cn("mt-6 grid max-w-4xl gap-px overflow-hidden rounded-card border border-line bg-line", hoursBack > 0 ? "sm:grid-cols-3 print:grid-cols-3" : "sm:grid-cols-2 print:grid-cols-2")}>
+        <dl className={cn("mt-6 grid gap-px overflow-hidden rounded-card border border-line bg-line", hoursBack > 0 ? "sm:grid-cols-3 print:grid-cols-3" : "sm:grid-cols-2 print:grid-cols-2")}>
           {hoursBack > 0 && (
             <HeroFact
               label="Time given back"
