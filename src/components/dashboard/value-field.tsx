@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MessageSquareText, RotateCcw } from "lucide-react";
 import { SourceBadge, type BadgeKind } from "@/components/source-badge";
 import { Tip } from "@/components/ui/tooltip";
@@ -70,6 +70,16 @@ export function ValueField({
   const [note, setNote] = useState(input?.note ?? "");
   const [noteOpen, setNoteOpen] = useState(!!input?.note && withNote);
   const [invalid, setInvalid] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  // A soft shake the moment a value turns invalid (restarted each time, never while it stays invalid).
+  const flagInvalid = (bad: boolean) => {
+    if (bad && !invalid && box.current) {
+      box.current.classList.remove("animate-shake");
+      void box.current.offsetWidth;
+      box.current.classList.add("animate-shake");
+    }
+    setInvalid(bad);
+  };
 
   useEffect(() => {
     if (!focused) setText(formatValue(value, unit));
@@ -126,8 +136,12 @@ export function ValueField({
         </Tip>
         )}
         <input
+          ref={box}
           inputMode="decimal"
           aria-label={label ?? field}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `${field}-error` : undefined}
+          onAnimationEnd={(e) => e.currentTarget.classList.remove("animate-shake")}
           value={text}
           placeholder={empty ? (dense ? "–" : placeholder ?? "Enter value") : undefined}
           onFocus={(e) => {
@@ -138,7 +152,7 @@ export function ValueField({
           onChange={(e) => {
             setText(e.target.value);
             const n = parse(e.target.value);
-            setInvalid(Number.isNaN(n) || (n !== null && n < 0));
+            flagInvalid(Number.isNaN(n) || (n !== null && n < 0));
             if (!Number.isNaN(n as number) && (n === null || n >= 0)) api.setDraft(field, n);
           }}
           onBlur={async () => {
@@ -154,11 +168,11 @@ export function ValueField({
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           title={dense ? (empty ? "Empty: enter a value" : isManual ? "Entered by the AE" : `From ${SOURCE_LABEL[input?.origin as DbSource] ?? "a source"}`) : undefined}
           className={cn(
-            "num rounded-btn border bg-card text-ink outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/30",
+            "num rounded-btn border bg-card text-ink outline-none transition-[border-color,box-shadow,transform,background-color] duration-200 ease-brand hover:border-accent/60 focus:-translate-y-px focus:border-accent focus:shadow-[0_0_0_4px_rgb(var(--accent)/0.16),0_6px_16px_rgb(36_64_216/0.12)] motion-reduce:focus:translate-y-0",
             dense ? "h-7 w-20 px-2 text-sm font-semibold" : "h-9 w-28 px-2.5 text-sm",
             empty ? "border-dashed border-ink-muted/50 placeholder:text-ink-muted/70" : "border-line",
             dense && !empty && (isManual ? "border-dashed border-blue-500 text-blue-900" : "border-blue-400 bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100"),
-            invalid && "border-bad",
+            invalid && "border-bad bg-bad/5 focus:border-bad focus:shadow-[0_0_0_4px_rgb(var(--bad)/0.15)]",
           )}
         />
         <div className={cn("flex shrink-0 items-center justify-end gap-0.5", dense ? "w-6" : "w-14")}>
@@ -183,6 +197,11 @@ export function ValueField({
           )}
         </div>
       </div>
+      {invalid && (
+        <p id={`${field}-error`} role="alert" className="animate-rise text-right text-[11px] font-medium text-bad">
+          Enter a number of 0 or more
+        </p>
+      )}
       {withNote && noteOpen && (
         <input
           value={note}

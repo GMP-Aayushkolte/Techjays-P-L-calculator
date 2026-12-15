@@ -27,9 +27,9 @@ export function StatTiles({ s }: { s: HomeStats }) {
         <div
           key={t.label}
           style={{ animationDelay: `${200 + i * 70}ms` }}
-          className={cn("animate-rise motion-lift rounded-card p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-card md:p-5", t.hero ? "border-2 border-accent bg-tj-navy text-white" : "bg-tile")}
+          className={cn("animate-rise motion-lift rounded-card p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift md:p-5", t.hero ? "bg-[linear-gradient(140deg,rgb(var(--accent)),rgb(var(--tj-navy)))] text-white shadow-[0_12px_30px_rgb(36_64_216/0.28)]" : "bg-tile")}
         >
-          <p className={cn("font-heading text-3xl font-extrabold tnum md:text-4xl", t.hero ? "text-accent" : "text-ink")}><CountInt value={t.n} /></p>
+          <p className={cn("font-heading text-3xl font-extrabold tnum md:text-4xl", t.hero ? "text-white" : "text-ink")}><CountInt value={t.n} /></p>
           <p className={cn("mt-1 text-sm", t.hero ? "text-white/85" : "text-ink-muted")}>{t.label}</p>
         </div>
       ))}

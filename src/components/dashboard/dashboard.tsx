@@ -1,5 +1,6 @@
 "use client";
 import { rise } from "@/components/motion/motion";
+import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -37,12 +38,15 @@ import { CalcHeader, FactTiles, SectionTitle } from "./calc-header";
 export function Dashboard({
   initial,
   pending,
+  preview = false,
 }: {
   initial: SessionData;
   pending: string[];
+  /** Local development preview: sample data, nothing is saved. */
+  preview?: boolean;
 }) {
   const router = useRouter();
-  const api = useSession(initial, pending);
+  const api = useSession(initial, pending, preview);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [panel, setPanel] = useState<"call" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -152,15 +156,15 @@ export function Dashboard({
       </section>
 
       <EditContext.Provider value={editor}>
-        <section {...rise(8)} className="animate-rise space-y-3">
+        <Reveal as="section" className="space-y-3">
           <SectionTitle
             title="Starting facts"
             note="What the case is built on. Blue comes from the company data or the AE; orange is an assumption to confirm."
           />
           <FactTiles api={api} />
-        </section>
+        </Reveal>
 
-        <section {...rise(9)} className="animate-rise space-y-3">
+        <Reveal as="section" className="space-y-3">
           <SectionTitle
             title="How the return is calculated"
             note={
@@ -189,9 +193,9 @@ export function Dashboard({
             scenario={api.meta.scenario}
             hoursOnly
           />
-        </section>
+        </Reveal>
 
-        <section {...rise(10)} className="animate-rise space-y-3">
+        <Reveal as="section" className="space-y-3">
           <SectionTitle
             title="Inputs and sources"
             note="Where every number comes from."
@@ -209,7 +213,7 @@ export function Dashboard({
             company={api.data.company.name}
             staffLine={staffSummary(api.inputs)}
           />
-        </section>
+        </Reveal>
       </EditContext.Provider>
 
       <Sheet

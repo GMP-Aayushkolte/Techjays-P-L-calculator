@@ -2,7 +2,8 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { cn, fmt } from "@/lib/utils";
-import { CountUp, Flash, rise } from "@/components/motion/motion";
+import { CountUp, Flash, Pulse, rise } from "@/components/motion/motion";
+import { Bar } from "@/components/motion/reveal";
 import { DEFAULT_SETTINGS, SETTING_KIND, USE_CASES, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
 
 export const SETTING_LABEL: Record<string, string> = {
@@ -73,7 +74,7 @@ const TONE: Record<Tone, string> = {
   techjays: "border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-100",
   assumption: "border-dashed border-orange-400 bg-orange-50 text-orange-900 dark:bg-orange-950/40 dark:text-orange-100",
   result: "border-tj-navy bg-tj-navy text-white dark:border-white dark:bg-white dark:text-black",
-  final: "border-rose-500 bg-rose-500 text-white",
+  final: "border-accent bg-accent text-white",
   missing: "border-dashed border-ink-muted/50 bg-card text-ink-muted",
 };
 
@@ -516,10 +517,10 @@ function Line({
       className={cn(
         "grid min-h-[42px] grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-x-3 py-1",
         kind === "sub" && "mt-1 border-t border-line pt-2",
-        kind === "total" && "mt-2 rounded-lg bg-rose-50 px-3 py-2.5 -mx-3 dark:bg-rose-500/10",
+        kind === "total" && "mt-2 rounded-lg bg-tile px-3 py-2.5 -mx-3",
       )}
     >
-      <span className={cn("text-center text-sm font-semibold", kind === "total" ? "text-rose-600" : "text-ink-muted")}>{op}</span>
+      <span className={cn("text-center text-sm font-semibold", kind === "total" ? "text-accent-ink" : "text-ink-muted")}>{op}</span>
       <div className="min-w-0">
         <p
           className={cn(
@@ -544,7 +545,7 @@ function Num({ v, kind = "value" }: { v: ReactNode; kind?: "value" | "sub" | "to
         // pr-2.5 lines every figure up with the text inside the editable boxes above and below it.
         "block min-w-[96px] pr-2.5 text-right tnum",
         kind === "total"
-          ? "font-heading text-xl font-black text-rose-600"
+          ? "font-heading text-xl font-black text-accent-ink"
           : kind === "sub"
             ? "font-heading text-[15px] font-extrabold text-ink"
             : "text-sm font-semibold text-ink",
@@ -563,6 +564,7 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
   const live = rows.filter((x) => x.basis !== "missing");
   const totalHours = live.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
   const totalPeople = live.reduce((a, x) => a + x.people * x.capFactor, 0);
+  const maxCounted = Math.max(1, ...live.map((x) => x.counted));
   const cell = "w-[84px]";
   return (
     <Step n={n} title="Hours saved by AI, area by area" sub="Each row: staff × work hours × time on the task × AI time cut × safety cut. Click any coloured number to change it.">
@@ -651,6 +653,8 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
                       <td className="px-3 py-2.5 text-right tnum text-ink"><Flash value={fmt.one(row.people)} className="px-1 -mx-1">{fmt.one(row.people)}</Flash></td>
                       <td className="py-2.5 pl-3 pr-5 text-right">
                         <p className="font-heading text-base font-extrabold tnum text-ink"><Flash value={k(row.counted)} className="px-1 -mx-1">{k(row.counted)}</Flash></p>
+                        {/* Share of the biggest area: glides to its new length after every edit. */}
+                        <Bar value={row.counted / maxCounted} trackClassName="ml-auto mt-1 h-1 w-24" />
                         {row.capFactor < 1 && (
                           <p className="text-[11px] text-orange-600">capped from {k(row.savedPerYear)}</p>
                         )}
@@ -668,7 +672,7 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
               </td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalHours)}</td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{fmt.one(totalPeople)}</td>
-              <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-black tnum text-rose-600"><Flash value={k(r.costSavings)} className="px-1 -mx-1">{k(r.costSavings)}</Flash></td>
+              <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-black tnum text-accent-ink"><Pulse value={r.costSavings}><CountUp value={r.costSavings} format={(v) => (v == null ? "–" : k(v))} /></Pulse></td>
             </tr>
           </tfoot>
         </table>
@@ -874,7 +878,7 @@ export function ThreeYearStep({ r, n, className }: { r: CalcResult; n: number; c
             <tr className="border-b-2 border-ink/70">
               <td className="py-2.5 pl-5 pr-3 font-heading font-extrabold text-ink">Net gain</td>
               {r.years.map((y) => <td key={y.year} className={cn(td, "font-heading font-extrabold text-ink")}>{k(y.net)}</td>)}
-              <td className={cn(td, total, "pr-5 font-heading text-lg font-black text-rose-600")}>{k(r.threeYearNet)}</td>
+              <td className={cn(td, total, "pr-5 font-heading text-lg font-black text-accent-ink")}>{k(r.threeYearNet)}</td>
             </tr>
             <tr>
               <td className="py-2.5 pl-5 pr-3 text-ink-muted">Running total</td>
@@ -1066,12 +1070,16 @@ export function ResultStrip({ r }: { r: CalcResult }) {
             style={rise(i).style}
             className={cn(
               "animate-rise motion-lift flex flex-col rounded-card border p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-card",
-              t.hero ? "border-tj-navy bg-tj-navy text-white dark:border-line dark:bg-tile" : "border-line bg-card",
+              t.hero ? "border-transparent bg-[linear-gradient(140deg,rgb(var(--accent)),rgb(var(--tj-navy)))] text-white shadow-[0_12px_30px_rgb(36_64_216/0.28)]" : "border-line bg-card",
             )}
           >
             <p className={cn("text-[11px] font-bold uppercase tracking-[0.1em]", t.hero ? "text-white/70" : "text-ink-muted")}>{t.label}</p>
-            <p className={cn("mt-2 font-heading text-[1.7rem] font-black leading-none tnum", t.hero ? "text-accent" : "text-ink", empty && "opacity-40")}>
-              {empty ? "–" : <CountUp value={t.n} format={(v) => (v == null ? "–" : t.f(v))} />}
+            <p className={cn("mt-2 font-heading text-[1.7rem] font-black leading-none tnum", t.hero ? "text-white" : "text-ink", empty && "opacity-40")}>
+              {empty ? "–" : (
+                <Pulse value={t.n}>
+                  <CountUp value={t.n} format={(v) => (v == null ? "–" : t.f(v))} />
+                </Pulse>
+              )}
             </p>
             <div className={cn("mt-auto space-y-0.5 pt-3 text-[11px] leading-snug tnum", t.hero ? "text-white/70" : "text-ink-muted")}>
               {empty ? <p>Enter staff numbers to see this</p> : t.lines.map((l) => <p key={l}>{l}</p>)}

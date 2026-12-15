@@ -47,6 +47,7 @@ import { inputTone, staffSummary, type Tone } from "@/components/dashboard/tones
 import { TechJaysLogo } from "@/components/brand/logos";
 import { PrintButton } from "@/components/cxo/print-button";
 import { NetChart } from "@/components/cxo/net-chart";
+import { Bar, Reveal } from "@/components/motion/reveal";
 import { cn, fmt } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -107,13 +108,18 @@ const OUTCOME: Record<string, string> = {
 // CXO view of a saved business case: the answer first, the maths in the appendix.
 export default async function SharePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const supabase = createAdminClient();
-  const { data } = await supabase
-    .from("calculator_results")
-    .select("id, session_id, inputs, settings, outputs, computed_at")
-    .eq("id", id)
-    .maybeSingle();
+  // Development only: /share/preview shows the page on sample data, without the database.
+  const preview = id === "preview" && process.env.NODE_ENV !== "production";
+  if (!preview && !/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const data = preview
+    ? previewResult()
+    : (
+        await createAdminClient()
+          .from("calculator_results")
+          .select("id, session_id, inputs, settings, outputs, computed_at")
+          .eq("id", id)
+          .maybeSingle()
+      ).data;
   if (!data) notFound();
 
   const meta = data.inputs as Meta;
@@ -217,13 +223,14 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       {/* Slide 1, the cover: the answer in one line */}
       <section className="avoid-break grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center rounded-[28px] bg-white p-8 shadow-[0_10px_40px_rgb(60_70_160/0.08)] md:p-12">
-          <p className="text-sm font-semibold text-deck-blue">Business case · Prepared for {company}</p>
+          <p {...build(0)} className="animate-build text-sm font-semibold text-deck-blue">Business case · Prepared for {company}</p>
+          {/* The story builds line by line: the gain, the year, the three-year total, then why. */}
           <h1 className="mt-5 text-[2.6rem] font-bold leading-[1.08] tracking-[-0.02em] text-deck-ink md:text-[3.6rem]">
-            {money(r.year1Profit)} net gain.
-            <span className="block">In year one.</span>
-            <span className="block text-deck-navy">{money(r.threeYearNet)} over three years.</span>
+            <span {...build(1)} className="animate-build block">{money(r.year1Profit)} net gain.</span>
+            <span {...build(2)} className="animate-build block">In year one.</span>
+            <span {...build(3)} className="animate-build block text-deck-navy">{money(r.threeYearNet)} over three years.</span>
           </h1>
-          <p className="mt-7 max-w-2xl text-lg leading-relaxed text-deck-ink/80 md:text-xl">
+          <p {...build(4)} className="animate-build mt-7 max-w-2xl text-lg leading-relaxed text-deck-ink/80 md:text-xl">
             {hoursBack > 0 ? (
               <>
                 TechJays AI takes repetitive work off {company}&apos;s teams
@@ -243,14 +250,16 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
           <div className="relative flex h-full flex-col justify-center gap-3">
             {hoursBack > 0 && (
               <CoverFact
+                i={5}
                 icon={Clock}
                 label="Time given back"
                 value={`${roundHours(hoursBack)} hours a year`}
                 note={people >= 1 ? `The work of about ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people` : "Across the areas in scope"}
               />
             )}
-            <CoverFact icon={Rocket} label="Time to value" value={`Live in ${r.monthsToLive} months`} note={paybackNote(r)} />
+            <CoverFact i={6} icon={Rocket} label="Time to value" value={`Live in ${r.monthsToLive} months`} note={paybackNote(r)} />
             <CoverFact
+              i={7}
               icon={Target}
               label="Range, net gain year one"
               value={`${money(range.conservative.year1Profit)} – ${money(range.upside.year1Profit)}`}
@@ -363,14 +372,14 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       {/* Slide 4: where the value comes from, as the deck's client-results cards */}
       <Slide>
         <SlideTitle title="Where the Value Comes From" kicker="largest first, a year once live" />
-        <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3 print:grid-cols-4 print:gap-3">
+        <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3 print:mt-3 print:grid-cols-5 print:gap-2">
           {counted.map((x) => {
             const Icon = AREA_ICON[x.id] ?? Sparkles;
             return (
-              <div key={x.id} className="avoid-break rounded-[20px] bg-deck-lilac p-5">
-                <Icon className="h-9 w-9 text-deck-blue" strokeWidth={1.6} />
-                <p className="mt-3 text-lg font-bold leading-snug text-deck-ink">{nameOf(x.id)}</p>
-                <p className="mt-1 text-[15px] leading-snug text-deck-ink/80">
+              <div key={x.id} className="avoid-break rounded-[20px] bg-deck-lilac p-5 print:rounded-[14px] print:p-3">
+                <Icon className="h-9 w-9 text-deck-blue print:h-6 print:w-6" strokeWidth={1.6} />
+                <p className="mt-3 text-lg font-bold leading-snug text-deck-ink print:mt-1.5 print:text-[13px]">{nameOf(x.id)}</p>
+                <p className="mt-1 text-[15px] leading-snug text-deck-ink/80 print:text-[11px]">
                   {OUTCOME[x.id]}: <strong className="font-bold text-deck-ink">{money(x.counted)} a year</strong>
                   {x.kind === "hours" ? (
                     <>
@@ -380,9 +389,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
                     " in profit on new revenue."
                   )}
                 </p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/80">
-                  <div className="h-full rounded-full bg-deck-blue" style={{ width: `${Math.max(3, (x.counted / maxCounted) * 100)}%` }} />
-                </div>
+                <Bar value={Math.max(0.03, x.counted / maxCounted)} className="bg-deck-blue" trackClassName="mt-3 h-1.5 bg-white/80 print:mt-2" />
               </div>
             );
           })}
@@ -413,7 +420,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       </Slide>
 
       {/* Slide 6: where to start, from the calculator's two biggest areas */}
-      <section className="print-break avoid-break grid gap-4 overflow-hidden rounded-[28px] bg-deck-slide lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] print:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+      <Reveal as="section" className="print-break avoid-break grid gap-4 overflow-hidden rounded-[28px] bg-deck-slide lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] print:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <div className="flex flex-col justify-center p-8 md:p-10">
           <div>
             <h2 className="text-[2rem] font-bold leading-[1.1] tracking-[-0.02em] text-deck-ink md:text-[2.6rem]">
@@ -459,7 +466,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
             </p>
           </div>
         </div>
-      </section>
+      </Reveal>
 
       {/* Appendix */}
       <details className="print-break group rounded-[28px] bg-white p-6 shadow-[0_10px_40px_rgb(60_70_160/0.06)] md:p-8">
@@ -529,7 +536,16 @@ function Shell({ company, date, children }: { company: string; date: string; chi
 
 /** One "slide": the deck's white canvas with a soft lavender wash, one per printed page. */
 function Slide({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <section className={cn("print-break rounded-[28px] bg-deck-slide p-6 md:p-10", className)}>{children}</section>;
+  return (
+    <Reveal as="section" className={cn("print-break rounded-[28px] bg-deck-slide p-6 md:p-10", className)}>
+      {children}
+    </Reveal>
+  );
+}
+
+/** The cover's line-by-line build: CSS only, so it runs with the HTML (globals.css, .animate-build). */
+function build(i: number) {
+  return { style: { animationDelay: `${120 + i * 150}ms` } };
 }
 
 /** Slide title: bold black, with the deck's blue for the second half. */
@@ -548,16 +564,16 @@ function Ring({ className }: { className?: string }) {
     <span
       aria-hidden
       className={cn(
-        "pointer-events-none absolute rounded-full opacity-80 [background:conic-gradient(from_200deg,#ff8ad8,#9a6bff,#5fd0ff,#7d5cff,#ffb36b,#ff8ad8)] [mask:radial-gradient(closest-side,transparent_62%,#000_64%,#000_98%,transparent)]",
+        "pointer-events-none absolute animate-[spin_48s_linear_infinite] rounded-full opacity-80 motion-reduce:animate-none print:animate-none [background:conic-gradient(from_200deg,#ff8ad8,#9a6bff,#5fd0ff,#7d5cff,#ffb36b,#ff8ad8)] [mask:radial-gradient(closest-side,transparent_62%,#000_64%,#000_98%,transparent)]",
         className,
       )}
     />
   );
 }
 
-function CoverFact({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note: string }) {
+function CoverFact({ icon: Icon, label, value, note, i }: { icon: LucideIcon; label: string; value: string; note: string; i: number }) {
   return (
-    <div className="flex items-start gap-4 rounded-[20px] bg-white p-4 shadow-[0_8px_24px_rgb(80_40_140/0.18)]">
+    <div {...build(i)} className="animate-build flex items-start gap-4 rounded-[20px] bg-white p-4 shadow-[0_8px_24px_rgb(80_40_140/0.18)] transition-transform duration-300 ease-brand hover:-translate-y-0.5">
       <Icon className="mt-0.5 h-7 w-7 shrink-0 text-deck-navy" strokeWidth={1.8} />
       <div>
         <p className="text-xs font-semibold text-deck-ink/60">{label}</p>
@@ -615,4 +631,26 @@ function NextStep({ icon: Icon, title, children }: { icon: LucideIcon; title: st
       <span className="mt-1.5 text-xs leading-snug text-deck-ink/70">{children}</span>
     </li>
   );
+}
+
+/** Sample saved result for the development preview (/share/preview). Made-up numbers. */
+function previewResult() {
+  const staff: Record<string, number> = {
+    total_employees: 6800, locations: 14, growth_12m_pct: 6.2, dept_sales: 420, dept_estimating: 35, dept_admin: 260,
+    dept_finance: 180, dept_customer_service: 150, dept_hr: 90, dept_operations: 2400, dept_engineering: 300, dept_it: 120,
+    dept_marketing: 60, dept_legal: 25, dept_management: 40,
+  };
+  return {
+    id: "preview",
+    session_id: "00000000-0000-0000-0000-000000000000",
+    inputs: {
+      price_usd: 350_000,
+      overrides: {},
+      company: { name: "Sample Manufacturing Co", domain: "example.com" },
+      fields: Object.entries(staff).map(([field, value]) => ({ field, value, origin: "apollo" })),
+    },
+    settings: {},
+    outputs: { version: 2 },
+    computed_at: new Date().toISOString(),
+  };
 }

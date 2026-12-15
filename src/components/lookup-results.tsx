@@ -75,7 +75,7 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
       <div className="animate-rise rounded-card border-2 border-accent bg-tj-navy p-5 text-white md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-accent font-heading text-2xl font-extrabold text-black">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-accent font-heading text-2xl font-extrabold text-white">
               {c.name.slice(0, 1).toUpperCase()}
             </span>
             <div className="min-w-0">

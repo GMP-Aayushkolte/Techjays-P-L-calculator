@@ -12,7 +12,7 @@ const POLL_MS = 5_000;
  * recomputes on every keystroke; the value is saved through edit_input when the
  * AE leaves the field. Pitch, scenario and price work the same way.
  */
-export function useSession(initial: SessionData, pendingFromLookup: string[]) {
+export function useSession(initial: SessionData, pendingFromLookup: string[], offline = false) {
   const [data, setData] = useState(initial);
   const [drafts, setDrafts] = useState<Record<string, number | null>>({});
   const [meta, setMeta] = useState(metaOf(initial));
@@ -27,6 +27,11 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
 
   const send = useCallback(
     async (body: Record<string, unknown>) => {
+      // Local preview (development only): apply the change in the browser, nothing is saved.
+      if (offline) {
+        apply(applyLocally(data, body));
+        return true;
+      }
       setSaving(true);
       setError(null);
       try {
@@ -46,7 +51,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
         setSaving(false);
       }
     },
-    [data.session.id, apply],
+    [data, apply, offline],
   );
 
   const setDraft = (field: string, value: number | null) => setDrafts((d) => ({ ...d, [field]: value }));
@@ -121,6 +126,10 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
   }, [clayPending, data.session.id, drafts, apply]);
 
   const saveResult = async (action: "save" | "share") => {
+    if (offline) {
+      setError("Preview only: saving and the CXO summary need the real database.");
+      return null;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -178,4 +187,24 @@ function metaOf(d: SessionData) {
     areas: selectedAreas(s.areas, s.pitch),
     overrides: s.overrides ?? {},
   };
+}
+
+/** The preview's stand-in for the server: the same change the API would make, in memory. */
+function applyLocally(d: SessionData, body: Record<string, unknown>): SessionData {
+  const now = new Date().toISOString();
+  if (body.action === "edit" || body.action === "reset") {
+    const field = String(body.field);
+    const best = d.best.find((b) => b.field_key === field);
+    const value = body.action === "edit" ? (body.value as number | null) : (best?.value_num ?? null);
+    const origin = body.action === "edit" ? "manual" : (best?.source ?? "default");
+    const row = { field_key: field, value_num: value, origin, note: null, updated_at: now, source_fetched_at: null, source_value: best?.value_num ?? null, differs_from_source: false } as SessionData["inputs"][number];
+    const inputs = d.inputs.some((i) => i.field_key === field) ? d.inputs.map((i) => (i.field_key === field ? { ...i, ...row } : i)) : [...d.inputs, row];
+    return { ...d, inputs };
+  }
+  const s = { ...d.session };
+  if (body.price !== undefined) s.price_usd = Number(body.price);
+  if (body.overrides !== undefined) s.overrides = body.overrides as Record<string, number>;
+  if (body.areas !== undefined) s.areas = body.areas as string[];
+  if (body.project_name !== undefined) s.project_name = (body.project_name as string) || null;
+  return { ...d, session: s };
 }

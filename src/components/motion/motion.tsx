@@ -69,6 +69,26 @@ export function Flash({ value, children, className }: { value: string | number; 
   );
 }
 
+/**
+ * A headline number that briefly pops and rings in deck blue when its value changes, so viewers on
+ * a live call see what moved. Never on first render; off for reduced motion.
+ */
+export function Pulse({ value, children }: { value: number | string | null; children: ReactNode }) {
+  const prev = useRef(value);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (prev.current !== value) {
+      prev.current = value;
+      setN((x) => x + 1);
+    }
+  }, [value]);
+  return (
+    <span key={n} className={n ? "value-pulse inline-block rounded-lg" : "inline-block"}>
+      {children}
+    </span>
+  );
+}
+
 /** Fades a block up into place, `i` steps after the page opens. */
 export function rise(i: number): { className: string; style: CSSProperties } {
   return { className: "animate-rise", style: { animationDelay: `${Math.min(i, 12) * 70}ms` } };
@@ -104,7 +124,7 @@ export function StepProgress({ steps, every = 900 }: { steps: string[]; every?: 
           <li key={s} className={`flex items-center gap-3 text-sm transition-colors duration-300 ${state === "next" ? "text-ink-muted/60" : "text-ink"}`}>
             <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
               {state === "done" ? (
-                <span className="animate-pop flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-black text-black">✓</span>
+                <span className="animate-pop flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-black text-white">✓</span>
               ) : state === "now" ? (
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" />
               ) : (

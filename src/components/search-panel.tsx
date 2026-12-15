@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ViewSwap } from "@/components/motion/reveal";
 import { ArrowRight, Building2, Globe, Link2, Mail, MapPin, Search, Users, AlertTriangle, Info } from "lucide-react";
 import { LookupResults } from "@/components/lookup-results";
 import { Button } from "@/components/ui/button";
@@ -38,9 +39,9 @@ type LookupResponse =
   | { status: "error"; kind?: string; message: string; cached?: { session_id: string; company_name: string } | null };
 
 const STATUS_STYLE: Record<string, string> = {
-  done: "bg-accent text-black",
+  done: "bg-accent text-white",
   partial: "bg-accent/20 text-accent-ink",
-  needs_choice: "bg-tj-navy text-accent dark:bg-white dark:text-black",
+  needs_choice: "bg-lilac text-tj-navy dark:text-white",
   pending: "bg-line text-ink-muted",
   enriching: "bg-line text-ink-muted",
   not_found: "bg-line text-ink-muted",
@@ -205,9 +206,12 @@ export function SearchPanel({
         </form>
       </section>
 
-      {busy && <LookupProgress />}
-      {!busy && result?.status === "done" && <LookupResults sessionId={result.session_id} pending={result.pending_sources ?? []} />}
-      {!busy && result && result.status !== "done" && <ResultView result={result} lastInput={lastInput} onChoose={(d) => lookup(lastInput, d)} />}
+      {/* Working → results → next step hand over with a short cross-fade and slide. */}
+      <ViewSwap id={busy ? "busy" : result ? `${result.status}-${"session_id" in result ? result.session_id : ""}` : "idle"}>
+        {busy && <LookupProgress />}
+        {!busy && result?.status === "done" && <LookupResults sessionId={result.session_id} pending={result.pending_sources ?? []} />}
+        {!busy && result && result.status !== "done" && <ResultView result={result} lastInput={lastInput} onChoose={(d) => lookup(lastInput, d)} />}
+      </ViewSwap>
 
       {tiles}
 

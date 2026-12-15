@@ -12,7 +12,7 @@ const BORDER: Record<Tone, string> = {
   techjays: "border-violet-300 bg-violet-50/60",
   assumption: "border-dashed border-orange-400 bg-orange-50/70 dark:bg-orange-950/30",
   result: "border-tj-navy bg-card",
-  final: "border-rose-500 bg-card",
+  final: "border-accent bg-card",
   missing: "border-dashed border-ink-muted/50 bg-card",
 };
 

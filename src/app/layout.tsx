@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Figtree } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { MotionProvider } from "@/components/motion/reveal";
 import "./globals.css";
 
-// One family, DRG dashboard style: heavy Inter for headings and big numbers, regular Inter for body and tables.
-const heading = Inter({ subsets: ["latin"], weight: ["700", "800", "900"], variable: "--font-heading" });
-const body = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
+// The TechJays deck sets everything in a round geometric sans; Figtree is the closest open match.
+const heading = Figtree({ subsets: ["latin"], weight: ["600", "700", "800", "900"], variable: "--font-heading" });
+const body = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
 
 export const metadata: Metadata = {
   title: "ValueSight · TechJays",
@@ -13,7 +14,10 @@ export const metadata: Metadata = {
 };
 
 // Light by default (numbers read best on a light screen share); dark is opt-in and remembered.
-const themeScript = `try{if(localStorage.getItem('tj-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`;
+// The logo intro plays once per browser session and never for reduced motion: decided before the
+// first paint so a repeat visit never flashes it.
+const themeScript = `try{if(localStorage.getItem('tj-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}
+try{if(sessionStorage.getItem('tj-intro')||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='skip'}catch(e){document.documentElement.dataset.intro='skip'}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -22,7 +26,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen font-sans text-[15px] antialiased">
-        <TooltipProvider>{children}</TooltipProvider>
+        <MotionProvider>
+          <TooltipProvider>{children}</TooltipProvider>
+        </MotionProvider>
       </body>
     </html>
   );
