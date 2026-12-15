@@ -304,10 +304,10 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         </div>
       </Slide>
 
-      {/* Slide 3: three years and the full cost */}
+      {/* Slide 3: three years */}
       <Slide>
         <SlideTitle title="Three Years at a Glance" kicker="every cost paid, every month of value counted" />
-        <div className="mt-7 grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] print:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="mt-7">
           <div className="rounded-[22px] border border-deck-line bg-white p-5 md:p-6">
             <p className="text-sm font-semibold text-deck-ink">Running total, month by month</p>
             <div className="mt-3">
@@ -347,26 +347,6 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
               </tbody>
             </table>
             <p className="mt-2 text-xs text-deck-ink/60">Years 2 and 3 assume no growth and no price rises: the same value and running cost as a full year 1.</p>
-          </div>
-
-          <div className="rounded-[22px] bg-deck-sky p-5 md:p-6">
-            <IconDot icon={Receipt} />
-            <p className="mt-3 text-xl font-bold text-deck-ink">What it costs, all in</p>
-            <p className="text-sm text-deck-ink/70">Every cost counted in the numbers above</p>
-            <dl className="mt-4 space-y-2">
-              <CostRow label="TechJays build" note="One-time, at the start" value={money(r.price)} />
-              <CostRow label="Your team's time" note={`${intl(r.internalHours)} hours to set it up, at $${r.costPerHour.toFixed(2)} an hour`} value={money(r.internalCost)} />
-              <CostRow
-                label="Running cost"
-                note={`Licence, support and hosting, from go-live (${Math.round((r.price > 0 ? r.runningCostYear / r.price : 0) * 100)}% of the build a year)`}
-                value={`${money(r.runningCostYear)} / yr`}
-              />
-              <CostRow label="Total, year 1" note={`Build + team time + ${12 - r.monthsToLive} months of running cost`} value={money(r.year1Cost)} strong />
-              <CostRow label="Total, 3 years" note="Year 1 + two full years of running cost" value={money(r.threeYearCost)} strong />
-            </dl>
-            <p className={cn("mt-3 text-xs text-deck-ink/70", roiTooHigh && "hidden")}>
-              Every $1 of total cost over 3 years returns {dollars(r.threeYearCost > 0 ? r.threeYearValue / r.threeYearCost : 0)} of value.
-            </p>
           </div>
         </div>
       </Slide>
@@ -617,18 +597,6 @@ function Case({ name, r, note, main, cap, shadow }: { name: string; r: CalcResul
         <li className="flex items-center gap-2"><i className="h-1.5 w-1.5 rounded-full bg-deck-ink" /> {money(r.threeYearNet)} net over 3 years</li>
       </ul>
       <p className="mt-3 text-xs leading-snug text-deck-ink/65">{note}</p>
-    </div>
-  );
-}
-
-function CostRow({ label, note, value, strong }: { label: string; note: string; value: string; strong?: boolean }) {
-  return (
-    <div className={cn("flex items-baseline justify-between gap-4 rounded-[14px] px-4 py-2.5", strong ? "bg-deck-blue text-white" : "bg-white")}>
-      <div>
-        <dt className="font-semibold">{label}</dt>
-        <dd className={cn("text-xs", strong ? "text-white/80" : "text-deck-ink/65")}>{note}</dd>
-      </div>
-      <dd className={cn("shrink-0 font-bold tnum", strong && "text-lg")}>{value}</dd>
     </div>
   );
 }
