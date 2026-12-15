@@ -179,7 +179,11 @@ function GrowthTrend({ points }: { points: (number | null)[] }) {
 // ---------- Staff per department ---------------------------------------------
 
 export function StaffTable({ api }: { api: SessionApi }) {
-  const total = DEPARTMENTS.reduce((a, d) => a + (api.inputs[d.key] ?? 0), 0);
+  // People in other functions (IT, engineering, marketing, legal, management, unclear titles):
+  // counted from the employee profiles so the total is complete, but no area uses them.
+  const otherStaff =
+    (api.data.best.find((f) => f.field_key === "dept_other") ?? api.data.facts.find((f) => f.field_key === "dept_other"))?.value_num ?? null;
+  const total = DEPARTMENTS.reduce((a, d) => a + (api.inputs[d.key] ?? 0), 0) + (otherStaff ?? 0);
   const employees = api.inputs.total_employees;
   const steps = stepNumbers(api.result);
 
@@ -222,6 +226,16 @@ export function StaffTable({ api }: { api: SessionApi }) {
                 </tr>
               );
             })}
+            {otherStaff != null && (
+              <tr className="border-b border-line">
+                <td className="px-5 py-2 text-ink">
+                  Other functions
+                  <span className="block text-[11px] text-ink-muted">IT, engineering, marketing, legal, management, unclear titles</span>
+                </td>
+                <td className="num px-2 py-2 pr-8 text-ink">{fmt.int(otherStaff)}</td>
+                <td className="px-5 py-2 text-xs text-ink-muted">Not used in the calculation: no area covers these teams</td>
+              </tr>
+            )}
           </tbody>
           <tfoot>
             <tr className="font-medium">
