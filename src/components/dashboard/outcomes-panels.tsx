@@ -504,12 +504,13 @@ function Num({ v, kind = "value" }: { v: ReactNode; kind?: "value" | "sub" | "to
   return (
     <span
       className={cn(
-        "block min-w-[96px] text-right tnum",
+        // pr-2.5 lines every figure up with the text inside the editable boxes above and below it.
+        "block min-w-[96px] pr-2.5 text-right tnum",
         kind === "total"
           ? "font-heading text-xl font-black text-rose-600"
           : kind === "sub"
             ? "font-heading text-[15px] font-extrabold text-ink"
-            : "px-2.5 text-sm font-semibold text-ink",
+            : "text-sm font-semibold text-ink",
       )}
     >
       {v}
@@ -689,10 +690,10 @@ export function CostStep({ r, n }: { r: CalcResult; n: number }) {
         <Line op="=" label="One-time cost" kind="sub" note={`${k(teamCost)} team time + ${k(r.price)} price`}>
           <Num v={k(r.oneTimeCost)} kind="sub" />
         </Line>
-        <Line op="+" label="Running cost a year" note="licence, support and hosting, as a share of the price">
+        <Line label="Running cost a year, as a share of the price" note="licence, support and hosting">
           <Chip v={pct(pctRun)} label="running cost a year" tone={e.tone("running_cost_pct")} edit={e.setting("running_cost_pct", pctRun, "pct")} cell />
         </Line>
-        <Line op="" label="Running cost in year 1" note={`${k(r.runningCostYear)} a year × ${live} of 12 months live`}>
+        <Line op="+" label="Running cost in year 1" note={`${k(r.runningCostYear)} a year × ${live} of 12 months live`}>
           <Num v={k(runYear1)} />
         </Line>
         <Line op="=" label="Year-1 cost, all in" kind="total">
