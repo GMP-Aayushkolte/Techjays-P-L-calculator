@@ -244,7 +244,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
                   {d.note && <span className="block text-[11px] text-ink-muted">{d.note}</span>}
                 </td>
                 <td className="num px-2 py-2 pr-8 text-ink">{fmt.int(d.staff ?? 0)}</td>
-                <td className="px-5 py-2 text-xs text-ink-muted">Not used in the calculation</td>
+                <td className="px-5 py-2 text-xs text-ink-muted">No, shown only: not used in the calculation</td>
               </tr>
             ))}
           </tbody>
