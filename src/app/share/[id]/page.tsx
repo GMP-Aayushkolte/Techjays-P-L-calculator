@@ -34,7 +34,8 @@ const money = (v: number) => {
   if (a >= 1e3) return `${sign}$${Math.round(a / 1e3)}k`;
   return `${sign}$${Math.round(a)}`;
 };
-const roi = (r: CalcResult) => (r.roiYear1 == null ? "–" : `${r.roiYear1.toFixed(1)}×`);
+const times = (v: number | null) => (v == null ? "–" : v >= 100 ? `${Math.round(v).toLocaleString("en-US")}×` : `${v.toFixed(1)}×`);
+const roi = (r: CalcResult) => times(r.roiYear1);
 const payback = (r: CalcResult) => (r.paybackMonths == null ? "–" : `${r.paybackMonths.toFixed(1)} months`);
 const intl = (v: number) => Math.round(v).toLocaleString("en-US");
 const nameOf = (id: string) => USE_CASES.find((u) => u.id === id)?.name ?? id;
@@ -138,7 +139,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         <Kpi hot value={money(r.year1Profit)} label="Net gain, year 1" sub={`${money(r.year1Value)} of value − ${money(r.year1Cost)} all-in cost`} />
         <Kpi value={roi(r)} label="Return on investment, year 1" sub={`Every $1 spent returns $${(r.roiYear1 ?? 0).toFixed(2)} on top`} />
         <Kpi value={payback(r)} label="Payback" sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue - r.runningCostYear / 12)} a month after running costs`} />
-        <Kpi value={money(r.threeYearNet)} label="Net gain over 3 years" sub={`${money(r.threeYearValue)} of value − ${money(r.threeYearCost)} of cost · ${r.roi3y == null ? "–" : `${r.roi3y.toFixed(1)}×`} ROI`} />
+        <Kpi value={money(r.threeYearNet)} label="Net gain over 3 years" sub={`${money(r.threeYearValue)} of value − ${money(r.threeYearCost)} of cost · ${times(r.roi3y)} ROI`} />
       </section>
 
       {/* Range */}
