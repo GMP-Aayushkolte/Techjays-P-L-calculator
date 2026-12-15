@@ -4,6 +4,9 @@
 [build]
   command = "npm run build"
   publish = ".next"
+  # Production (main) is never built: only the staging branch deploys. Netlify skips the build
+  # when this command exits 0, and builds when it exits 1. Remove it to publish production again.
+  ignore = 'if [ "$CONTEXT" = "production" ]; then echo "Production deploys are off: skipping"; exit 0; fi; exit 1'
 
 [build.environment]
   NODE_VERSION = "20"
