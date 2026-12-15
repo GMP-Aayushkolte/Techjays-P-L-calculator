@@ -15,7 +15,8 @@ export const fmt = {
     const a = Math.abs(v);
     const sign = v < 0 ? "−" : "";
     if (a >= 1e9) return `${sign}$${(a / 1e9).toFixed(2)}B`;
-    if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M`;
+    // Three significant figures at most: $641M, $27.9M, $2.35M.
+    if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2)}M`;
     if (a >= 1e3) return `${sign}$${Math.round(a / 1e3)}K`;
     return `${sign}$${Math.round(a)}`;
   },
