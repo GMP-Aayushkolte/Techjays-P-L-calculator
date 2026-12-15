@@ -1,4 +1,5 @@
-import { cn, fmt } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { CountInt } from "@/components/motion/motion";
 
 export interface HomeStats {
   total: number;
@@ -22,12 +23,13 @@ export function StatTiles({ s }: { s: HomeStats }) {
   ];
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-      {tiles.map((t) => (
+      {tiles.map((t, i) => (
         <div
           key={t.label}
-          className={cn("rounded-card p-4 md:p-5", t.hero ? "border-2 border-accent bg-tj-navy text-white" : "bg-tile")}
+          style={{ animationDelay: `${200 + i * 70}ms` }}
+          className={cn("animate-rise motion-lift rounded-card p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-card md:p-5", t.hero ? "border-2 border-accent bg-tj-navy text-white" : "bg-tile")}
         >
-          <p className={cn("font-heading text-3xl font-extrabold tnum md:text-4xl", t.hero ? "text-accent" : "text-ink")}>{fmt.int(t.n)}</p>
+          <p className={cn("font-heading text-3xl font-extrabold tnum md:text-4xl", t.hero ? "text-accent" : "text-ink")}><CountInt value={t.n} /></p>
           <p className={cn("mt-1 text-sm", t.hero ? "text-white/85" : "text-ink-muted")}>{t.label}</p>
         </div>
       ))}

@@ -7,6 +7,7 @@ import { LookupResults } from "@/components/lookup-results";
 import { Button } from "@/components/ui/button";
 import { cn, fmt, timeAgo } from "@/lib/utils";
 import { detectInput } from "@/lib/input-kind";
+import { StepProgress, WorkingBar } from "@/components/motion/motion";
 
 export interface Candidate {
   name: string;
@@ -148,12 +149,13 @@ export function SearchPanel({
 
   return (
     <div className="space-y-6">
-      <section className="card">
+      <section className="card animate-rise">
         <p className="section-label">Prospect lookup</p>
-        <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-ink md:text-4xl">Who are you talking to?</h1>
-        <p className="mt-2 text-sm text-ink-muted">Fill in any one field. We find the rest, and the results appear below.</p>
+        <h1 style={{ animationDelay: "80ms" }} className="animate-rise mt-2 font-heading text-3xl font-extrabold tracking-tight text-ink md:text-4xl">Who are you talking to?</h1>
+        <p style={{ animationDelay: "140ms" }} className="animate-rise mt-2 text-sm text-ink-muted">Fill in any one field. We find the rest, and the results appear below.</p>
         <form
-          className="mt-5"
+          style={{ animationDelay: "200ms" }}
+          className="animate-rise mt-5"
           onSubmit={(e) => {
             e.preventDefault();
             if (primary && !busy) lookup(primary.value);
@@ -209,7 +211,7 @@ export function SearchPanel({
 
       {tiles}
 
-      <section className="card p-0 md:p-0">
+      <section style={{ animationDelay: "650ms" }} className="card animate-rise p-0 md:p-0">
         <div className="space-y-4 p-5 md:p-6">
           <p className="section-label">Recent lookups</p>
           <div className="flex flex-wrap gap-2">
@@ -245,9 +247,16 @@ export function SearchPanel({
 /** Shown while n8n looks the prospect up. */
 function LookupProgress() {
   return (
-    <div className="card flex items-center gap-3" role="status" aria-live="polite">
-      <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-line border-t-accent" />
-      <p className="font-heading text-base font-bold text-ink">Searching…</p>
+    <div className="card animate-rise space-y-4" role="status" aria-live="polite">
+      <div>
+        <p className="font-heading text-lg font-extrabold text-ink">Looking up the company…</p>
+        <p className="mt-0.5 text-sm text-ink-muted">This usually takes 10 to 30 seconds.</p>
+      </div>
+      <WorkingBar />
+      <StepProgress
+        every={2500}
+        steps={["Finding the company", "Pulling headcount and departments", "Checking growth and locations", "Preparing the calculator"]}
+      />
     </div>
   );
 }

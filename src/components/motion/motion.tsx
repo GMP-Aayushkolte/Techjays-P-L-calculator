@@ -73,3 +73,57 @@ export function Flash({ value, children, className }: { value: string | number; 
 export function rise(i: number): { className: string; style: CSSProperties } {
   return { className: "animate-rise", style: { animationDelay: `${Math.min(i, 12) * 70}ms` } };
 }
+
+/** A whole number that counts up; safe to use from server components (no function props). */
+export function CountInt({ value }: { value: number }) {
+  const v = useCountUp(value, { first: 1100 });
+  const [ready, setReady] = useState(false);
+  useIsoLayoutEffect(() => setReady(true), []);
+  return (
+    <span className="transition-opacity duration-150" style={{ opacity: ready ? 1 : 0 }}>
+      {Math.round(v ?? 0).toLocaleString("en-US")}
+    </span>
+  );
+}
+
+/**
+ * Steps that tick off one by one while something loads. It never claims to be finished: the last
+ * step keeps its spinner until the page replaces it.
+ */
+export function StepProgress({ steps, every = 900 }: { steps: string[]; every?: number }) {
+  const [done, setDone] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setDone((d) => Math.min(d + 1, steps.length - 1)), every);
+    return () => clearInterval(t);
+  }, [steps.length, every]);
+  return (
+    <ol className="space-y-2.5">
+      {steps.map((s, i) => {
+        const state = i < done ? "done" : i === done ? "now" : "next";
+        return (
+          <li key={s} className={`flex items-center gap-3 text-sm transition-colors duration-300 ${state === "next" ? "text-ink-muted/60" : "text-ink"}`}>
+            <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+              {state === "done" ? (
+                <span className="animate-pop flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-black text-black">✓</span>
+              ) : state === "now" ? (
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" />
+              ) : (
+                <span className="h-2 w-2 rounded-full bg-line" />
+              )}
+            </span>
+            <span className={state === "now" ? "font-semibold" : undefined}>{s}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** A thin bar that keeps moving while we wait, without pretending to know how long is left. */
+export function WorkingBar() {
+  return (
+    <div className="h-1 w-full overflow-hidden rounded-full bg-line">
+      <div className="animate-working h-full w-1/3 rounded-full bg-accent" />
+    </div>
+  );
+}
