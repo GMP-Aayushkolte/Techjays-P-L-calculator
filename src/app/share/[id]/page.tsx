@@ -13,7 +13,7 @@ import { inputTone, staffSummary, type Tone } from "@/components/dashboard/tones
 import { PoweredByDrg, TechJaysLogo } from "@/components/brand/logos";
 import { PrintButton } from "@/components/cxo/print-button";
 import { NetChart } from "@/components/cxo/net-chart";
-import { cn } from "@/lib/utils";
+import { cn, fmt } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Business case · TechJays", robots: { index: false, follow: false } };
@@ -27,17 +27,24 @@ type Meta = {
 
 // ---------- Formatting ---------------------------------------------------------
 
-const money = (v: number) => {
-  const a = Math.abs(v);
-  const sign = v < 0 ? "−" : "";
-  if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M`;
-  if (a >= 1e3) return `${sign}$${Math.round(a / 1e3)}k`;
-  return `${sign}$${Math.round(a)}`;
-};
+/** $2.35B, $641M, $27.9M, $239k: never more than three significant figures. */
+const money = (v: number) => fmt.usdShort(v).replace("K", "k");
+/** 11.1 million, 52,300, 940: rounded to what anyone would say out loud. */
+const roundHours = (v: number) =>
+  v >= 1e6 ? `${(v / 1e6).toFixed(1)} million` : v >= 1e4 ? intl(Math.round(v / 100) * 100) : intl(v);
 const times = (v: number | null) => (v == null ? "–" : v >= 100 ? `${Math.round(v).toLocaleString("en-US")}×` : `${v.toFixed(1)}×`);
 const roi = (r: CalcResult) => times(r.roiYear1);
 const payback = (r: CalcResult) => (r.paybackMonths == null ? "–" : `${r.paybackMonths.toFixed(1)} months`);
 const intl = (v: number) => Math.round(v).toLocaleString("en-US");
+/** Payback put the way a CFO would say it: months after go-live, not a total that hides the build months. */
+/** "$2.40", "$117", "$2,676": cents only while they still matter. */
+const dollars = (v: number | null) => (v == null ? "–" : v >= 100 ? `$${intl(v)}` : `$${v.toFixed(2)}`);
+const paybackNote = (r: CalcResult) => {
+  if (r.paybackMonths == null) return "Does not pay back on these numbers";
+  const after = r.paybackMonths - r.monthsToLive;
+  if (after <= 1) return "Fully paid back within the first month live";
+  return `Fully paid back ${after.toFixed(1)} months after go-live (month ${Math.ceil(r.paybackMonths)})`;
+};
 const nameOf = (id: string) => USE_CASES.find((u) => u.id === id)?.name ?? id;
 
 /** What each area means to a CXO, in one line. */
@@ -120,25 +127,51 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
 
   return (
     <Shell company={company} date={date}>
-      {/* The answer, in one sentence */}
+      {/* The answer first: one number, the three-year view, then the facts behind it */}
       <section className="avoid-break">
-        <p className="section-label">Prepared for {company}</p>
-        <h1 className="mt-2 max-w-4xl font-heading text-3xl font-black leading-tight tracking-tight text-ink md:text-[2.6rem]">
-          {money(r.year1Profit)} net gain in year 1, {money(r.threeYearNet)} over three years.
-        </h1>
-        <p className="mt-3 max-w-3xl text-base leading-relaxed text-ink-muted md:text-lg">
-          TechJays AI gives {company} back about <strong className="text-ink">{intl(hoursBack)} hours a year</strong>
-          {people >= 1 && <> (the work of {people.toFixed(0)} full-time people)</>}
-          {r.profitNewRevenue > 0 && <> and wins more of the bids it already makes</>}. With every cost counted, it
-          pays for itself in <strong className="text-ink">{payback(r)}</strong>, including {r.monthsToLive} months to go live.
+        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-muted">
+          Business case <span className="mx-1.5 text-line">|</span> Prepared for {company}
         </p>
+        <h1 className="mt-3 max-w-4xl font-heading text-4xl font-black leading-[1.05] tracking-tight text-ink md:text-[3.25rem]">
+          {money(r.year1Profit)} net gain in year one.
+          <span className="mt-1 block text-ink-muted/70">{money(r.threeYearNet)} over three years.</span>
+        </h1>
+        <p className="mt-5 max-w-3xl text-base leading-relaxed text-ink-muted md:text-[17px]">
+          {hoursBack > 0 ? (
+            <>
+              TechJays AI takes repetitive work off {company}&apos;s teams
+              {r.profitNewRevenue > 0 ? " and helps them win more of the work they already compete for" : ""}. Every cost is counted: the
+              build, {company}&apos;s own team time, and running costs.
+            </>
+          ) : (
+            <>
+              TechJays AI helps {company} win more of the work it already competes for. Every cost is counted: the build, {company}&apos;s own
+              team time, and running costs.
+            </>
+          )}
+        </p>
+        <dl className={cn("mt-6 grid max-w-4xl gap-px overflow-hidden rounded-card border border-line bg-line", hoursBack > 0 ? "sm:grid-cols-3 print:grid-cols-3" : "sm:grid-cols-2 print:grid-cols-2")}>
+          {hoursBack > 0 && (
+            <HeroFact
+              label="Time given back"
+              value={`${roundHours(hoursBack)} hours a year`}
+              note={people >= 1 ? `The work of about ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people` : "Across the areas in scope"}
+            />
+          )}
+          <HeroFact label="Time to value" value={`Live in ${r.monthsToLive} months`} note={paybackNote(r)} />
+          <HeroFact
+            label="Range, net gain year one"
+            value={`${money(range.conservative.year1Profit)} – ${money(range.upside.year1Profit)}`}
+            note="Conservative to upside case, same company facts"
+          />
+        </dl>
       </section>
 
       {/* Four headline numbers */}
       <section className="avoid-break grid gap-3 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
         <Kpi hot value={money(r.year1Profit)} label="Net gain, year 1" sub={`${money(r.year1Value)} of value − ${money(r.year1Cost)} all-in cost`} />
-        <Kpi value={roi(r)} label="Return on investment, year 1" sub={`Every $1 spent returns $${(r.roiYear1 ?? 0).toFixed(2)} on top`} />
-        <Kpi value={payback(r)} label="Payback" sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue - r.runningCostYear / 12)} a month after running costs`} />
+        <Kpi value={roi(r)} label="Return on investment, year 1" sub={`Every $1 spent in year 1 returns ${dollars(r.roiYear1)} on top`} />
+        <Kpi value={payback(r)} label="Payback, from signing" sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue - r.runningCostYear / 12)} a month after running costs`} />
         <Kpi value={money(r.threeYearNet)} label="Net gain over 3 years" sub={`${money(r.threeYearValue)} of value − ${money(r.threeYearCost)} of cost · ${times(r.roi3y)} ROI`} />
       </section>
 
@@ -231,7 +264,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
             <CostRow label="Total, 3 years" note="Year 1 + two full years of running cost" value={money(r.threeYearCost)} strong />
           </dl>
           <p className="mt-3 text-xs text-ink-muted">
-            Value per dollar over 3 years: every $1 of total cost returns ${(r.threeYearCost > 0 ? r.threeYearValue / r.threeYearCost : 0).toFixed(2)} of value.
+            Value per dollar over 3 years: every $1 of total cost returns {dollars(r.threeYearCost > 0 ? r.threeYearValue / r.threeYearCost : 0)} of value.
           </p>
         </section>
       </div>
@@ -343,6 +376,16 @@ function Shell({ company, date, children }: { company: string; date: string; chi
           <PoweredByDrg tone="dark" />
         </div>
       </footer>
+    </div>
+  );
+}
+
+function HeroFact({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="bg-card px-5 py-4">
+      <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-muted">{label}</dt>
+      <dd className="mt-1.5 font-heading text-lg font-extrabold leading-tight tnum text-ink">{value}</dd>
+      <dd className="mt-1 text-xs leading-snug text-ink-muted">{note}</dd>
     </div>
   );
 }
