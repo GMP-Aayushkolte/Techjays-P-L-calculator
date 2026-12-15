@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
 import {
   BarChart3,
+  Briefcase,
+  Cog,
+  Megaphone,
+  Monitor,
+  Scale,
   Calculator,
   CalendarCheck,
   Check,
@@ -92,6 +97,11 @@ const OUTCOME: Record<string, string> = {
   B8: "New-hire paperwork and HR admin handled automatically",
   B9: "Crews dispatched and scheduled with less back-and-forth",
   B10: "One view across every site, without manual roll-ups",
+  B11: "Specs, change requests and technical documents drafted for engineers",
+  B12: "IT helpdesk tickets answered and routed automatically",
+  B13: "Marketing copy and content drafted in minutes",
+  B14: "Contracts and compliance documents checked automatically",
+  B15: "Executive reports and briefings that build themselves",
 };
 
 // CXO view of a saved business case: the answer first, the maths in the appendix.
@@ -481,6 +491,11 @@ const AREA_ICON: Record<string, LucideIcon> = {
   B8: UserPlus,
   B9: Truck,
   B10: MapIcon,
+  B11: Cog,
+  B12: Monitor,
+  B13: Megaphone,
+  B14: Scale,
+  B15: Briefcase,
 };
 
 function Shell({ company, date, children }: { company: string; date: string; children: React.ReactNode }) {

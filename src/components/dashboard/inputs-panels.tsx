@@ -178,15 +178,8 @@ function GrowthTrend({ points }: { points: (number | null)[] }) {
 
 // ---------- Staff per department ---------------------------------------------
 
-/** Counted from the employee profiles and shown, but no area of the calculator works on these teams. */
-const OTHER_DEPARTMENTS = [
-  { key: "dept_it", label: "IT", note: "" },
-  { key: "dept_engineering", label: "Engineering / R&D", note: "" },
-  { key: "dept_marketing", label: "Marketing", note: "" },
-  { key: "dept_legal", label: "Legal / compliance", note: "" },
-  { key: "dept_management", label: "Management", note: "CEO, directors, general managers" },
-  { key: "dept_other", label: "Other", note: "Unclear or missing job titles" },
-];
+/** Counted from the employee profiles and shown, but no area of the calculator uses it. */
+const OTHER_DEPARTMENTS = [{ key: "dept_other", label: "Other", note: "Unclear or missing job titles" }];
 
 export function StaffTable({ api }: { api: SessionApi }) {
   // Departments no calculator area uses: counted from the employee profiles so the total is complete.

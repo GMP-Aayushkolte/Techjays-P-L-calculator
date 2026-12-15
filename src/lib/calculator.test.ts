@@ -67,7 +67,7 @@ describe("areas", () => {
   });
   it("falls back to the old pitch when no areas are saved", () => {
     const r = calculate({ inputs: gprs, settings: s, pitch: "C1", scenario: "base", price: 200_000 });
-    expect(r.rows.filter((x) => x.inPitch).map((x) => x.id)).toEqual(["B1", "B2", "B3"]);
+    expect(r.rows.filter((x) => x.inPitch).map((x) => x.id)).toEqual(["B1", "B2", "B3", "B13"]);
   });
   it("lists only settings the ticked areas use", () => {
     const r = calculate(base);

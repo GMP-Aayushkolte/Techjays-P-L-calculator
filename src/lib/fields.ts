@@ -24,6 +24,11 @@ export const DEPARTMENTS = [
   { key: "dept_customer_service", label: "Customer service" },
   { key: "dept_hr", label: "HR" },
   { key: "dept_operations", label: "Operations" },
+  { key: "dept_engineering", label: "Engineering / R&D" },
+  { key: "dept_it", label: "IT" },
+  { key: "dept_marketing", label: "Marketing" },
+  { key: "dept_legal", label: "Legal / compliance" },
+  { key: "dept_management", label: "Management" },
 ] as const;
 export type DeptKey = (typeof DEPARTMENTS)[number]["key"];
 

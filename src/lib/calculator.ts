@@ -61,6 +61,11 @@ export const DEFAULT_SETTINGS = {
   share_hr_admin: 0.25,
   share_dispatch: 0.15,
   share_site_rollup: 0.05,
+  share_engineering_docs: 0.2,
+  share_it_helpdesk: 0.3,
+  share_marketing_content: 0.3,
+  share_contract_review: 0.3,
+  share_exec_reporting: 0.1,
   // Multiplier on every AI time cut for the low and high scenarios (base = 1).
   scenario_low: 0.75,
   scenario_high: 1.15,
@@ -105,6 +110,11 @@ export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumptio
   share_hr_admin: "assumption",
   share_dispatch: "assumption",
   share_site_rollup: "assumption",
+  share_engineering_docs: "assumption",
+  share_it_helpdesk: "assumption",
+  share_marketing_content: "assumption",
+  share_contract_review: "assumption",
+  share_exec_reporting: "assumption",
   scenario_low: "assumption",
   scenario_high: "assumption",
   cap_dept_share: "assumption",
@@ -131,7 +141,7 @@ export function resolveSettings(rows: { key: string; value: number | string }[])
   return s;
 }
 
-// ---------- Use cases (B1–B10) ---------------------------------------------
+// ---------- Use cases (B1–B15) ---------------------------------------------
 
 type CutKey = "cut_estimating" | "cut_reporting" | "cut_documents" | "cut_default";
 type ShareKey = Extract<SettingKey, `share_${string}`>;
@@ -159,6 +169,11 @@ export const USE_CASES: UseCase[] = [
   { id: "B8", name: "HR onboarding and admin", dept: "dept_hr", cut: "cut_default", share: "share_hr_admin", pitches: ["C2", "C3"] },
   { id: "B9", name: "Field dispatch and scheduling", dept: "dept_operations", cut: "cut_default", share: "share_dispatch", pitches: ["C3", "C4"] },
   { id: "B10", name: "Multi-site roll-up", dept: "dept_operations", cut: "cut_reporting", share: "share_site_rollup", pitches: ["C4"] },
+  { id: "B11", name: "Engineering documents and specs", dept: "dept_engineering", cut: "cut_default", share: "share_engineering_docs", pitches: ["C3"] },
+  { id: "B12", name: "IT helpdesk tickets", dept: "dept_it", cut: "cut_default", share: "share_it_helpdesk", pitches: ["C2"] },
+  { id: "B13", name: "Marketing content", dept: "dept_marketing", cut: "cut_documents", share: "share_marketing_content", pitches: ["C1"] },
+  { id: "B14", name: "Contract and compliance review", dept: "dept_legal", cut: "cut_default", share: "share_contract_review", pitches: ["C2"] },
+  { id: "B15", name: "Executive reporting", dept: "dept_management", cut: "cut_reporting", share: "share_exec_reporting", pitches: ["C4"] },
 ];
 
 /** Every area: the calculator always counts all of them. */
@@ -177,7 +192,7 @@ export type Inputs = Record<string, number | null | undefined>;
 export interface CalcParams {
   inputs: Inputs;
   settings: Settings;
-  /** Use-case ids (B1–B10) the project covers. When missing, the old pitch's rows are used. */
+  /** Use-case ids (B1–B15) the project covers. When missing, the old pitch's rows are used. */
   areas?: string[] | null;
   pitch?: PitchKey;
   scenario: Scenario;

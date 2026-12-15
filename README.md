@@ -32,6 +32,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 4. Run `supabase/calculator-v2.sql` once. It adds the project name and areas to each calculator, and the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live) so they can be edited in Settings. Until it runs the calculator uses built-in defaults and can't save a project name or areas.
    Then run `supabase/cxo-caps.sql` once, so the credibility caps (30% of a department, new-revenue profit ≤ cost savings, flag ROI above 20×) and the full-cost settings (200 h of the prospect's team time, running cost 20% of the price a year) can be changed in Settings.
    Then run `supabase/price-scaling.sql` once, so the suggested price (base $200k up to 1,000 employees, growing with the square root of headcount) can be changed in Settings. The calculator shows it under the price in step 3, with a "Use it" button, and warns the AE when the price is far below it.
+   Then run `supabase/new-areas.sql` once, so the time-on-task percentages for areas B11–B15 (Engineering / R&D, IT, Marketing, Legal / compliance, Management) can be changed in Settings.
 5. **Users:** there is no sign-in. On first use the app creates one shared `app_users` row, `guest@p-l-calculator.app` ("Guest", role `admin`), and records every lookup, edit and saved result against it. Settings is open to everyone.
 
 ### 2. n8n

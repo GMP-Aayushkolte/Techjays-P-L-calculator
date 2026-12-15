@@ -27,6 +27,11 @@ export const SETTING_LABEL: Record<string, string> = {
   share_hr_admin: "HR time on onboarding and admin",
   share_dispatch: "Operations time on dispatch and scheduling",
   share_site_rollup: "Operations time on site reports",
+  share_engineering_docs: "Engineering time on documents and specs",
+  share_it_helpdesk: "IT time on helpdesk tickets",
+  share_marketing_content: "Marketing time writing content",
+  share_contract_review: "Legal time reviewing contracts and compliance",
+  share_exec_reporting: "Management time on reports and briefings",
   scenario_low: "Low scenario multiplier",
   scenario_high: "High scenario multiplier",
   cap_dept_share: "Cap: most of one department AI can free",
@@ -286,6 +291,11 @@ const DEPT_NOUN: Record<string, string> = {
   dept_customer_service: "service staff",
   dept_hr: "HR staff",
   dept_operations: "operations staff",
+  dept_engineering: "engineers",
+  dept_it: "IT staff",
+  dept_marketing: "marketing staff",
+  dept_legal: "legal staff",
+  dept_management: "managers",
 };
 
 const SHARE_NOUN: Record<string, string> = {
@@ -298,6 +308,11 @@ const SHARE_NOUN: Record<string, string> = {
   B8: "time on HR admin",
   B9: "time dispatching",
   B10: "time on site reports",
+  B11: "time on documents and specs",
+  B12: "time on helpdesk tickets",
+  B13: "time writing content",
+  B14: "time reviewing contracts",
+  B15: "time on reports and briefings",
 };
 
 const STEP_TITLE: Record<string, string> = {
@@ -311,6 +326,11 @@ const STEP_TITLE: Record<string, string> = {
   B8: "HR onboarding and admin hours saved",
   B9: "Dispatch and scheduling hours saved",
   B10: "Multi-site roll-up hours saved",
+  B11: "Engineering documents hours saved",
+  B12: "IT helpdesk hours saved",
+  B13: "Marketing content hours saved",
+  B14: "Contract and compliance review hours saved",
+  B15: "Executive reporting hours saved",
 };
 
 const PROOF: Record<string, string> = {
@@ -330,6 +350,11 @@ const CUT_OF: Record<string, SettingKey> = {
   B8: "cut_default",
   B9: "cut_default",
   B10: "cut_reporting",
+  B11: "cut_default",
+  B12: "cut_default",
+  B13: "cut_documents",
+  B14: "cut_default",
+  B15: "cut_reporting",
 };
 
 const SHARE_OF: Record<string, SettingKey> = {
@@ -342,6 +367,11 @@ const SHARE_OF: Record<string, SettingKey> = {
   B8: "share_hr_admin",
   B9: "share_dispatch",
   B10: "share_site_rollup",
+  B11: "share_engineering_docs",
+  B12: "share_it_helpdesk",
+  B13: "share_marketing_content",
+  B14: "share_contract_review",
+  B15: "share_exec_reporting",
 };
 
 /** Step numbers: every hours area is in step 1 (the table), the revenue area is step 2. */
@@ -899,9 +929,9 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
 const PCT_SOURCES: { key: SettingKey; usedFor: string; source: string }[] = [
   { key: "cut_estimating", usedFor: "Estimating (B1)", source: "TechJays CEO Coaching partner page: 70% reduction in overall estimating time" },
   { key: "cut_win_rate", usedFor: "Win rate (B2)", source: "Same page: 27% improvement in win rates from streamlined, automated estimation" },
-  { key: "cut_reporting", usedFor: "Reporting (B6), site roll-ups (B10)", source: "Same page: about 80% time saved on approvals and reporting functions" },
-  { key: "cut_documents", usedFor: "Documents (B3)", source: "TechJays' own workbook: proposal decks went from 11 hours to 3 hours, so (11 − 3) ÷ 11 = 72.7%" },
-  { key: "cut_default", usedFor: "Coordination, invoicing, service inbox, HR, dispatch (B4, B5, B7, B8, B9)", source: "Our placeholder: no TechJays number exists yet" },
+  { key: "cut_reporting", usedFor: "Reporting (B6), site roll-ups (B10), executive reporting (B15)", source: "Same page: about 80% time saved on approvals and reporting functions" },
+  { key: "cut_documents", usedFor: "Documents (B3), marketing content (B13)", source: "TechJays' own workbook: proposal decks went from 11 hours to 3 hours, so (11 − 3) ÷ 11 = 72.7%" },
+  { key: "cut_default", usedFor: "Coordination, invoicing, service inbox, HR, dispatch, engineering documents, IT helpdesk, contract review (B4, B5, B7, B8, B9, B11, B12, B14)", source: "Our placeholder: no TechJays number exists yet" },
 ];
 
 export function PctSources({ settings, company }: { settings: Record<string, number>; company: string }) {

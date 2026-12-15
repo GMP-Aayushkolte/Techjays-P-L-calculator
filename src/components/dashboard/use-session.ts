@@ -94,7 +94,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[]) {
     return updateMeta({ overrides: next });
   };
   const result = useMemo(
-    // Every area B1–B10 always counts, at the published (base) figures.
+    // Every area B1–B15 always counts, at the published (base) figures.
     () => calculate({ inputs, settings, areas: ALL_AREAS, scenario: "base", price: meta.price }),
     [inputs, settings, meta],
   );
