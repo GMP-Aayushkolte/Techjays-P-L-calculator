@@ -187,6 +187,7 @@ export function Dashboard({
             r={api.result}
             staffTone={staffTone}
             scenario={api.meta.scenario}
+            hoursOnly
           />
         </section>
 

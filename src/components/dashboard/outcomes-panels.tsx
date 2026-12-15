@@ -648,7 +648,18 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
 }
 
 /** Every calculation step, in reading order. Used by the calculator and the CXO appendix. */
-export function CalcSteps({ r, staffTone, scenario }: { r: CalcResult; staffTone: StaffTone; scenario: string }) {
+export function CalcSteps({
+  r,
+  staffTone,
+  scenario,
+  hoursOnly,
+}: {
+  r: CalcResult;
+  staffTone: StaffTone;
+  scenario: string;
+  /** Only step 1 (the hours table): the dashboard leaves out steps 2–6; the CXO appendix shows them all. */
+  hoursOnly?: boolean;
+}) {
   const rev = r.rows.filter((x) => x.inPitch && x.kind === "revenue");
   const hasHours = r.rows.some((x) => x.inPitch && x.kind === "hours");
   let n = 0;
@@ -658,7 +669,8 @@ export function CalcSteps({ r, staffTone, scenario }: { r: CalcResult; staffTone
   return (
     <div className="space-y-4">
       {hasHours && <HoursTable r={r} n={next()} staffTone={staffTone} scenario={scenario} />}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {!hoursOnly && (
+        <div className="grid gap-4 lg:grid-cols-2">
         {rev.map((row) => (
           <RevenueStep key={row.id} row={row} r={r} n={next()} staffTone={staffTone} scenario={scenario} />
         ))}
@@ -666,7 +678,8 @@ export function CalcSteps({ r, staffTone, scenario }: { r: CalcResult; staffTone
         <PnlStep r={r} n={next()} />
         <RoiStep r={r} n={next()} />
         <ThreeYearStep r={r} n={next()} className={threeWide ? "lg:col-span-2" : undefined} />
-      </div>
+        </div>
+      )}
     </div>
   );
 }
