@@ -1,5 +1,5 @@
 {
-  "name": "TechJays: Prospect Lookup → Calculator (all-in-one)",
+  "name": "TechJays: Prospect Lookup \u2192 Calculator (all-in-one)",
   "nodes": [
     {
       "parameters": {
@@ -610,17 +610,22 @@
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "REPLACE_WITH_MOLDSETS_ENDPOINT",
-        "sendQuery": true,
-        "queryParameters": {
+        "method": "POST",
+        "url": "https://api.moltsets.com/api/v1/tools/search_companies",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
           "parameters": [
             {
-              "name": "domain",
-              "value": "={{ $('Found a Domain?').first().json.domain }}"
+              "name": "User-Agent",
+              "value": "techjays-roi-calculator/1.0"
             }
           ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domain: $('Found a Domain?').first().json.domain, limit: 1 }) }}",
         "options": {}
       },
       "id": "fc0f6f87-8664-4ce7-a860-7770406d5a75",
@@ -631,13 +636,18 @@
         3600,
         540
       ],
-      "disabled": true,
       "onError": "continueRegularOutput",
-      "notes": "Disabled until MoldSets API details are confirmed. Add its auth, then enable this and the next two nodes."
+      "notes": "MoltSets tools are POST + JSON body. Credential: Header Auth, name 'Authorization', value 'Bearer <your key>'.",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_MOLTSETS_CRED_ID",
+          "name": "Moltsets API"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "// TODO: map MoldSets' real field names once you have their API docs.\nconst r = $input.first().json;\nconst num = v => (v === null || v === undefined || isNaN(Number(v))) ? undefined : Number(v);\nconst facts = {\n  total_employees: num(r.employee_count),   // replace with MoldSets' field\n  locations:       num(r.locations_count),  // replace with MoldSets' field\n};\nObject.keys(facts).forEach(k => facts[k] === undefined && delete facts[k]);\n// A failed call (bad key, placeholder URL, no credits) is not \"nothing found\": save nothing,\n// so the app shows the source as not connected instead of inventing an empty result.\nreturn [{ json: { raw: r, facts, ok: !r.error } }];"
+        "jsCode": "// Turns MoltSets search_companies into calculator facts.\n// The response shape is not documented publicly, so this looks in the usual places.\n// After the first real run, open this node's input and tighten the field names if needed.\nconst r = $input.first().json;\nconst num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? undefined : Number(v);\nconst list = [r.data, r.results, r.companies, r.data && r.data.companies, r.data && r.data.results, r.result]\n  .find(x => Array.isArray(x)) || [];\nconst c = list[0] || (r.data && !Array.isArray(r.data) ? r.data : {}) || {};\nconst first = (...vals) => vals.find(v => v !== undefined && v !== null && v !== '');\nconst locs = first(c.locations_count, c.location_count, c.number_of_locations, c.num_locations, c.office_count,\n  Array.isArray(c.locations) ? c.locations.length : c.locations);\nconst facts = {\n  total_employees: num(first(c.employee_count, c.employees, c.num_employees, c.estimated_num_employees, c.headcount)),\n  locations: num(locs),\n  industry: first(c.industry, c.linkedin_industry) || undefined,\n};\nObject.keys(facts).forEach(k => (facts[k] === undefined || facts[k] === null) && delete facts[k]);\n// A failed call (bad key, wrong URL, no credits) is not \"nothing found\": save nothing.\nconst failed = !!r.error || r.status === 'error' || (r.status && r.status !== 'ok' && r.status !== 'not_found');\nreturn [{ json: { raw: r, facts, ok: !failed } }];"
       },
       "id": "c0bd83fe-571d-4962-a37c-f24cfccca70f",
       "name": "Map MoldSets Fields",
@@ -646,8 +656,7 @@
       "position": [
         3840,
         540
-      ],
-      "disabled": true
+      ]
     },
     {
       "parameters": {
@@ -670,8 +679,7 @@
           "id": "REPLACE_POSTGRES_CRED_ID",
           "name": "TechJays Postgres"
         }
-      },
-      "disabled": true
+      }
     },
     {
       "parameters": {
