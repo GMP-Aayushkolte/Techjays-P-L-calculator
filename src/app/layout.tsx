@@ -8,8 +8,8 @@ const heading = Inter({ subsets: ["latin"], weight: ["700", "800", "900"], varia
 const body = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
 
 export const metadata: Metadata = {
-  title: "TechJays Prospect Lookup & ROI Calculator",
-  description: "Prospect lookup and ROI calculator for TechJays account executives. Powered by Dollar Revenue Group.",
+  title: "ValueSight · TechJays",
+  description: "ValueSight: prospect lookup and ROI calculator for TechJays account executives.",
 };
 
 // Light by default (numbers read best on a light screen share); dark is opt-in and remembered.

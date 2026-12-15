@@ -39,14 +39,12 @@ export function TopBar({ last }: { last: LastLookup | null }) {
   return (
     <header className="bg-tj-navy text-white">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-4 px-4 py-5 md:px-8 md:py-6">
-        <Link href="/" className="flex min-w-0 items-center gap-4" aria-label="TechJays ROI Calculator home">
+        <Link href="/" className="flex min-w-0 items-center gap-4" aria-label="ValueSight home">
           <TechJaysLogo className="h-7 shrink-0" />
           <span className="hidden h-9 w-px bg-white/20 sm:block" aria-hidden />
           <span className="min-w-0">
-            <span className="block truncate font-heading text-lg font-extrabold leading-tight md:text-xl">Prospect lookup &amp; ROI calculator</span>
-            <span className="block truncate text-xs text-white/60 md:text-sm">
-              TechJays · Company lookup · Year-1 ROI &amp; payback
-            </span>
+            <span className="block truncate font-heading text-lg font-extrabold leading-tight md:text-xl">ValueSight</span>
+            <span className="block truncate text-xs text-white/60 md:text-sm">Prospect lookup &amp; ROI calculator</span>
           </span>
         </Link>
 
