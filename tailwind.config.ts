@@ -23,6 +23,14 @@ export default {
         good: v("good"),
         bad: v("bad"),
         assumption: v("assumption"),
+        // TechJays corporate deck (CXO summary only): fixed, light-only colours.
+        "deck-ink": "#0B0B12",
+        "deck-blue": "#2440D8",
+        "deck-navy": "#23378F",
+        "deck-bright": "#1F3FE6",
+        "deck-sky": "#DCE6FD",
+        "deck-lilac": "#E6E2FB",
+        "deck-line": "#E4E6F2",
       },
       fontFamily: {
         heading: ["var(--font-heading)", "system-ui", "sans-serif"],
@@ -32,6 +40,9 @@ export default {
       boxShadow: { card: "0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.05)" },
       backgroundImage: {
         "drg-gradient": "linear-gradient(90deg, var(--drg-grad-start), var(--drg-grad-end))",
+        "deck-page": "radial-gradient(1200px 600px at 100% 0%, #EEF0FF 0%, transparent 60%), radial-gradient(900px 600px at 0% 100%, #F7EEFF 0%, transparent 60%), linear-gradient(#FAFBFF, #FAFBFF)",
+        "deck-slide": "radial-gradient(800px 400px at 100% 0%, #EFF1FF 0%, transparent 70%), radial-gradient(700px 400px at 0% 100%, #FBF1FF 0%, transparent 70%), linear-gradient(#FFFFFF, #FFFFFF)",
+        "deck-purple": "linear-gradient(180deg, #B4A9DC 0%, #C384E2 100%)",
       },
     },
   },

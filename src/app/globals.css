@@ -41,6 +41,23 @@
   --good: 60 220 120;
 }
 
+/* CXO summary in the TechJays deck style: light only, deck blue as the accent,
+   the deck's typeface for everything inside (the appendix components included). */
+.deck {
+  --font-heading: var(--font-deck);
+  --font-body: var(--font-deck);
+  --bg: 250 251 255;
+  --card: 255 255 255;
+  --tile: 236 240 254;
+  --ink: 11 11 18;
+  --ink-muted: 88 90 110;
+  --line: 228 230 242;
+  --accent: 36 64 216;
+  --accent-ink: 36 64 216;
+  --good: 36 64 216;
+  color-scheme: light;
+}
+
 html, body { @apply bg-bg text-ink; }
 body { font-feature-settings: "cv11"; }
 
