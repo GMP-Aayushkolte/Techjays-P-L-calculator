@@ -178,12 +178,23 @@ function GrowthTrend({ points }: { points: (number | null)[] }) {
 
 // ---------- Staff per department ---------------------------------------------
 
+/** Counted from the employee profiles and shown, but no area of the calculator works on these teams. */
+const OTHER_DEPARTMENTS = [
+  { key: "dept_it", label: "IT", note: "" },
+  { key: "dept_engineering", label: "Engineering / R&D", note: "" },
+  { key: "dept_marketing", label: "Marketing", note: "" },
+  { key: "dept_legal", label: "Legal / compliance", note: "" },
+  { key: "dept_management", label: "Management", note: "CEO, directors, general managers" },
+  { key: "dept_other", label: "Other", note: "Unclear or missing job titles" },
+];
+
 export function StaffTable({ api }: { api: SessionApi }) {
-  // People in other functions (IT, engineering, marketing, legal, management, unclear titles):
-  // counted from the employee profiles so the total is complete, but no area uses them.
-  const otherStaff =
-    (api.data.best.find((f) => f.field_key === "dept_other") ?? api.data.facts.find((f) => f.field_key === "dept_other"))?.value_num ?? null;
-  const total = DEPARTMENTS.reduce((a, d) => a + (api.inputs[d.key] ?? 0), 0) + (otherStaff ?? 0);
+  // Departments no calculator area uses: counted from the employee profiles so the total is complete.
+  const factOf = (k: string) =>
+    (api.data.best.find((f) => f.field_key === k) ?? api.data.facts.find((f) => f.field_key === k))?.value_num ?? null;
+  const extra = OTHER_DEPARTMENTS.map((d) => ({ ...d, staff: factOf(d.key) })).filter((d) => d.staff != null);
+  const total =
+    DEPARTMENTS.reduce((a, d) => a + (api.inputs[d.key] ?? 0), 0) + extra.reduce((a, d) => a + (d.staff ?? 0), 0);
   const employees = api.inputs.total_employees;
   const steps = stepNumbers(api.result);
 
@@ -226,16 +237,16 @@ export function StaffTable({ api }: { api: SessionApi }) {
                 </tr>
               );
             })}
-            {otherStaff != null && (
-              <tr className="border-b border-line">
+            {extra.map((d) => (
+              <tr key={d.key} className="border-b border-line">
                 <td className="px-5 py-2 text-ink">
-                  Other functions
-                  <span className="block text-[11px] text-ink-muted">IT, engineering, marketing, legal, management, unclear titles</span>
+                  {d.label}
+                  {d.note && <span className="block text-[11px] text-ink-muted">{d.note}</span>}
                 </td>
-                <td className="num px-2 py-2 pr-8 text-ink">{fmt.int(otherStaff)}</td>
-                <td className="px-5 py-2 text-xs text-ink-muted">Not used in the calculation: no area covers these teams</td>
+                <td className="num px-2 py-2 pr-8 text-ink">{fmt.int(d.staff ?? 0)}</td>
+                <td className="px-5 py-2 text-xs text-ink-muted">Not used in the calculation</td>
               </tr>
-            )}
+            ))}
           </tbody>
           <tfoot>
             <tr className="font-medium">
