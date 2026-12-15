@@ -5,7 +5,7 @@ import { ArrowRight, Building2, Globe, Link2, MapPin, User } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FIELD_LABEL } from "@/lib/fields";
-import { fmt, timeAgo } from "@/lib/utils";
+import { cn, fmt, timeAgo } from "@/lib/utils";
 import type { LookupSummary } from "@/app/api/sessions/[id]/summary/route";
 
 // Departments first in a fixed order, then everything else alphabetically.
@@ -27,6 +27,7 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
   const [data, setData] = useState<LookupSummary | null>(null);
   const [err, setErr] = useState("");
   const [waiting, setWaiting] = useState<string[]>(pendingList);
+  const [opening, setOpening] = useState(false);
 
   useEffect(() => {
     let stop = false;
@@ -71,7 +72,7 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
   const place = [c.hq_city, c.hq_country].filter(Boolean).join(", ");
   return (
     <section className="space-y-4" aria-live="polite">
-      <div className="rounded-card border-2 border-accent bg-tj-navy p-5 text-white md:p-6">
+      <div className="animate-rise rounded-card border-2 border-accent bg-tj-navy p-5 text-white md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-4">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-accent font-heading text-2xl font-extrabold text-black">
@@ -104,9 +105,21 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
               </div>
             </div>
           </div>
-          <Button asChild size="lg">
-            <Link href={`/sessions/${data.session_id}${waiting.length ? `?pending=${waiting.join(",")}` : ""}`}>
-              Open calculator <ArrowRight className="h-4 w-4" />
+          <Button asChild size="lg" className={cn("transition-transform active:scale-[0.98]", opening && "pointer-events-none opacity-90")}>
+            <Link
+              href={`/sessions/${data.session_id}${waiting.length ? `?pending=${waiting.join(",")}` : ""}`}
+              onClick={() => setOpening(true)}
+              aria-busy={opening}
+            >
+              {opening ? (
+                <>
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black" /> Opening…
+                </>
+              ) : (
+                <>
+                  Open calculator <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </>
+              )}
             </Link>
           </Button>
         </div>
@@ -127,7 +140,7 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
         )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div style={{ animationDelay: "120ms" }} className="animate-rise grid gap-4 lg:grid-cols-3">
         <InfoCard data={data} waiting={waiting} />
         <AboutCompany data={data} />
         <AboutProspect data={data} />
