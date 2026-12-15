@@ -33,7 +33,8 @@ const money = (v: number) => fmt.usdShort(v).replace("K", "k");
 const roundHours = (v: number) =>
   v >= 1e6 ? `${(v / 1e6).toFixed(1)} million` : v >= 1e4 ? intl(Math.round(v / 100) * 100) : intl(v);
 const times = (v: number | null) => (v == null ? "–" : v >= 100 ? `${Math.round(v).toLocaleString("en-US")}×` : `${v.toFixed(1)}×`);
-const roi = (r: CalcResult) => times(r.roiYear1);
+/** Above the ROI flag a multiple reads as a mistake to a CFO, so the page says "over 20×" instead. */
+const roi = (r: CalcResult, cap: number) => (r.roiYear1 != null && r.roiYear1 > cap ? `${cap}×+` : times(r.roiYear1));
 const payback = (r: CalcResult) => (r.paybackMonths == null ? "–" : `${r.paybackMonths.toFixed(1)} months`);
 const intl = (v: number) => Math.round(v).toLocaleString("en-US");
 /** Payback put the way a CFO would say it: months after go-live, not a total that hides the build months. */
@@ -97,6 +98,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
   const settings: Settings = { ...DEFAULT_SETTINGS, ...(data.settings as Partial<Settings>), ...(meta.overrides ?? {}) };
   const range = calculateRange({ inputs: values, settings, areas: ALL_AREAS, price: meta.price_usd ?? 0 });
   const r = range.expected;
+  const roiTooHigh = r.roiYear1 != null && r.roiYear1 > settings.roi_flag;
   const staffTone: Record<string, Tone> = Object.fromEntries(
     meta.fields.filter((f) => f.field.startsWith("dept_")).map((f) => [f.field, inputTone(f.origin, f.value)]),
   );
@@ -170,9 +172,13 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       {/* Four headline numbers */}
       <section className="avoid-break grid gap-3 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
         <Kpi hot value={money(r.year1Profit)} label="Net gain, year 1" sub={`${money(r.year1Value)} of value − ${money(r.year1Cost)} all-in cost`} />
-        <Kpi value={roi(r)} label="Return on investment, year 1" sub={`Every $1 spent in year 1 returns ${dollars(r.roiYear1)} on top`} />
+        {roiTooHigh ? (
+          <Kpi value={money(r.year1Cost)} label="All-in cost, year 1" sub={`Build, ${company}'s team time and ${12 - r.monthsToLive} months of running cost`} />
+        ) : (
+          <Kpi value={roi(r, settings.roi_flag)} label="Return on investment, year 1" sub={`Every $1 spent in year 1 returns ${dollars(r.roiYear1)} on top`} />
+        )}
         <Kpi value={payback(r)} label="Payback, from signing" sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue - r.runningCostYear / 12)} a month after running costs`} />
-        <Kpi value={money(r.threeYearNet)} label="Net gain over 3 years" sub={`${money(r.threeYearValue)} of value − ${money(r.threeYearCost)} of cost · ${times(r.roi3y)} ROI`} />
+        <Kpi value={money(r.threeYearNet)} label="Net gain over 3 years" sub={`${money(r.threeYearValue)} of value − ${money(r.threeYearCost)} of cost${roiTooHigh ? "" : ` · ${times(r.roi3y)} ROI`}`} />
       </section>
 
       {/* Range */}
@@ -187,12 +193,14 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-3 print:grid-cols-3">
           <Case
+            cap={settings.roi_flag}
             name="Conservative"
             r={range.conservative}
             note={`AI saves ${Math.round(settings.scenario_low * 100)}% of what TechJays has delivered before. Cost savings only: no extra revenue counted.`}
           />
-          <Case name="Expected" r={r} main note="TechJays' published results, after the safety margin. This is the case above." />
+          <Case cap={settings.roi_flag} name="Expected" r={r} main note="TechJays' published results, after the safety margin. This is the case above." />
           <Case
+            cap={settings.roi_flag}
             name="Upside"
             r={range.upside}
             note={`AI saves ${Math.round(settings.scenario_high * 100)}% of TechJays' published results, as the best customers see.`}
@@ -263,7 +271,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
             <CostRow label="Total, year 1" note={`Build + team time + ${12 - r.monthsToLive} months of running cost`} value={money(r.year1Cost)} strong />
             <CostRow label="Total, 3 years" note="Year 1 + two full years of running cost" value={money(r.threeYearCost)} strong />
           </dl>
-          <p className="mt-3 text-xs text-ink-muted">
+          <p className={cn("mt-3 text-xs text-ink-muted", roiTooHigh && "hidden")}>
             Value per dollar over 3 years: every $1 of total cost returns {dollars(r.threeYearCost > 0 ? r.threeYearValue / r.threeYearCost : 0)} of value.
           </p>
         </section>
@@ -400,7 +408,7 @@ function Kpi({ value, label, sub, hot }: { value: string; label: string; sub: st
   );
 }
 
-function Case({ name, r, note, main }: { name: string; r: CalcResult; note: string; main?: boolean }) {
+function Case({ name, r, note, main, cap }: { name: string; r: CalcResult; note: string; main?: boolean; cap: number }) {
   return (
     <div className={cn("rounded-card border p-4", main ? "border-2 border-accent bg-accent/[0.06]" : "border-line bg-card")}>
       <p className={cn("text-[11px] font-bold uppercase tracking-[0.14em]", main ? "text-accent-ink" : "text-ink-muted")}>{name}</p>
@@ -408,7 +416,7 @@ function Case({ name, r, note, main }: { name: string; r: CalcResult; note: stri
       <p className="text-xs text-ink-muted">net gain, year 1</p>
       <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-sm">
         <div>
-          <p className="font-heading font-extrabold tnum text-ink">{roi(r)}</p>
+          <p className="font-heading font-extrabold tnum text-ink">{roi(r, cap)}</p>
           <p className="text-xs text-ink-muted">ROI, year 1</p>
         </div>
         <div>
