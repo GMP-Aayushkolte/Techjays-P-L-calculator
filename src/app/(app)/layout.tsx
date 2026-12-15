@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-ink-muted md:px-8">
-          <span>TechJays Prospect Lookup &amp; ROI Calculator</span>
+          <span>TechJays ValueSight · Prospect lookup &amp; ROI calculator</span>
         </div>
       </footer>
     </div>

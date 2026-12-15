@@ -16,7 +16,7 @@ import { NetChart } from "@/components/cxo/net-chart";
 import { cn, fmt } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Business case · TechJays", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Business case · TechJays ValueSight", robots: { index: false, follow: false } };
 
 type Meta = {
   price_usd: number | null;
