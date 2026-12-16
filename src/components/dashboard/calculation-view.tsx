@@ -8,7 +8,7 @@ import { CxoDeck, deckFont } from "@/components/cxo/cxo-deck";
 import type { SessionApi } from "./use-session";
 import { SectionTitle } from "./calc-header";
 import { StaffTable } from "./inputs-panels";
-import { CalcSteps, CostPerEmployeeStep, Footnotes, Legend, PctSources, staffSummary, type StaffTone } from "./outcomes-panels";
+import { CalcSteps, CostPerEmployeeStep, Legend, type StaffTone } from "./outcomes-panels";
 
 const JUMPS = [
   { id: "calc-steps", label: "Hours saved" },
@@ -91,8 +91,6 @@ export function CalculationView({
         <SectionTitle title="Where every number comes from" />
         <CostPerEmployeeStep r={api.result} />
         <StaffTable api={api} />
-        <PctSources settings={{ ...api.settings }} company={company} />
-        <Footnotes r={api.result} company={company} staffLine={staffSummary(api.inputs)} />
       </Reveal>
 
       <Reveal as="section" id="calc-cxo" className="scroll-mt-40 space-y-3">

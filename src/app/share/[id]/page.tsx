@@ -6,10 +6,9 @@ import { COUNTED_AREAS, DEFAULT_SETTINGS, calculate, type Inputs, type Settings 
 import {
   CalcSteps,
   CostPerEmployeeStep,
-  Footnotes,
   Legend,
 } from "@/components/dashboard/outcomes-panels";
-import { inputTone, staffSummary, type Tone } from "@/components/dashboard/tones";
+import { inputTone, type Tone } from "@/components/dashboard/tones";
 import { TechJaysLogo } from "@/components/brand/logos";
 import { PrintButton } from "@/components/cxo/print-button";
 import { CxoDeck, deckFont } from "@/components/cxo/cxo-deck";
@@ -102,7 +101,6 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
           <Legend />
           <CalcSteps r={r} staffTone={staffTone} scenario="base" />
           <CostPerEmployeeStep r={r} />
-          <Footnotes r={r} company={company} staffLine={staffSummary(values)} />
         </div>
       </details>
     </Shell>

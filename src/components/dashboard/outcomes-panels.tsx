@@ -662,63 +662,6 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
   );
 }
 
-// ---------- Where each "time saved by AI" % comes from -------------------------
-
-const PCT_SOURCES: { key: SettingKey; usedFor: string; source: string }[] = [
-  { key: "cut_estimating", usedFor: "Estimating (B1)", source: "TechJays CEO Coaching partner page: 70% reduction in overall estimating time" },
-  { key: "cut_reporting", usedFor: "Reporting (B6), site roll-ups (B10), executive reporting (B15)", source: "Same page: about 80% time saved on approvals and reporting functions" },
-  { key: "cut_documents", usedFor: "Documents (B3), marketing content (B13)", source: "TechJays' own workbook: proposal decks went from 11 hours to 3 hours, so (11 − 3) ÷ 11 = 72.7%" },
-  { key: "cut_default", usedFor: "Coordination, invoicing, service inbox, HR, dispatch, engineering documents, IT helpdesk, contract review (B4, B5, B7, B8, B9, B11, B12, B14)", source: "Our placeholder: no TechJays number exists yet" },
-];
-
-export function PctSources({ settings, company }: { settings: Record<string, number>; company: string }) {
-  const get = (key: SettingKey) => settings[key] ?? DEFAULT_SETTINGS[key];
-  const safety = get("safety_cut");
-  return (
-    <section className="card p-0 md:p-0">
-      <div className="p-5 pb-3">
-        <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Where each AI time cut comes from</h3>
-        <p className="mt-0.5 text-xs text-ink-muted">TechJays&apos; published results, with the source for each one</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[420px] text-xs">
-          <thead>
-            <tr className="border-y border-line text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              <th className="px-5 py-2">AI cut</th>
-              <th className="px-2 py-2">Used for</th>
-              <th className="px-5 py-2">Source</th>
-            </tr>
-          </thead>
-          <tbody>
-            {PCT_SOURCES.map((p) => {
-              const v = get(p.key);
-              const isDefault = Math.abs(v - DEFAULT_SETTINGS[p.key]) < 0.0005;
-              return (
-                <tr key={p.key} className="border-b border-line align-top">
-                  <td
-                    className={cn(
-                      "px-5 py-2 font-heading text-sm font-extrabold tnum",
-                      settingTone(p.key) === "techjays" ? "text-violet-700 dark:text-violet-300" : "text-orange-600",
-                    )}
-                  >
-                    {pct(v)}
-                  </td>
-                  <td className="px-2 py-2 text-ink">{p.usedFor}</td>
-                  <td className="px-5 py-2 text-ink-muted">{isDefault ? p.source : "Changed for this calculator"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="px-5 pb-4 pt-2 text-[11px] text-ink-muted">
-        Each % is multiplied by the {safety} safety cut before use, e.g. estimating {pct(get("cut_estimating"))} × {safety} ={" "}
-        {pct(get("cut_estimating") * safety)} time saved for {company}.
-      </p>
-    </section>
-  );
-}
-
 // ---------- Credibility check -------------------------------------------------
 
 /** What the caps changed and anything a CFO would question, shown to the AE above the steps. */
@@ -750,31 +693,3 @@ export function CredibilityPanel({ r }: { r: CalcResult }) {
   );
 }
 
-/** Small print under the results: where every kind of number comes from. */
-export function Footnotes({ r, company, staffLine }: { r: CalcResult; company: string; staffLine: string }) {
-  const notes: [string, string][] = [
-    [staffLine, `Department counts for ${company}: company data, or entered by the AE`],
-    [fmt.usd(r.costPerEmployee), `BLS: $${r.costPerHour.toFixed(2)} per hour × ${fmt.int(r.hoursYear)} hours`],
-    [fmt.int(r.hoursYear), "Standard full-time year: 40 hours × 52 weeks"],
-    ["70%, 27%, 80%, 72.7%", "TechJays published results and internal workbook"],
-    [`${r.monthsToLive} months`, `TechJays: production in under ${r.monthsToLive} months`],
-    [String(r.safety), "Assumption: our safety cut; replace with TechJays' low-high results"],
-    ["Time shares, $1.2M, 50%, 30%", "Assumptions: no fact source yet; replace with the prospect's numbers from the call"],
-  ];
-  return (
-    <section className="rounded-card border border-line bg-card p-5">
-      <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Notes on every number</h3>
-      <dl className="mt-3 grid gap-x-8 text-xs md:grid-cols-2">
-        {notes.map(([a, b]) => (
-          <div key={a} className="flex gap-4 border-b border-line py-2">
-            <dt className="w-36 shrink-0 font-semibold text-ink tnum">{a}</dt>
-            <dd className="text-ink-muted">{b}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-3 text-[11px] text-ink-muted">Totals use unrounded values, so the parts can differ from the sums by $1k.</p>
-    </section>
-  );
-}
-
-/** "39, 88, 59 …" for the footnotes. */
