@@ -18,6 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <footer className="border-t border-line/70">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-ink-muted md:px-8">
           <span>TechJays ValueSight · Prospect lookup &amp; ROI calculator</span>
+          <p className="max-w-2xl text-ink-muted/80 md:text-right">Disclaimer: These are estimates based on past projects. Final numbers will follow once the full scope is defined.</p>
         </div>
       </footer>
     </div>

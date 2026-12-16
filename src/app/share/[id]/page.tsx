@@ -129,7 +129,8 @@ function Shell({ company, date, children }: { company: string; date: string; chi
       <main className="mx-auto w-full max-w-[1240px] flex-1 space-y-6 px-5 py-6 md:px-8 md:py-8">{children}</main>
       <footer>
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-deck-ink/60 md:px-8">
-          <span>Prepared by TechJays for {company} · Confidential · Estimates, not a guarantee of results</span>
+          <span>Prepared by TechJays for {company} · Confidential</span>
+          <p className="max-w-2xl md:text-right">Disclaimer: These are estimates based on past projects. Final numbers will follow once the full scope is defined.</p>
         </div>
       </footer>
     </div>
