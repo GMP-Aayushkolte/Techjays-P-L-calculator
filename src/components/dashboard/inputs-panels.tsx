@@ -260,13 +260,13 @@ export function StaffTable({ api }: { api: SessionApi }) {
                 {employees ? (
                   used.scaled ? (
                     <>
-                      Matches {fmt.int(employees)} employees: {fmt.int(used.found)} people found, scaled to the company total
+                      Matches {fmt.int(employees)} {employees === 1 ? "employee" : "employees"}: {fmt.int(used.found)} {used.found === 1 ? "person" : "people"} found, scaled to the company total
                     </>
                   ) : total === employees ? (
                     "Matches total employees"
                   ) : (
                     <>
-                      {fmt.pct((total / employees) * 100, 0)} of {fmt.int(employees)} employees
+                      {fmt.pct((total / employees) * 100, 0)} of {fmt.int(employees)} {employees === 1 ? "employee" : "employees"}
                       {total > employees && <span className="ml-1 text-bad">: more than the company total</span>}
                     </>
                   )
