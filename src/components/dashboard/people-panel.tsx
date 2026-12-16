@@ -106,7 +106,7 @@ export function PeoplePanel({
   const deptOptions = Object.entries(page?.byDept ?? {}).sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className="flex min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="space-y-2.5 border-b border-line px-5 py-3">
         <div className="flex items-baseline justify-between gap-3">
           <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
@@ -155,7 +155,7 @@ export function PeoplePanel({
         </div>
       </div>
 
-      <div className="min-h-[240px] flex-1 overflow-y-auto lg:max-h-[640px]">
+      <div className="max-h-[560px] min-h-[240px] flex-1 overflow-y-auto lg:max-h-none lg:min-h-0">
         {failed ? (
           <p className="p-5 text-sm text-ink-muted">
             Could not load the people list.{" "}

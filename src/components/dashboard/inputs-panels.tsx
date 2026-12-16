@@ -290,8 +290,10 @@ export function StaffTable({ api }: { api: SessionApi }) {
             })}
           </ul>
         </div>
-        {/* Right half: the people behind the numbers, with their LinkedIn profiles. */}
-        <div className="min-w-0 border-t border-line lg:border-t-0">
+        {/* Right half: the people behind the numbers, with their LinkedIn profiles. On wide screens it
+            takes exactly the height of the department list and scrolls inside, so neither half leaves a gap. */}
+        <div className="relative min-w-0 border-t border-line lg:border-t-0">
+          <div className="lg:absolute lg:inset-0">
           <PeoplePanel
             sessionId={api.data.session.id}
             company={api.data.company.name}
@@ -301,6 +303,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
             counting={api.staffPending}
             preview={api.data.session.id === "00000000-0000-0000-0000-000000000000"}
           />
+          </div>
         </div>
       </div>
       <p className="border-t border-line px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
