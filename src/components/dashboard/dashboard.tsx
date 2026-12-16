@@ -27,7 +27,6 @@ import {
   Footnotes,
   Legend,
   PctSources,
-  ResultStrip,
   CredibilityPanel,
   inputTone,
   staffSummary,
@@ -151,7 +150,6 @@ export function Dashboard({
         <div {...rise(1)}>
           <CalcHeader api={api} />
         </div>
-        <ResultStrip r={api.result} />
         <CredibilityPanel r={api.result} />
       </section>
 

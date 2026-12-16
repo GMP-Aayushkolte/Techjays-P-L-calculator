@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { cn, fmt } from "@/lib/utils";
-import { CountUp, Flash, Pulse, rise } from "@/components/motion/motion";
+import { CountUp, Flash, Pulse } from "@/components/motion/motion";
 import { Bar } from "@/components/motion/reveal";
 import { DEFAULT_SETTINGS, SETTING_KIND, USE_CASES, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
 
@@ -1019,83 +1019,6 @@ export function CredibilityPanel({ r }: { r: CalcResult }) {
         ))}
       </ul>
     </details>
-  );
-}
-
-// ---------- Results -----------------------------------------------------------
-
-export function ResultStrip({ r }: { r: CalcResult }) {
-  const empty = r.annualValue === 0;
-  const live = 12 - r.monthsToLive;
-  const tiles: { label: string; n: number | null; f: (v: number) => string; lines: string[]; hero?: boolean }[] = [
-    {
-      label: "Net gain, year 1",
-      n: r.year1Profit,
-      f: k,
-      hero: true,
-      lines: [`= Annual value × ${live}/12 = ${k(r.year1Value)}`, `− all-in year-1 cost ${k(r.year1Cost)}`],
-    },
-    {
-      label: "ROI, year 1",
-      n: r.roiYear1,
-      f: times,
-      lines: [`= Net gain ${k(r.year1Profit)}`, `÷ year-1 cost ${k(r.year1Cost)}`],
-    },
-    {
-      label: "Payback",
-      n: r.paybackMonths,
-      f: (v) => (v == null ? "–" : `${fmt.one(v)} mo`),
-      lines:
-        r.paybackMonths == null
-          ? [`Never: value a month ${k(r.monthlyValue)}`, `is below running cost ${k(r.runningCostYear / 12)} a month`]
-          : [`= ${r.monthsToLive} months to go live`, `+ ${k(r.oneTimeCost)} ÷ ${k(r.monthlyValue - r.runningCostYear / 12)} a month`],
-    },
-    {
-      label: "Net gain, 3 years",
-      n: r.threeYearNet,
-      f: k,
-      lines: [`= ${k(r.threeYearValue)} value − ${k(r.threeYearCost)} cost`, `${times(r.roi3y)} ROI over 3 years`],
-    },
-    {
-      label: "Value a year, once live",
-      n: r.annualValue,
-      f: k,
-      lines: [`= Cost savings ${k(r.costSavings)}`, `+ profit on new revenue ${k(r.profitNewRevenue)}`],
-    },
-    {
-      label: "All-in cost, year 1",
-      n: r.year1Cost,
-      f: k,
-      lines: [`= Price ${k(r.price)} + team time ${k(r.internalCost)}`, `+ running cost ${k((r.runningCostYear * live) / 12)}`],
-    },
-  ];
-  return (
-    <section>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {tiles.map((t, i) => (
-          <div
-            key={t.label}
-            style={rise(i).style}
-            className={cn(
-              "animate-rise motion-lift flex flex-col rounded-card border p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-card",
-              t.hero ? "border-transparent bg-[linear-gradient(140deg,rgb(var(--hero-from)),rgb(var(--hero-to)))] text-white shadow-[0_12px_30px_rgb(0_0_0/0.22)]" : "border-line bg-card",
-            )}
-          >
-            <p className={cn("text-[11px] font-bold uppercase tracking-[0.1em]", t.hero ? "text-white/70" : "text-ink-muted")}>{t.label}</p>
-            <p className={cn("mt-2 font-heading text-[1.7rem] font-black leading-none tnum", t.hero ? "text-white" : "text-ink", empty && "opacity-40")}>
-              {empty ? "–" : (
-                <Pulse value={t.n}>
-                  <CountUp value={t.n} format={(v) => (v == null ? "–" : t.f(v))} />
-                </Pulse>
-              )}
-            </p>
-            <div className={cn("mt-auto space-y-0.5 pt-3 text-[11px] leading-snug tnum", t.hero ? "text-white/70" : "text-ink-muted")}>
-              {empty ? <p>Enter staff numbers to see this</p> : t.lines.map((l) => <p key={l}>{l}</p>)}
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }
 
