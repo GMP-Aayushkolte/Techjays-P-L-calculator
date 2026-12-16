@@ -63,7 +63,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     db.from("v_company_best_facts").select("field_key, value_num, source").eq("company_id", session.company_id),
     db.from("source_snapshots").select("source, state, fetched_at").eq("company_id", session.company_id).order("fetched_at", { ascending: false }).limit(30),
     // The raw Apollo payload is read here only to pick descriptive fields; it is never sent to the browser.
-    db.from("source_snapshots").select("*").eq("company_id", session.company_id).eq("source", "apollo").eq("state", "ok").order("fetched_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("source_snapshots").select("*").eq("company_id", session.company_id).eq("source", "apollo").neq("endpoint", "people/departments").eq("state", "ok").order("fetched_at", { ascending: false }).limit(1).maybeSingle(),
     session.lookup_id ? db.from("lookups").select("resolved_person_id").eq("id", session.lookup_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 

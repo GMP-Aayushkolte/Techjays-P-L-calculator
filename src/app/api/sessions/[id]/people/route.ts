@@ -1,0 +1,88 @@
+import { requireUser, json } from "@/lib/http";
+import { DEPARTMENTS } from "@/lib/fields";
+
+const UUID = /^[0-9a-f-]{36}$/i;
+type Ctx = { params: Promise<{ id: string }> };
+const DEPT_KEYS = new Set<string>([...DEPARTMENTS.map((d) => d.key), "dept_other"]);
+
+export interface Person {
+  name: string;
+  title: string;
+  dept: string;
+  /** LinkedIn profile link, when a source had one. */
+  url: string | null;
+  /** Sources that listed this person: a = Apollo, m = MoltSets, c = Clay. */
+  src: string;
+}
+export interface PeoplePage {
+  total: number;
+  /** People that match the search and department filter. */
+  matched: number;
+  withLinkedIn: number;
+  byDept: Record<string, number>;
+  people: Person[];
+  fetchedAt: string | null;
+}
+
+/**
+ * GET ?q=&dept=&offset=&limit= : the people counted for this company's staff numbers, each person once,
+ * from the latest staff count (Apollo + MoltSets + Clay). Filtered and paged on the server: big companies
+ * have thousands.
+ */
+export async function GET(req: Request, { params }: Ctx) {
+  const { id } = await params;
+  if (!UUID.test(id)) return json({ error: "Bad session id." }, 400);
+  const auth = await requireUser();
+  if (auth.error) return auth.error;
+  const db = auth.supabase;
+  const url = new URL(req.url);
+  const q = (url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 80);
+  const dept = url.searchParams.get("dept") ?? "";
+  const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 50));
+
+  const { data: session } = await db.from("calculator_sessions").select("company_id").eq("id", id).maybeSingle();
+  if (!session) return json({ error: "Session not found." }, 404);
+  const { data: snap } = await db
+    .from("source_snapshots")
+    .select("fetched_at, people:response->people")
+    .eq("company_id", session.company_id)
+    .eq("source", "apollo")
+    .eq("endpoint", "people/departments")
+    .eq("state", "ok")
+    .order("fetched_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  // Saved entries: [linkedin key, name key, title, sources, name, LinkedIn link, department]. Counts saved
+  // before names were kept have no name: they are skipped, and the list fills in at the next refresh.
+  const raw = Array.isArray(snap?.people) ? (snap.people as unknown[]) : [];
+  const all: Person[] = [];
+  for (const e of raw) {
+    if (!Array.isArray(e) || typeof e[4] !== "string" || !e[4].trim()) continue;
+    const link = typeof e[5] === "string" && /^https:\/\/www\.linkedin\.com\/in\//.test(e[5]) ? e[5] : null;
+    all.push({
+      name: e[4].trim(),
+      title: typeof e[2] === "string" ? e[2] : "",
+      dept: typeof e[6] === "string" && DEPT_KEYS.has(e[6]) ? e[6] : "dept_other",
+      url: link,
+      src: typeof e[3] === "string" ? e[3] : "",
+    });
+  }
+  // People with a LinkedIn profile and a full name first, then by name.
+  const rank = (p: Person) => (p.url ? 0 : 2) + (/ [A-Z]\.$/.test(p.name) ? 1 : 0);
+  all.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+
+  const byDept: Record<string, number> = {};
+  for (const p of all) byDept[p.dept] = (byDept[p.dept] ?? 0) + 1;
+  const hits = all.filter((p) => (!dept || p.dept === dept) && (!q || p.name.toLowerCase().includes(q) || p.title.includes(q)));
+  const body: PeoplePage = {
+    total: all.length,
+    matched: hits.length,
+    withLinkedIn: all.filter((p) => p.url).length,
+    byDept,
+    people: hits.slice(offset, offset + limit),
+    fetchedAt: (snap?.fetched_at as string | undefined) ?? null,
+  };
+  return json(body);
+}

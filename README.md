@@ -46,7 +46,7 @@ Import `n8n/techjays-prospect-calculator-n8n.json`. It is the existing workflow 
 
 ### Staff per department (after the calculator opens)
 
-People from Apollo (people search, master API key), MoltSets (`search_people`, 25 a page, up to 5,000) and Clay are merged so each person is counted once: the same LinkedIn profile, or the same first name, last-name initial and job title, is one person. OpenAI (gpt-4o-mini) sorts the distinct job titles into departments. Only hashed matching keys and job titles are stored, never names.
+People from Apollo (people search, master API key), MoltSets (`search_people`, 25 a page, up to 5,000) and Clay are merged so each person is counted once: the same LinkedIn profile, or the same first name, last-name initial and job title, is one person. OpenAI (gpt-4o-mini) sorts the distinct job titles into departments. Matching uses hashed keys. Each person's name, job title, department and LinkedIn link (when a source has one) are kept in the staff-count snapshot and shown in the dashboard's "People found" list (`GET /api/sessions/{id}/people`, searched and paged on the server).
 
 Clay is optional and arrives later: add `people: [ { full_name, title, linkedin_url } ]` to the body Clay's HTTP API column posts to `/webhook/techjays-clay-callback`, and the counts are redone with Clay's people merged in.
 
