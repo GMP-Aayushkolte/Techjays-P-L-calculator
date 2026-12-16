@@ -25,15 +25,18 @@ export function Reveal({
   i = 0,
   className,
   as = "div",
+  id,
 }: {
   children: ReactNode;
   i?: number;
   className?: string;
   as?: "div" | "section" | "li";
+  id?: string;
 }) {
   const Comp = motion[as];
   return (
     <Comp
+      id={id}
       className={cn("print:!transform-none print:!opacity-100", className)}
       initial={{ opacity: 0, y: RISE }}
       whileInView={{ opacity: 1, y: 0 }}

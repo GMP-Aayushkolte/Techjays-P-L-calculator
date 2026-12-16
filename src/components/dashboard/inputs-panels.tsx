@@ -194,92 +194,87 @@ export function StaffTable({ api }: { api: SessionApi }) {
   const employees = api.inputs.total_employees;
   const steps = stepNumbers(api.result);
 
+  const footer = employees ? (
+    used.scaled ? (
+      <>
+        Matches {fmt.int(employees)} {employees === 1 ? "employee" : "employees"}: {fmt.int(used.found)} {used.found === 1 ? "person" : "people"} found, scaled to the company total
+      </>
+    ) : total === employees ? (
+      "Matches total employees"
+    ) : (
+      <>
+        {fmt.pct((total / employees) * 100, 0)} of {fmt.int(employees)} {employees === 1 ? "employee" : "employees"}
+        {total > employees && <span className="ml-1 text-bad">: more than the company total</span>}
+      </>
+    )
+  ) : (
+    "Total employees unknown"
+  );
+
   return (
-    <section className="card p-0 md:p-0">
-      <div className="p-5 pb-3">
-        <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Staff per department</h3>
-        <p className="mt-0.5 text-xs text-ink-muted">From the company lookup: Apollo, MoltSets and Clay employee profiles, each person counted once, sorted into departments by job title</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[420px] text-[13px]">
-          <thead>
-            <tr className="border-y border-line text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              <th className="px-5 py-2">Department</th>
-              <th className="px-2 py-2 text-right">Staff</th>
-              <th className="px-5 py-2">Used in</th>
-            </tr>
-          </thead>
-          <tbody>
-            {DEPARTMENTS.map((d) => {
-              const ids = outputsForDept(d.key);
-              const live = ids.filter((id) => steps[id]);
-              const other = ids.filter((id) => !steps[id]);
+    <section className="overflow-hidden rounded-card border border-line bg-card">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 px-5 pb-3 pt-4">
+        <div>
+          <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Staff per department</h3>
+          <p className="mt-0.5 text-xs text-ink-muted">Apollo, MoltSets and Clay profiles, each person counted once, sorted by job title</p>
+        </div>
+        <p className="text-right">
+          <span className="font-heading text-2xl font-black tnum text-ink">{fmt.int(total)}</span>
+          <span className="ml-1.5 text-xs text-ink-muted">staff</span>
+          <span className="block text-[11px] text-ink-muted">{footer}</span>
+        </p>
+      </header>
+      <ul className="grid border-t border-line lg:grid-cols-2 lg:divide-x lg:divide-line">
+        {[0, 1].map((col) => (
+          <li key={col} className="divide-y divide-line">
+            {DEPARTMENTS.filter((_, i) => (i < Math.ceil(DEPARTMENTS.length / 2) ? 0 : 1) === col).map((d) => {
+              const ids = outputsForDept(d.key).filter((id) => steps[id]);
+              const differs = used.scaled && api.inputs[d.key] != null && usedOf(d.key) !== api.inputs[d.key];
               return (
-                <tr key={d.key} className="border-b border-line">
-                  <td className="px-5 py-2 text-ink">{d.label}</td>
-                  <td className="px-2 py-2">
-                    <ValueField api={api} field={d.key} unit="count" compact dense />
-                    {used.scaled && api.inputs[d.key] != null && usedOf(d.key) !== api.inputs[d.key] && (
-                      <span className="mt-0.5 block pr-1 text-right text-[11px] text-ink-muted">uses {fmt.int(usedOf(d.key) ?? 0)}</span>
-                    )}
-                  </td>
-                  <td className="px-5 py-2 text-xs leading-snug">
-                    {live.map((id) => (
-                      <p key={id} className="text-ink">
-                        <span className="mr-1.5 font-semibold text-ink-muted">{id}</span>
-                        {areaName(id)}
-                        <span className="text-ink-muted"> · step {steps[id]}</span>
+                <div key={d.key} className="flex items-center gap-3 px-5 py-2 transition-colors hover:bg-bg/60">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium text-ink">{d.label}</p>
+                    {ids.length > 0 && (
+                      <p className="mt-0.5 flex flex-wrap gap-1">
+                        {ids.map((id) => (
+                          <span key={id} title={areaName(id)} className="rounded bg-tile px-1.5 py-px text-[10px] font-semibold text-ink-muted">
+                            {id} {areaName(id)}
+                          </span>
+                        ))}
                       </p>
-                    ))}
-                    {other.length > 0 && <p className="text-ink-muted">Other areas ({other.join(", ")})</p>}
-                  </td>
-                </tr>
+                    )}
+                  </div>
+                  <div className="w-[104px] shrink-0">
+                    <ValueField api={api} field={d.key} unit="count" compact dense />
+                    {differs && <span className="mt-0.5 block pr-1 text-right text-[10px] text-ink-muted">uses {fmt.int(usedOf(d.key) ?? 0)}</span>}
+                  </div>
+                </div>
               );
             })}
-            {extra.map((d) => (
-              <tr key={d.key} className="border-b border-line">
-                <td className="px-5 py-2 text-ink">
-                  {d.label}
-                  {d.note && <span className="block text-[11px] text-ink-muted">{d.note}</span>}
-                </td>
-                <td className="num px-2 py-2 pr-8 text-ink">
-                  {fmt.int(d.staff ?? 0)}
-                  {used.scaled && d.found != null && d.found !== d.staff && (
-                    <span className="block text-[11px] font-normal text-ink-muted">of {fmt.int(d.found)} found</span>
-                  )}
-                </td>
-                <td className="px-5 py-2 text-xs text-ink-muted">No, shown only: not used in the calculation</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="font-medium">
-              <td className="px-5 py-2.5 text-ink">Total</td>
-              <td className="num px-2 py-2.5 pr-8 text-ink">{fmt.int(total)}</td>
-              <td className="px-5 py-2.5 text-xs text-ink-muted">
-                {employees ? (
-                  used.scaled ? (
-                    <>
-                      Matches {fmt.int(employees)} {employees === 1 ? "employee" : "employees"}: {fmt.int(used.found)} {used.found === 1 ? "person" : "people"} found, scaled to the company total
-                    </>
-                  ) : total === employees ? (
-                    "Matches total employees"
-                  ) : (
-                    <>
-                      {fmt.pct((total / employees) * 100, 0)} of {fmt.int(employees)} {employees === 1 ? "employee" : "employees"}
-                      {total > employees && <span className="ml-1 text-bad">: more than the company total</span>}
-                    </>
-                  )
-                ) : (
-                  "Total employees unknown"
+          </li>
+        ))}
+      </ul>
+      {extra.length > 0 && (
+        <div className="divide-y divide-line border-t border-line bg-bg/50">
+          {extra.map((d) => (
+            <div key={d.key} className="flex items-center gap-3 px-5 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium text-ink">{d.label}</p>
+                <p className="text-[11px] text-ink-muted">{d.note ? `${d.note} · ` : ""}shown only, not used in the calculation</p>
+              </div>
+              <p className="w-[104px] shrink-0 pr-3 text-right text-[13px] font-semibold tnum text-ink">
+                {fmt.int(d.staff ?? 0)}
+                {used.scaled && d.found != null && d.found !== d.staff && (
+                  <span className="block text-[10px] font-normal text-ink-muted">of {fmt.int(d.found)} found</span>
                 )}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <p className="px-5 pb-4 pt-1 text-[11px] text-ink-muted">
-        Counts are the people found in Apollo, MoltSets and Clay, each person counted once (matched by LinkedIn profile, or by name and job title). People lists include some former staff and contractors, so when they add up to more than total employees the looked-up counts are scaled down in proportion to match it; numbers you type in are kept as they are. They fill in a few minutes after the lookup, and again when Clay answers: reload to see them. Click any staff number to change it.
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="border-t border-line px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
+        Each person is counted once (same LinkedIn profile, or same name and job title). Profiles include some former staff, so looked-up counts above
+        total employees are scaled down to match it; numbers you type are kept. Click any number to change it.
       </p>
     </section>
   );

@@ -208,3 +208,12 @@ html[data-intro="skip"] .brand-intro { display: none; }
 }
 .value-pulse { animation: value-pulse 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) { .animate-shake, .pulse-ring, .value-pulse { animation: none !important; } }
+
+/* Overview ⇄ Calculation: a short cross-fade with a slight rise (browsers with view transitions). */
+::view-transition-old(root) { animation: 180ms cubic-bezier(0.22, 1, 0.36, 1) both vt-out; }
+::view-transition-new(root) { animation: 280ms cubic-bezier(0.22, 1, 0.36, 1) both vt-in; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}

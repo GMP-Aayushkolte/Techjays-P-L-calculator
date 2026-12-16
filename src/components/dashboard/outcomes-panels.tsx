@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { AlertTriangle, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowRight, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn, fmt } from "@/lib/utils";
 import { CountUp, Flash, Pulse } from "@/components/motion/motion";
 import { Bar } from "@/components/motion/reveal";
@@ -683,6 +684,113 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
         </table>
       </div>
     </Step>
+  );
+}
+
+/** Hours a year a team spends on the task today, before AI: staff × time share, or the AE's estimates × minutes. */
+const hoursOnTask = (row: OutputRow, hoursYear: number) =>
+  row.basis === "discovery" ? ((row.estimates ?? 0) * (row.minutes ?? 0)) / 60 : row.staff * row.share * hoursYear;
+
+/**
+ * The overview: each project with the team, the share of its time on the task, and what that time costs today.
+ * AI cuts, hours saved and people are in the Calculation view.
+ */
+export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffTone: StaffTone; onOpen: () => void }) {
+  const e = useEdits();
+  const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
+  const costOf = (row: OutputRow) => (row.basis === "missing" ? 0 : hoursOnTask(row, r.hoursYear) * r.costPerHour);
+  const total = rows.reduce((a, x) => a + costOf(x), 0);
+  const max = Math.max(1, ...rows.map(costOf));
+  const counted = rows.filter((x) => x.basis !== "missing").length;
+  const grid = "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_minmax(120px,168px)] sm:gap-x-4";
+  return (
+    <section className="overflow-hidden rounded-card border border-line bg-card">
+      <div className={cn(grid, "hidden border-b border-line px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted sm:grid")}>
+        <span>Project</span>
+        <span className="text-center">Staff in team</span>
+        <span className="text-center">Time on task</span>
+        <span className="text-right">Cost this represents</span>
+      </div>
+      <ul className="divide-y divide-line">
+        {rows.map((row) => {
+          const share = SHARE_OF[row.id];
+          const missing = row.basis === "missing";
+          const cost = costOf(row);
+          const staff = (
+            <Chip
+              v={row.staff ? fmt.int(row.staff) : "–"}
+              label={DEPT_NOUN[row.dept]}
+              tone={staffTone[row.dept] ?? "missing"}
+              edit={e.input(row.dept, row.staff || null)}
+              className="w-[88px]"
+              compact
+            />
+          );
+          return (
+            <li key={row.id} className={cn(grid, "px-5 py-3 transition-colors hover:bg-bg/60")}>
+              <div className="col-span-3 flex min-w-0 items-center gap-3 sm:col-span-1">
+                <span className="w-9 shrink-0 rounded bg-tile px-1.5 py-0.5 text-center text-[10px] font-bold text-ink-muted">{row.id}</span>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold leading-tight text-ink">{areaName(row.id)}</p>
+                  <p className="mt-0.5 truncate text-[11px] leading-tight text-ink-muted">
+                    {missing
+                      ? row.staffKnown
+                        ? `No ${DEPT_NOUN[row.dept] ?? "staff"} found: enter a number to include it`
+                        : `No ${DEPT_NOUN[row.dept] ?? "staff"} count yet: enter one to include it`
+                      : `${DEPT_NOUN[row.dept]?.replace(/^./, (c) => c.toUpperCase())} · ${row.basis === "discovery" ? "estimates × minutes from the call" : SHARE_NOUN[row.id]}`}
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-start sm:justify-center">
+                {row.basis === "discovery" ? (
+                  <Chip v={fmt.int(row.estimates)} label="estimates a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} className="w-[88px]" compact />
+                ) : (
+                  staff
+                )}
+              </div>
+              <div className="flex justify-start sm:justify-center">
+                {missing ? (
+                  <span className="text-ink-muted">–</span>
+                ) : row.basis === "discovery" ? (
+                  <Chip v={`${fmt.int(row.minutes)} min`} label="per estimate" tone="ae" edit={e.input("minutes_per_estimate", row.minutes)} className="w-[88px]" compact />
+                ) : (
+                  <Chip v={pct(row.share)} label={SHARE_NOUN[row.id]} tone={e.tone(share)} edit={e.setting(share, row.share, "pct")} className="w-[88px]" compact />
+                )}
+              </div>
+              <div className="text-right">
+                {missing ? (
+                  <span className="text-ink-muted">–</span>
+                ) : (
+                  <>
+                    <p className="font-heading text-base font-extrabold tnum text-ink">
+                      <Flash value={k(cost)} className="-mx-1 px-1">{k(cost)}</Flash>
+                      <span className="ml-1 text-[11px] font-semibold text-ink-muted">/ yr</span>
+                    </p>
+                    <Bar value={cost / max} trackClassName="ml-auto mt-1 h-1 w-full max-w-[140px]" />
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t-2 border-ink/80 bg-bg/60 px-5 py-4">
+        <div className="min-w-0">
+          <p className="font-heading font-extrabold text-ink">Staff time on these tasks today</p>
+          <p className="text-xs text-ink-muted">
+            {counted} of {rows.length} areas with staff · hours on the task × ${r.costPerHour.toFixed(2)} an hour
+          </p>
+        </div>
+        <p className="ml-auto font-heading text-2xl font-black tnum text-accent-ink">
+          <Pulse value={total}><CountUp value={total} format={(v) => (v == null ? "–" : k(v))} /></Pulse>
+          <span className="ml-1 text-xs font-semibold text-ink-muted">a year</span>
+        </p>
+        <Button onClick={onOpen} className="group w-full sm:w-auto">
+          Calculation
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+        </Button>
+      </div>
+    </section>
   );
 }
 

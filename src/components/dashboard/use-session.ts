@@ -171,6 +171,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     updateMetaLocal,
     setSetting,
     settings,
+    origins,
     result,
     clayPending,
     clayTimedOut,

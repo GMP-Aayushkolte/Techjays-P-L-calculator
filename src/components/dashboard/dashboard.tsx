@@ -2,7 +2,8 @@
 import { rise } from "@/components/motion/motion";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
@@ -20,18 +21,15 @@ import {
   StaffTable,
 } from "./inputs-panels";
 import {
-  CalcSteps,
-  CostPerEmployeeStep,
   EditContext,
   type Editor,
-  Footnotes,
   Legend,
-  PctSources,
   CredibilityPanel,
+  ReturnOverview,
   inputTone,
-  staffSummary,
   type Tone,
 } from "./outcomes-panels";
+import { CalculationView } from "./calculation-view";
 import { CalcHeader, FactTiles, SectionTitle } from "./calc-header";
 
 export function Dashboard({
@@ -50,8 +48,29 @@ export function Dashboard({
   const [panel, setPanel] = useState<"call" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Two views of one calculator: the overview, and the full Calculation (#calculation, so Back works).
+  const [view, setView] = useState<"overview" | "calculation">("overview");
+  useEffect(() => {
+    const sync = () => setView(window.location.hash === "#calculation" ? "calculation" : "overview");
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const go = useCallback((next: "overview" | "calculation") => {
+    const apply = () => {
+      flushSync(() => setView(next));
+      window.scrollTo({ top: 0 });
+    };
+    const url = next === "calculation" ? "#calculation" : window.location.pathname + window.location.search;
+    if (next === "calculation") window.history.pushState(null, "", url);
+    else if (window.location.hash === "#calculation") window.history.replaceState(null, "", url);
+    // A cross-fade between the views where the browser has it; an instant switch elsewhere.
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (doc.startViewTransition && !reduce) doc.startViewTransition(apply);
+    else apply();
+  }, []);
 
-  const settingsMap: Record<string, number> = { ...api.settings };
   // Every input chip in the steps can be clicked and changed.
   const editor: Editor = {
     setSetting: (key, v) => api.setSetting(key, v),
@@ -124,6 +143,20 @@ export function Dashboard({
     } else setNotice("Snapshot saved.");
   }
 
+  const undo = (
+    <>
+      Click any coloured number to change it for this prospect; clear it to go back to the default.
+      {changed > 0 && (
+        <>
+          {" "}
+          <button type="button" className="font-semibold text-accent-ink hover:underline" onClick={() => api.updateMeta({ overrides: {} })}>
+            Undo {changed} changed {changed === 1 ? "value" : "values"}
+          </button>
+        </>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-8">
       <div className="animate-rise space-y-3">
@@ -146,72 +179,42 @@ export function Dashboard({
         )}
       </div>
 
-      <section className="space-y-4">
-        <div {...rise(1)}>
-          <CalcHeader api={api} />
-        </div>
-        <CredibilityPanel r={api.result} />
-      </section>
+      {view === "overview" && (
+        <section className="space-y-4">
+          <div {...rise(1)}>
+            <CalcHeader api={api} />
+          </div>
+          <CredibilityPanel r={api.result} />
+        </section>
+      )}
 
       <EditContext.Provider value={editor}>
-        <Reveal as="section" className="space-y-3">
-          <SectionTitle
-            title="Starting facts"
-            note="What the case is built on. Dark outline comes from the company data or the AE; orange is an assumption to confirm."
-          />
-          <FactTiles api={api} />
-        </Reveal>
-
-        <Reveal as="section" className="space-y-3">
-          <SectionTitle
-            title="How the return is calculated"
-            note={
-              <>
-                Click any coloured number to change it for this prospect;
-                clear it to go back to the default.
-                {changed > 0 && (
-                  <>
-                    {" "}
-                    <button
-                      type="button"
-                      className="font-semibold text-accent-ink hover:underline"
-                      onClick={() => api.updateMeta({ overrides: {} })}
-                    >
-                      Undo {changed} changed {changed === 1 ? "value" : "values"}
-                    </button>
-                  </>
-                )}
-              </>
-            }
-          />
-          <Legend />
-          <CalcSteps
-            r={api.result}
-            staffTone={staffTone}
-            scenario={api.meta.scenario}
-            hoursOnly
-          />
-        </Reveal>
-
-        <Reveal as="section" className="space-y-3">
-          <SectionTitle
-            title="Inputs and sources"
-            note="Where every number comes from."
-          />
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            <StaffTable api={api} />
-            <PctSources
-              settings={settingsMap}
-              company={api.data.company.name}
-            />
+        {view === "calculation" ? (
+          <div className="animate-rise">
+            <CalculationView api={api} staffTone={staffTone} onBack={() => go("overview")} onShare={() => save("share")} undo={undo} />
           </div>
-          <CostPerEmployeeStep r={api.result} />
-          <Footnotes
-            r={api.result}
-            company={api.data.company.name}
-            staffLine={staffSummary(api.inputs)}
-          />
-        </Reveal>
+        ) : (
+          <>
+            <Reveal as="section" className="space-y-3">
+              <SectionTitle
+                title="Starting facts"
+                note="What the case is built on. Dark outline comes from the company data or the AE; orange is an assumption to confirm."
+              />
+              <FactTiles api={api} />
+            </Reveal>
+
+            <Reveal as="section" className="space-y-3">
+              <SectionTitle title="How the return is calculated" note={undo} />
+              <Legend />
+              <ReturnOverview r={api.result} staffTone={staffTone} onOpen={() => go("calculation")} />
+            </Reveal>
+
+            <Reveal as="section" className="space-y-3">
+              <SectionTitle title="Inputs and sources" note="Where the staff numbers come from. Every source is in the Calculation view." />
+              <StaffTable api={api} />
+            </Reveal>
+          </>
+        )}
       </EditContext.Provider>
 
       <Sheet
