@@ -4,6 +4,7 @@ import type { SessionData } from "@/lib/session-data";
 import { ALL_AREAS, calculate, resolveSettings, selectedAreas, type Inputs } from "@/lib/calculator";
 import type { PitchKey, Scenario } from "@/lib/fields";
 
+const STAFF_WAIT_MS = 8 * 60_000; // the staff count (Apollo + MoltSets + OpenAI) takes 1-5 minutes after a lookup
 const CLAY_WAIT_MS = 45_000; // stop showing "loading" if Clay hasn't called back in 45 seconds
 const POLL_MS = 5_000;
 
@@ -132,6 +133,29 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     return () => clearInterval(t);
   }, [clayPending, data.session.id, drafts, apply]);
 
+  // The staff count and the people list land a few minutes after a lookup: poll until they do, so nobody
+  // has to reload. "Arrived" = department counts saved at or after this lookup.
+  const staffStamp = data.facts
+    .filter((f) => f.field_key.startsWith("dept_") && f.source === "apollo")
+    .reduce((m, f) => (f.fetched_at && f.fetched_at > m ? f.fetched_at : m), "");
+  const staffArrived = !!staffStamp && new Date(staffStamp).getTime() >= lookupAt - 1000;
+  const [staffTimedOut, setStaffTimedOut] = useState(false);
+  const staffPending = !offline && lookupAt > 0 && Date.now() - lookupAt < STAFF_WAIT_MS && !staffArrived && !staffTimedOut;
+
+  useEffect(() => {
+    if (!staffPending) return;
+    const t = setInterval(async () => {
+      if (Date.now() - startedAt.current > STAFF_WAIT_MS) {
+        setStaffTimedOut(true);
+        return;
+      }
+      if (Object.keys(drafts).length) return; // don't swap data under an AE mid-edit
+      const res = await fetch(`/api/sessions/${data.session.id}`, { cache: "no-store" });
+      if (res.ok) apply((await res.json()) as SessionData);
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [staffPending, data.session.id, drafts, apply]);
+
   const saveResult = async (action: "save" | "share") => {
     if (offline) {
       setError("Preview only: saving and the CXO summary need the real database.");
@@ -175,6 +199,8 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     result,
     clayPending,
     clayTimedOut,
+    staffPending,
+    staffStamp,
     error,
     setError,
     saving,

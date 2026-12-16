@@ -297,6 +297,8 @@ export function StaffTable({ api }: { api: SessionApi }) {
             company={api.data.company.name}
             dept={peopleDept}
             onDept={setPeopleDept}
+            refreshKey={api.staffStamp}
+            counting={api.staffPending}
             preview={api.data.session.id === "00000000-0000-0000-0000-000000000000"}
           />
         </div>

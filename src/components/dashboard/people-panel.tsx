@@ -47,12 +47,18 @@ export function PeoplePanel({
   dept,
   onDept,
   preview,
+  refreshKey,
+  counting,
 }: {
   sessionId: string;
   company: string;
   dept: string;
   onDept: (dept: string) => void;
   preview?: boolean;
+  /** Changes when a new staff count lands: the list reloads. */
+  refreshKey?: string;
+  /** A staff count is still running for this lookup. */
+  counting?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -94,7 +100,7 @@ export function PeoplePanel({
   useEffect(() => {
     load(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, query, dept]);
+  }, [sessionId, query, dept, refreshKey]);
 
   const total = page?.total ?? 0;
   const deptOptions = Object.entries(page?.byDept ?? {}).sort((a, b) => b[1] - a[1]);
@@ -103,7 +109,14 @@ export function PeoplePanel({
     <div className="flex min-h-0 flex-col">
       <div className="space-y-2.5 border-b border-line px-5 py-3">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">People found</p>
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+            People found
+            {counting && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-tile px-2 py-0.5 normal-case tracking-normal text-ink">
+                <Loader2 className="h-3 w-3 animate-spin" /> Counting, updates on its own
+              </span>
+            )}
+          </p>
           {page && total > 0 && (
             <p className="text-[11px] text-ink-muted">
               {fmt.int(total)} people · {fmt.int(page.withLinkedIn)} with a LinkedIn profile
@@ -152,8 +165,17 @@ export function PeoplePanel({
           </p>
         ) : page && total === 0 && !loading ? (
           <div className="p-5 text-sm text-ink-muted">
-            <p className="font-semibold text-ink">No names yet for {company}</p>
-            <p className="mt-1">Names and LinkedIn links are kept from the next staff count on. Click Refresh at the top to run it.</p>
+            {counting ? (
+              <>
+                <p className="font-semibold text-ink">Counting the people at {company}…</p>
+                <p className="mt-1">Apollo, MoltSets and OpenAI take 1 to 5 minutes. The list and the staff numbers fill in here on their own.</p>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-ink">No names yet for {company}</p>
+                <p className="mt-1">No people were found, or the last count is older than the people list. Click Refresh at the top to count again.</p>
+              </>
+            )}
           </div>
         ) : page && page.matched === 0 && !loading ? (
           <p className="p-5 text-sm text-ink-muted">Nobody matches{query ? ` “${query}”` : ""}{dept ? ` in ${DEPT_LABEL[dept]}` : ""}.</p>
