@@ -25,7 +25,7 @@
    • a year-1 ROI above roi_flag (20×) is flagged for the AE to check with call inputs or the price
   calculateRange() gives the conservative (low AI cuts, savings only), expected and upside cases.
 */
-import type { DeptKey, PitchKey, Scenario } from "./fields";
+import { DEPARTMENTS, type DeptKey, type PitchKey, type Scenario } from "./fields";
 
 // ---------- Settings ---------------------------------------------------------
 
@@ -189,8 +189,59 @@ export function outputsForDept(dept: DeptKey): string[] {
 /** Current values of calculator_inputs, keyed by field_key. null = empty. */
 export type Inputs = Record<string, number | null | undefined>;
 
+// ---------- Staff alignment ----------------------------------------------------
+
+/** Every staff count the lookup fills: the calculator's departments plus "Other". */
+export const STAFF_KEYS: string[] = [...DEPARTMENTS.map((d) => d.key), "dept_other"];
+
+export interface StaffAlignment {
+  /** Staff the calculator uses, per department key (null = no count). */
+  values: Record<string, number | null>;
+  /** People found across all departments, before alignment. */
+  found: number;
+  /** Total employees the counts are aligned to (null when unknown). */
+  total: number | null;
+  /** True when looked-up counts were scaled down to fit total employees. */
+  scaled: boolean;
+  /** The AE's own counts alone add up to more than total employees. */
+  manualOver: boolean;
+}
+
+/**
+ * The parts never add up to more than the whole. People lists include former staff and contractors,
+ * so the departments found can exceed the company's headcount. When they do, the looked-up counts are
+ * scaled down in proportion (whole people, largest remainder) so all departments, "Other" included,
+ * add up to total employees exactly. Counts the AE typed in are kept as they are.
+ */
+export function alignStaff(inputs: Inputs, origins?: Record<string, string | null | undefined>): StaffAlignment {
+  const values: Record<string, number | null> = {};
+  for (const k of STAFF_KEYS) values[k] = has(inputs[k]) ? Math.max(0, inputs[k] as number) : null;
+  const found = STAFF_KEYS.reduce((a, k) => a + (values[k] ?? 0), 0);
+  const total = has(inputs.total_employees) && (inputs.total_employees as number) > 0 ? (inputs.total_employees as number) : null;
+  const manual = (k: string) => origins?.[k] === "manual";
+  const manualSum = STAFF_KEYS.filter(manual).reduce((a, k) => a + (values[k] ?? 0), 0);
+  const result: StaffAlignment = { values, found, total, scaled: false, manualOver: total != null && manualSum > total };
+  if (total == null || found <= total) return result;
+
+  const auto = STAFF_KEYS.filter((k) => !manual(k) && (values[k] ?? 0) > 0);
+  const autoSum = auto.reduce((a, k) => a + (values[k] as number), 0);
+  const target = Math.max(0, Math.round(total) - manualSum);
+  if (autoSum <= 0 || autoSum <= target) return result;
+  const exact = auto.map((k) => ({ k, v: ((values[k] as number) * target) / autoSum }));
+  const out = exact.map((e) => ({ ...e, i: Math.floor(e.v) }));
+  let left = target - out.reduce((a, e) => a + e.i, 0);
+  [...out].sort((a, b) => b.v - Math.floor(b.v) - (a.v - Math.floor(a.v))).forEach((e) => {
+    if (left > 0) { e.i += 1; left -= 1; }
+  });
+  const aligned = { ...values };
+  out.forEach((e) => (aligned[e.k] = e.i));
+  return { ...result, values: aligned, scaled: true };
+}
+
 export interface CalcParams {
   inputs: Inputs;
+  /** Where each input came from ("manual" = typed by the AE), so staff alignment keeps the AE's numbers. */
+  origins?: Record<string, string | null | undefined>;
   settings: Settings;
   /** Use-case ids (B1–B15) the project covers. When missing, the old pitch's rows are used. */
   areas?: string[] | null;
@@ -215,6 +266,8 @@ export interface OutputRow {
   /** "discovery" when the AE's call numbers replaced assumptions; "missing" when there is nothing to count. */
   basis: "discovery" | "assumption" | "missing";
   staff: number;
+  /** True when the department has a count, even 0; false when no count exists yet. */
+  staffKnown: boolean;
   /** AI time cut after the scenario multiplier (hours rows) or win-rate lift (revenue row). */
   ai: number;
   safety: number;
@@ -290,6 +343,8 @@ export interface CalcResult {
   suggestedPrice: number | null;
   /** Employees the suggestion is based on. */
   employees: number | null;
+  /** Staff per department as used, aligned to total employees (see alignStaff). */
+  staff: StaffAlignment;
 }
 
 /**
@@ -325,7 +380,10 @@ const n = (v: number | null | undefined) => (typeof v === "number" && Number.isF
 const has = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
 export function calculate(p: CalcParams): CalcResult {
-  const { inputs, settings: s, price } = p;
+  const { settings: s, price } = p;
+  // Staff counts aligned to total employees: every row, cap and total below uses these.
+  const staffAlign = alignStaff(p.inputs, p.origins);
+  const inputs: Inputs = { ...p.inputs, ...staffAlign.values };
   const selected = new Set(selectedAreas(p.areas, p.pitch));
   const scen = p.scenario === "low" ? s.scenario_low : p.scenario === "high" ? s.scenario_high : 1;
   const used = new Set<SettingKey>(["cost_per_hour", "work_hours_year", "safety_cut", "months_to_live"]);
@@ -347,7 +405,7 @@ export function calculate(p: CalcParams): CalcResult {
     const note = (...keys: SettingKey[]) => on && keys.forEach((k) => used.add(k));
     const row: OutputRow = {
       id: u.id, name: u.name, dept: u.dept, kind: u.upside ? "revenue" : "hours", inPitch: on, basis: "assumption",
-      staff, ai: 0, safety, share: 0, hoursSaved: 0, people: 0, savedPerYear: 0,
+      staff, staffKnown: has(inputs[u.dept]), ai: 0, safety, share: 0, hoursSaved: 0, people: 0, savedPerYear: 0,
       perPerson: 0, bidShare: 0, newRevenue: 0, margin: s.gross_margin, profitPerYear: 0,
       counted: 0, capFactor: 1,
       estimates: null, minutes: null, jobValue: null, winNow: null, winTarget: null,
@@ -462,10 +520,13 @@ export function calculate(p: CalcParams): CalcResult {
   }
   const threeYearValue = years.reduce((a, y) => a + y.value, 0);
   const threeYearCost = years.reduce((a, y) => a + y.cost, 0);
-  const deptSum = Object.entries(inputs)
-    .filter(([k, v]) => k.startsWith("dept_") && has(v))
-    .reduce((a, [, v]) => a + (v as number), 0);
+  const deptSum = STAFF_KEYS.reduce((a, k) => a + n(inputs[k]), 0);
   const employees = has(inputs.total_employees) ? inputs.total_employees : deptSum > 0 ? deptSum : null;
+  if (staffAlign.manualOver) {
+    flags.push(
+      `The staff counts entered by hand add up to more than the ${fmt0(staffAlign.total!)} total employees. Check the department numbers or the total.`,
+    );
+  }
   const suggested = suggestedPrice(employees, s);
   if (suggested != null && price < suggested * 0.75) {
     used.add("price_base");
@@ -514,6 +575,7 @@ export function calculate(p: CalcParams): CalcResult {
     flags,
     suggestedPrice: suggested,
     employees,
+    staff: staffAlign,
   };
 }
 

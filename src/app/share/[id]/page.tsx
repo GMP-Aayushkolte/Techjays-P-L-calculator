@@ -70,7 +70,8 @@ const money = (v: number) => fmt.usdShort(v).replace("K", "k");
 /** 11.1 million, 52,300, 940: rounded to what anyone would say out loud. */
 const roundHours = (v: number) =>
   v >= 1e6 ? `${(v / 1e6).toFixed(1)} million` : v >= 1e4 ? intl(Math.round(v / 100) * 100) : intl(v);
-const times = (v: number | null) => (v == null ? "–" : v >= 100 ? `${Math.round(v).toLocaleString("en-US")}×` : `${v.toFixed(1)}×`);
+const times = (v: number | null) =>
+  (v == null ? "–" : v >= 100 ? `${Math.round(v).toLocaleString("en-US")}×` : `${v.toFixed(1)}×`).replace("-", "−");
 /** Above the ROI flag a multiple reads as a mistake to a CFO, so the page says "over 20×" instead. */
 const roi = (r: CalcResult, cap: number) => (r.roiYear1 != null && r.roiYear1 > cap ? `${cap}×+` : times(r.roiYear1));
 const payback = (r: CalcResult) => (r.paybackMonths == null ? "–" : `${r.paybackMonths.toFixed(1)} months`);
@@ -144,7 +145,8 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
   // Recompute from the saved inputs, so the range and caps use the same numbers as the expected case.
   const values: Inputs = Object.fromEntries(meta.fields.map((f) => [f.field, f.value]));
   const settings: Settings = { ...DEFAULT_SETTINGS, ...(data.settings as Partial<Settings>), ...(meta.overrides ?? {}) };
-  const range = calculateRange({ inputs: values, settings, areas: ALL_AREAS, price: meta.price_usd ?? 0 });
+  const origins = Object.fromEntries(meta.fields.map((f) => [f.field, f.origin]));
+  const range = calculateRange({ inputs: values, origins, settings, areas: ALL_AREAS, price: meta.price_usd ?? 0 });
   const r = range.expected;
   const roiTooHigh = r.roiYear1 != null && r.roiYear1 > settings.roi_flag;
   const staffTone: Record<string, Tone> = Object.fromEntries(

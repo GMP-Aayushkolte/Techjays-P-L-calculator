@@ -100,6 +100,7 @@ export async function POST(req: Request, { params }: Ctx) {
   const settings = { ...resolveSettings(data.settings), ...data.session.overrides };
   const outputs = calculate({
     inputs,
+    origins: Object.fromEntries(data.inputs.map((i) => [i.field_key, i.origin])),
     settings,
     areas: ALL_AREAS,
     scenario: "base",

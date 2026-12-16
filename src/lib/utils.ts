@@ -20,8 +20,9 @@ export const fmt = {
     if (a >= 1e3) return `${sign}$${Math.round(a / 1e3)}K`;
     return `${sign}$${Math.round(a)}`;
   },
-  int: (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "–" : int.format(v)),
-  one: (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "–" : one.format(v)),
+  // A real minus sign (−), the same one the money amounts use.
+  int: (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "–" : int.format(v).replace("-", "−")),
+  one: (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "–" : one.format(v).replace("-", "−")),
   pct: (v: number | null | undefined, digits = 1) => (v == null || !Number.isFinite(v) ? "–" : `${v.toFixed(digits)}%`),
 };
 

@@ -185,9 +185,12 @@ export function StaffTable({ api }: { api: SessionApi }) {
   // Departments no calculator area uses: counted from the employee profiles so the total is complete.
   const factOf = (k: string) =>
     (api.data.best.find((f) => f.field_key === k) ?? api.data.facts.find((f) => f.field_key === k))?.value_num ?? null;
-  const extra = OTHER_DEPARTMENTS.map((d) => ({ ...d, staff: factOf(d.key) })).filter((d) => d.staff != null);
-  const total =
-    DEPARTMENTS.reduce((a, d) => a + (api.inputs[d.key] ?? 0), 0) + extra.reduce((a, d) => a + (d.staff ?? 0), 0);
+  // The calculator's staff as used: aligned so the departments never add up to more than total employees.
+  const used = api.result.staff;
+  const usedOf = (k: string) => used.values[k] ?? null;
+  const extra = OTHER_DEPARTMENTS.map((d) => ({ ...d, found: api.inputs[d.key] ?? factOf(d.key), staff: usedOf(d.key) ?? factOf(d.key) }))
+    .filter((d) => d.staff != null);
+  const total = Object.values(used.values).reduce<number>((a, v) => a + (v ?? 0), 0) + (used.values.dept_other == null ? extra.reduce((a, d) => a + (d.staff ?? 0), 0) : 0);
   const employees = api.inputs.total_employees;
   const steps = stepNumbers(api.result);
 
@@ -216,6 +219,9 @@ export function StaffTable({ api }: { api: SessionApi }) {
                   <td className="px-5 py-2 text-ink">{d.label}</td>
                   <td className="px-2 py-2">
                     <ValueField api={api} field={d.key} unit="count" compact dense />
+                    {used.scaled && api.inputs[d.key] != null && usedOf(d.key) !== api.inputs[d.key] && (
+                      <span className="mt-0.5 block pr-1 text-right text-[11px] text-ink-muted">uses {fmt.int(usedOf(d.key) ?? 0)}</span>
+                    )}
                   </td>
                   <td className="px-5 py-2 text-xs leading-snug">
                     {live.map((id) => (
@@ -236,7 +242,12 @@ export function StaffTable({ api }: { api: SessionApi }) {
                   {d.label}
                   {d.note && <span className="block text-[11px] text-ink-muted">{d.note}</span>}
                 </td>
-                <td className="num px-2 py-2 pr-8 text-ink">{fmt.int(d.staff ?? 0)}</td>
+                <td className="num px-2 py-2 pr-8 text-ink">
+                  {fmt.int(d.staff ?? 0)}
+                  {used.scaled && d.found != null && d.found !== d.staff && (
+                    <span className="block text-[11px] font-normal text-ink-muted">of {fmt.int(d.found)} found</span>
+                  )}
+                </td>
                 <td className="px-5 py-2 text-xs text-ink-muted">No, shown only: not used in the calculation</td>
               </tr>
             ))}
@@ -247,7 +258,11 @@ export function StaffTable({ api }: { api: SessionApi }) {
               <td className="num px-2 py-2.5 pr-8 text-ink">{fmt.int(total)}</td>
               <td className="px-5 py-2.5 text-xs text-ink-muted">
                 {employees ? (
-                  total === employees ? (
+                  used.scaled ? (
+                    <>
+                      Matches {fmt.int(employees)} employees: {fmt.int(used.found)} people found, scaled to the company total
+                    </>
+                  ) : total === employees ? (
                     "Matches total employees"
                   ) : (
                     <>
@@ -264,7 +279,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
         </table>
       </div>
       <p className="px-5 pb-4 pt-1 text-[11px] text-ink-muted">
-        Counts are the people found in Apollo, MoltSets and Clay, each person counted once (matched by LinkedIn profile, or by name and job title), so they can be lower than total employees. They fill in a few minutes after the lookup, and again when Clay answers: reload to see them. Click any staff number to change it.
+        Counts are the people found in Apollo, MoltSets and Clay, each person counted once (matched by LinkedIn profile, or by name and job title). People lists include some former staff and contractors, so when they add up to more than total employees the looked-up counts are scaled down in proportion to match it; numbers you type in are kept as they are. They fill in a few minutes after the lookup, and again when Clay answers: reload to see them. Click any staff number to change it.
       </p>
     </section>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculate, calculateRange, DEFAULT_SETTINGS, resolveSettings, suggestedPrice, type Inputs } from "./calculator";
+import { alignStaff, calculate, calculateRange, DEFAULT_SETTINGS, resolveSettings, suggestedPrice, type Inputs } from "./calculator";
 
 const s = { ...DEFAULT_SETTINGS };
 
@@ -195,5 +195,44 @@ describe("suggested price", () => {
     expect(low.flags.some((f) => f.includes("is low for a company"))).toBe(true);
     const fits = calculate({ inputs, settings: s, areas: ["B5"], scenario: "base", price: 3_500_000 });
     expect(fits.flags.some((f) => f.includes("is low for a company"))).toBe(false);
+  });
+});
+
+describe("staff never add up to more than total employees", () => {
+  // Looped: 11 employees, 13 people found across the departments.
+  const looped: Inputs = {
+    total_employees: 11, dept_it: 1, dept_admin: 1, dept_other: 4, dept_management: 3, dept_operations: 1,
+    dept_engineering: 2, dept_customer_service: 1, dept_sales: 0, dept_finance: 0, dept_hr: 0,
+  };
+  it("scales looked-up counts down to the total, in whole people", () => {
+    const a = alignStaff(looped);
+    expect(a.found).toBe(13);
+    expect(a.scaled).toBe(true);
+    const sum = Object.values(a.values).reduce<number>((x, v) => x + (v ?? 0), 0);
+    expect(sum).toBe(11);
+    Object.values(a.values).forEach((v) => v != null && expect(Number.isInteger(v)).toBe(true));
+    expect(a.values.dept_sales).toBe(0); // a 0 stays 0, and stays known
+    expect(a.values.dept_estimating).toBeNull(); // no count stays no count
+  });
+  it("keeps the AE's own numbers and scales only the rest", () => {
+    const a = alignStaff({ ...looped, dept_management: 5 }, { dept_management: "manual" });
+    expect(a.values.dept_management).toBe(5);
+    const sum = Object.values(a.values).reduce<number>((x, v) => x + (v ?? 0), 0);
+    expect(sum).toBe(11);
+  });
+  it("flags when the AE's own numbers alone exceed the total", () => {
+    const r = calculate({ inputs: { total_employees: 10, dept_admin: 12 }, origins: { dept_admin: "manual" }, settings: s, areas: ["B3"], scenario: "base", price: 200_000 });
+    expect(r.staff.manualOver).toBe(true);
+    expect(r.flags.some((f) => f.includes("entered by hand"))).toBe(true);
+  });
+  it("leaves counts alone when they fit", () => {
+    const a = alignStaff(gprs);
+    expect(a.scaled).toBe(false);
+    expect(a.values.dept_operations).toBe(686);
+  });
+  it("the calculation uses the aligned staff", () => {
+    const r = calculate({ inputs: { total_employees: 100, dept_admin: 150, dept_other: 50 }, settings: s, areas: ["B3"], scenario: "base", price: 200_000 });
+    expect(r.rows.find((x) => x.id === "B3")!.staff).toBe(75);
+    expect(r.staff.values.dept_other).toBe(25);
   });
 });

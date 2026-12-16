@@ -89,6 +89,13 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     return { ...base, ...drafts };
   }, [data.inputs, drafts]);
 
+  // Where each value came from; anything the AE is typing counts as their own (manual) number.
+  const origins = useMemo(() => {
+    const o: Record<string, string> = Object.fromEntries(data.inputs.map((i) => [i.field_key, i.origin]));
+    for (const k of Object.keys(drafts)) o[k] = drafts[k] == null ? "default" : "manual";
+    return o;
+  }, [data.inputs, drafts]);
+
   const settings = useMemo(() => ({ ...resolveSettings(data.settings), ...meta.overrides }), [data.settings, meta.overrides]);
 
   /** Change one setting for this calculator only; null goes back to the default. */
@@ -100,8 +107,8 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   };
   const result = useMemo(
     // Every area B1–B15 always counts, at the published (base) figures.
-    () => calculate({ inputs, settings, areas: ALL_AREAS, scenario: "base", price: meta.price }),
-    [inputs, settings, meta],
+    () => calculate({ inputs, origins, settings, areas: ALL_AREAS, scenario: "base", price: meta.price }),
+    [inputs, origins, settings, meta],
   );
 
   // Clay answers through a callback after the lookup returns: poll until it lands.

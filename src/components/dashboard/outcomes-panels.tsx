@@ -407,7 +407,10 @@ function RevenueStep({ row, r, n, staffTone, scenario, className }: { row: Outpu
     return (
       <Step n={n} title={title} proof={PROOF[row.id]} className={className}>
         <Ledger>
-          <Line label={`${DEPT_NOUN[row.dept] ?? "Staff"}`.replace(/^./, (x) => x.toUpperCase())} note="No count yet: click the box to enter it.">
+          <Line
+            label={`${DEPT_NOUN[row.dept] ?? "Staff"}`.replace(/^./, (x) => x.toUpperCase())}
+            note={row.staffKnown ? "None found in the company data: click the box if they have some." : "No count yet: click the box to enter it."}
+          >
             <Chip v="–" label={DEPT_NOUN[row.dept] ?? "staff"} tone="missing" edit={e.input(row.dept, null)} cell />
           </Line>
         </Ledger>
@@ -627,7 +630,9 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
                     <>
                       <td className="px-2 py-2.5 text-center">{staff}</td>
                       <td colSpan={5} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
-                        No {DEPT_NOUN[row.dept] ?? "staff"} count yet: enter it to include this area.
+                        {row.staffKnown
+                          ? `No ${DEPT_NOUN[row.dept] ?? "staff"} found in the company data (0): enter a number if they have some.`
+                          : `No ${DEPT_NOUN[row.dept] ?? "staff"} count yet: enter it to include this area.`}
                       </td>
                     </>
                   ) : (
@@ -1040,7 +1045,10 @@ export function ResultStrip({ r }: { r: CalcResult }) {
       label: "Payback",
       n: r.paybackMonths,
       f: (v) => (v == null ? "–" : `${fmt.one(v)} mo`),
-      lines: [`= ${r.monthsToLive} months to go live`, `+ ${k(r.oneTimeCost)} ÷ ${k(r.monthlyValue - r.runningCostYear / 12)} a month`],
+      lines:
+        r.paybackMonths == null
+          ? [`Never: value a month ${k(r.monthlyValue)}`, `is below running cost ${k(r.runningCostYear / 12)} a month`]
+          : [`= ${r.monthsToLive} months to go live`, `+ ${k(r.oneTimeCost)} ÷ ${k(r.monthlyValue - r.runningCostYear / 12)} a month`],
     },
     {
       label: "Net gain, 3 years",
