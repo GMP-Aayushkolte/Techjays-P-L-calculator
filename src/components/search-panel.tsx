@@ -114,6 +114,7 @@ export function SearchPanel({
   const [lastInput, setLastInput] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("all");
   const [filter, setFilter] = useState("");
+  const [page, setPage] = useState(0);
   const ran = useRef(false);
 
   async function lookup(raw: string, chooseDomain?: string) {
@@ -146,6 +147,10 @@ export function SearchPanel({
   const shown = recent.filter(
     (r) => active.match(r) && (!f || [r.raw_input, r.company?.name, r.company?.domain].some((v) => v?.toLowerCase().includes(f))),
   );
+  // 30 a page: a fixed-length list with page buttons instead of one long scroll.
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+  const at = Math.min(page, pages - 1);
+  const pageRows = shown.slice(at * PER_PAGE, at * PER_PAGE + PER_PAGE);
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) => setFields((x) => ({ ...x, [k]: e.target.value }));
 
   return (
@@ -215,19 +220,22 @@ export function SearchPanel({
 
       {tiles}
 
-      <section style={{ animationDelay: "650ms" }} className="card animate-rise p-0 md:p-0">
+      <section id="recent-lookups" style={{ animationDelay: "650ms" }} className="card animate-rise scroll-mt-24 p-0 md:p-0">
         <div className="space-y-4 p-5 md:p-6">
           <p className="section-label">Recent lookups</p>
           <div className="flex flex-wrap gap-2">
             {TABS.map((t) => (
-              <button key={t.key} onClick={() => setTab(t.key)} className={cn("pill", tab === t.key && "pill-active")} aria-pressed={tab === t.key}>
+              <button key={t.key} onClick={() => { setTab(t.key); setPage(0); }} className={cn("pill", tab === t.key && "pill-active")} aria-pressed={tab === t.key}>
                 {t.label} <span className="tnum opacity-70">{recent.filter(t.match).length}</span>
               </button>
             ))}
           </div>
           <input
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setPage(0);
+            }}
             placeholder="Search company, domain or what was typed"
             className="h-10 w-full max-w-md rounded-btn border border-line bg-card px-3 text-sm text-ink outline-none focus:border-ink"
           />
@@ -237,14 +245,59 @@ export function SearchPanel({
             {recent.length === 0 ? "No lookups yet. Search for a prospect to get started." : "Nothing matches this view."}
           </p>
         ) : (
-          <ul className="divide-y divide-line border-t border-line">
-            {shown.map((r) => (
-              <RecentRow key={r.id} r={r} onPick={(c) => lookup(r.raw_input, c.domain)} />
-            ))}
-          </ul>
+          <>
+            <ul className="divide-y divide-line border-t border-line">
+              {pageRows.map((r) => (
+                <RecentRow key={r.id} r={r} onPick={(c) => lookup(r.raw_input, c.domain)} />
+              ))}
+            </ul>
+            <Pager page={at} pages={pages} total={shown.length} onPage={(n) => {
+              setPage(n);
+              document.getElementById("recent-lookups")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }} />
+          </>
         )}
       </section>
     </div>
+  );
+}
+
+const PER_PAGE = 30;
+
+/** "1–30 of 84" with Previous / page numbers / Next; page numbers collapse around the current page. */
+function Pager({ page, pages, total, onPage }: { page: number; pages: number; total: number; onPage: (n: number) => void }) {
+  if (total <= PER_PAGE) return null;
+  const from = page * PER_PAGE + 1;
+  const to = Math.min(total, from + PER_PAGE - 1);
+  const nums = Array.from({ length: pages }, (_, i) => i).filter((i) => i === 0 || i === pages - 1 || Math.abs(i - page) <= 1);
+  const btn = "inline-flex h-8 min-w-8 items-center justify-center rounded-btn border px-2.5 text-xs font-semibold transition disabled:pointer-events-none disabled:opacity-40";
+  return (
+    <nav aria-label="Recent lookups pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 md:px-6">
+      <p className="text-xs text-ink-muted tnum">
+        {from}–{to} of {total}
+      </p>
+      <div className="flex items-center gap-1">
+        <button type="button" className={cn(btn, "border-line bg-card text-ink hover:border-accent/50")} disabled={page === 0} onClick={() => onPage(page - 1)}>
+          Previous
+        </button>
+        {nums.map((n, i) => (
+          <span key={n} className="flex items-center gap-1">
+            {i > 0 && n - nums[i - 1] > 1 && <span className="px-1 text-xs text-ink-muted">…</span>}
+            <button
+              type="button"
+              aria-current={n === page ? "page" : undefined}
+              className={cn(btn, n === page ? "border-accent bg-accent text-on-accent" : "border-line bg-card text-ink hover:border-accent/50")}
+              onClick={() => onPage(n)}
+            >
+              {n + 1}
+            </button>
+          </span>
+        ))}
+        <button type="button" className={cn(btn, "border-line bg-card text-ink hover:border-accent/50")} disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>
+          Next
+        </button>
+      </div>
+    </nav>
   );
 }
 

@@ -14,7 +14,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         "id, raw_input, input_kind, status, candidates, created_at, error_message, resolved_company_id, company:companies!lookups_resolved_company_id_fkey(name, domain), user:app_users!lookups_created_by_fkey(full_name, email)",
       )
       .order("created_at", { ascending: false })
-      .limit(60),
+      .limit(300),
     supabase.from("lookups").select("status, created_at").order("created_at", { ascending: false }).limit(5000),
     supabase.from("companies").select("id", { count: "exact", head: true }),
   ]);
