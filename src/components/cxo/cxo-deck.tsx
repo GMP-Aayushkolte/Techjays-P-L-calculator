@@ -31,7 +31,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { USE_CASES, costToday, type CalcResult, type Settings } from "@/lib/calculator";
-import { NetChart } from "@/components/cxo/net-chart";
 import { Bar, Reveal } from "@/components/motion/reveal";
 import { cn, fmt } from "@/lib/utils";
 
@@ -47,25 +46,7 @@ const money = (v: number) => fmt.usdShort(v).replace("K", "k");
 /** 11.1 million, 52,300, 940: rounded to what anyone would say out loud. */
 const roundHours = (v: number) =>
   v >= 1e6 ? `${(v / 1e6).toFixed(1)} million` : v >= 1e4 ? intl(Math.round(v / 100) * 100) : intl(v);
-const times = (v: number | null) =>
-  (v == null ? "–" : v >= 100 ? `${Math.round(v).toLocaleString("en-US")}×` : `${v.toFixed(1)}×`).replace("-", "−");
-/** Above the ROI flag a multiple reads as a mistake to a CFO, so the page says "over 20×" instead. */
-const roi = (r: CalcResult, cap: number) => (r.roiYear1 != null && r.roiYear1 > cap ? `${cap}×+` : times(r.roiYear1));
-// Beyond the three years the case covers, a month count means nothing to a CXO.
-const PAYBACK_HORIZON = 36;
-const paysBack = (r: CalcResult) => r.paybackMonths != null && r.paybackMonths <= PAYBACK_HORIZON;
-const payback = (r: CalcResult) => (paysBack(r) ? `${r.paybackMonths!.toFixed(1)} months` : "Over 3 years");
-/** "$1.4M net gain" or, when costs come out ahead, "$158k net cost": never a negative "gain". */
-const netText = (v: number) => (v >= 0 ? `${money(v)} net gain` : `${money(-v)} net cost`);
 const intl = (v: number) => Math.round(v).toLocaleString("en-US");
-/** Payback put the way a CFO would say it: months after go-live, not a total that hides the build months. */
-/** "$2.40", "$117", "$2,676": cents only while they still matter. */
-const paybackNote = (r: CalcResult) => {
-  if (!paysBack(r)) return "Does not pay back within three years on these numbers";
-  const after = r.paybackMonths! - r.monthsToLive;
-  if (after <= 1) return "Fully paid back within the first month live";
-  return `Fully paid back ${after.toFixed(1)} months after go-live (month ${Math.ceil(r.paybackMonths!)})`;
-};
 const nameOf = (id: string) => USE_CASES.find((u) => u.id === id)?.name ?? id;
 
 /** What each area means to a CXO, in one line. */
@@ -93,7 +74,6 @@ const OUTCOME: Record<string, string> = {
  * so both always show the same thing for the same numbers.
  */
 export function CxoDeck({ company, r, settings }: { company: string; r: CalcResult; settings: Settings }) {
-  const roiTooHigh = r.roiYear1 != null && r.roiYear1 > settings.roi_flag;
   const counted = r.rows.filter((x) => x.inPitch && x.counted > 0).sort((a, b) => b.counted - a.counted);
   const hoursRows = counted.filter((x) => x.kind === "hours");
   const hoursBack = hoursRows.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
@@ -146,58 +126,48 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
       title: "No value while it is built",
       text: `Year 1 counts nothing for the ${r.monthsToLive} months it takes to go live.`,
     },
-    {
-      icon: Receipt,
-      tone: "bg-[#1FA6A0]",
-      title: "Every cost counted",
-      text: `The build, ${company}'s own team time and the yearly running cost.`,
-    },
   ];
 
   return (
     <>
-      {/* Slide 1, the cover: what the work costs today, what AI saves, and the net gain */}
+      {/* Slide 1, the cover: what the work costs today, what AI saves, and the time it gives back */}
       <section className="avoid-break grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center rounded-[28px] bg-white p-8 shadow-[0_10px_40px_rgb(60_70_160/0.08)] md:p-12">
           <p {...build(0)} className="animate-build text-sm font-semibold text-deck-blue">Business case · Prepared for {company}</p>
-          {/* The story builds line by line: the cost today, what AI saves, then the gain after every cost. */}
+          {/* The story builds line by line: the cost today, what AI saves, then the time it gives back. */}
           <h1 className="mt-5 text-[2.1rem] font-bold leading-[1.12] tracking-[-0.02em] text-deck-ink md:text-[2.75rem]">
             <span {...build(1)} className="animate-build block">{money(costNow)} a year on this work today.</span>
             <span {...build(2)} className="animate-build block">AI saves {money(saved)} of it.</span>
-            <span {...build(3)} className="animate-build block text-deck-navy">
-              {r.year1Profit >= 0 ? `${money(r.year1Profit)} net gain in year one.` : `Year one costs ${money(-r.year1Profit)} more than it saves.`}
-            </span>
+            <span {...build(3)} className="animate-build block text-deck-navy">{roundHours(hoursBack)} hours given back every year.</span>
           </h1>
           <p {...build(4)} className="animate-build mt-7 max-w-2xl text-lg leading-relaxed text-deck-ink/80 md:text-xl">
             TechJays AI takes repetitive work off {company}&apos;s teams: {pctText(savedShare)} of the cost of the time they spend on these tasks
-            today. Every cost is counted: the build, {company}&apos;s own team time, and running costs.
+            today, at public pay rates and with only the savings TechJays has already proven elsewhere.
           </p>
         </div>
         <div className="relative overflow-hidden rounded-[28px] bg-deck-purple p-6 md:p-8">
           <Ring className="-right-16 -top-16 h-64 w-64" />
           <div className="relative flex h-full flex-col justify-center gap-3">
-            {hoursBack > 0 && (
-              <CoverFact
-                i={5}
-                icon={Clock}
-                label="Time given back"
-                value={`${roundHours(hoursBack)} hours a year`}
-                note={people >= 1 ? `The work of about ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people` : "Across the areas in scope"}
-              />
-            )}
-            <CoverFact i={6} icon={Rocket} label="Time to value" value={`Live in ${r.monthsToLive} months`} note={paybackNote(r)} />
+            <CoverFact
+              i={5}
+              icon={Users}
+              label="Time given back"
+              value={people >= 1 ? `About ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people` : `${roundHours(hoursBack)} hours a year`}
+              note={people >= 1 ? `${roundHours(hoursBack)} hours a year, freed for higher-value work` : "Across the areas in scope"}
+            />
+            <CoverFact i={6} icon={Rocket} label="Time to value" value={`Live in ${r.monthsToLive} months`} note={`Savings start in month ${r.monthsToLive + 1}`} />
             <CoverFact
               i={7}
               icon={LineChart}
               label="Over three years"
-              value={netText(r.threeYearNet)}
-              note={`${money(r.threeYearValue)} saved − ${money(r.threeYearCost)} of cost`}
+              value={`${money(r.threeYearValue)} saved`}
+              note={`${money(r.year1Value)} in year one, then ${money(saved)} a year`}
             />
           </div>
         </div>
       </section>
 
-      {/* Slide 2: cost today, saved by AI, net gain, payback; then the same, area by area */}
+      {/* Slide 2: cost today, saved by AI, hours given back, three years; then the same, area by area */}
       <Slide>
         <SlideTitle title="The Numbers That Matter" kicker={`for ${company}`} />
         <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
@@ -209,16 +179,16 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
           />
           <Stat icon={Wallet} hot value={money(saved)} label="Saved by AI, a year" sub={`${pctText(savedShare)} of today's cost · ${roundHours(hoursBack)} hours given back`} />
           <Stat
-            icon={TrendingUp}
-            value={money(Math.abs(r.year1Profit))}
-            label={r.year1Profit >= 0 ? "Net gain, year 1" : "Net cost, year 1"}
-            sub={`${money(r.year1Value)} saved in ${12 - r.monthsToLive} live months − ${money(r.year1Cost)} all-in cost${roiTooHigh || (r.roiYear1 ?? 0) <= 0 ? "" : ` · ${roi(r, settings.roi_flag)} ROI`}`}
+            icon={Clock}
+            value={roundHours(hoursBack)}
+            label="Hours given back, a year"
+            sub={people >= 1 ? `The work of about ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people` : "Across the areas in scope"}
           />
           <Stat
             icon={CalendarCheck}
-            value={payback(r)}
-            label="Payback, from signing"
-            sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue - r.runningCostYear / 12)} a month after running costs`}
+            value={money(r.threeYearValue)}
+            label="Saved over three years"
+            sub={`${money(r.year1Value)} in year one, after ${r.monthsToLive} months to go live, then ${money(saved)} a year`}
           />
         </div>
 
@@ -283,53 +253,6 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
         </p>
       </Slide>
 
-      {/* Slide 3: three years */}
-      <Slide>
-        <SlideTitle title="Three Years at a Glance" kicker="every cost paid, every month of value counted" />
-        <div className="mt-7">
-          <div className="rounded-[22px] border border-deck-line bg-white p-5 md:p-6">
-            <p className="text-sm font-semibold text-deck-ink">Running total, month by month</p>
-            <div className="mt-3">
-              <NetChart
-                oneTimeCost={r.oneTimeCost}
-                monthlyNet={r.monthlyValue - r.runningCostYear / 12}
-                monthsToLive={r.monthsToLive}
-                paybackMonths={r.paybackMonths}
-              />
-            </div>
-            <table className="mt-3 w-full text-sm tnum">
-              <thead>
-                <tr className="border-b border-deck-line text-left text-xs text-deck-ink/60">
-                  <th className="py-2 font-medium" />
-                  {r.years.map((y) => (
-                    <th key={y.year} className="py-2 text-right font-medium">Year {y.year}</th>
-                  ))}
-                  <th className="py-2 text-right font-semibold text-deck-ink">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b border-deck-line">
-                  <td className="py-2 text-deck-ink/70">Value</td>
-                  {r.years.map((y) => <td key={y.year} className="py-2 text-right text-deck-ink">{money(y.value)}</td>)}
-                  <td className="py-2 text-right font-semibold text-deck-ink">{money(r.threeYearValue)}</td>
-                </tr>
-                <tr className="border-b border-deck-line">
-                  <td className="py-2 text-deck-ink/70">Cost</td>
-                  {r.years.map((y) => <td key={y.year} className="py-2 text-right text-deck-ink">−{money(y.cost)}</td>)}
-                  <td className="py-2 text-right font-semibold text-deck-ink">−{money(r.threeYearCost)}</td>
-                </tr>
-                <tr>
-                  <td className="py-2 font-bold text-deck-ink">Net gain</td>
-                  {r.years.map((y) => <td key={y.year} className="py-2 text-right font-bold text-deck-ink">{money(y.net)}</td>)}
-                  <td className="py-2 text-right text-base font-bold text-deck-blue">{money(r.threeYearNet)}</td>
-                </tr>
-              </tbody>
-            </table>
-            <p className="mt-2 text-xs text-deck-ink/60">Years 2 and 3 assume no growth and no price rises: the same value and running cost as a full year 1.</p>
-          </div>
-        </div>
-      </Slide>
-
       {/* Slide 5: why the numbers hold, as the deck's "The Difference We Bring" band */}
       <Slide>
         <SlideTitle title="Why You Can Trust These Numbers" />
@@ -391,8 +314,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
                 </NextStep>
               ))}
               <NextStep icon={Rocket} title={`Live in ${r.monthsToLive} months`}>
-                Value starts in month {r.monthsToLive + 1}
-                {paysBack(r) ? `; paid back by month ${Math.ceil(r.paybackMonths!)}` : ""}.
+                Savings start in month {r.monthsToLive + 1}.
               </NextStep>
             </ol>
             <p className="mt-6 text-center text-2xl font-bold text-white md:text-3xl">

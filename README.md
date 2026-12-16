@@ -30,8 +30,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 2. Optional: run `supabase/security-hardening.sql`. The app itself doesn't need it (the server's secret key bypasses RLS), but it stops anyone who signs up through the Supabase API from writing to `app_users` or the settings.
 3. Optional: run `supabase/extra-settings.sql` so admins can edit the remaining assumptions (time-on-task shares and scenario multipliers). Without it the app uses built-in defaults and still tags them as assumptions.
 4. Run `supabase/calculator-v2.sql` once. It adds the project name and areas to each calculator, and the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live) so they can be edited in Settings. Until it runs the calculator uses built-in defaults and can't save a project name or areas.
-   Then run `supabase/cxo-caps.sql` once, so the credibility caps (30% of a department, new-revenue profit ≤ cost savings, flag ROI above 20×) and the full-cost settings (200 h of the prospect's team time, running cost 20% of the price a year) can be changed in Settings.
-   Then run `supabase/price-scaling.sql` once, so the suggested price (base $200k up to 1,000 employees, growing with the square root of headcount) can be changed in Settings. The calculator shows it under the price in step 3, with a "Use it" button, and warns the AE when the price is far below it.
+   Then run `supabase/cxo-caps.sql` once, so the credibility caps (30% of a department, new-revenue profit ≤ cost savings, flag ROI above 20×) can be changed in Settings.
    Then run `supabase/new-areas.sql` once, so the time-on-task percentages for areas B11–B15 (Engineering / R&D, IT, Marketing, Legal / compliance, Management) can be changed in Settings.
 5. **Users:** there is no sign-in. On first use the app creates one shared `app_users` row, `guest@p-l-calculator.app` ("Guest", role `admin`), and records every lookup, edit and saved result against it. Settings is open to everyone.
 
@@ -109,7 +108,7 @@ TechJays leads; DRG is the secondary brand.
 All formulas are in `src/lib/calculator.ts` (pure functions, tested in `calculator.test.ts`):
 
 - **Hard savings come only from hires avoided:** per department, `min(people freed, staff × 12-month growth)`, valued at 1,800 productive hours × $46.89 per hour, plus cost per hire.
-- **Year 1 counts 62.5% of a full year** (3 months build, 3 at 50%, 6 at full). Running cost is a % of price each year.
+- **Year 1 counts 62.5% of a full year** (3 months build, 3 at 50%, 6 at full). There is no TechJays price in the calculator: it shows the cost of the work today and the cost AI saves.
 - 3-year ROI, NPV at the discount rate, and payback found month by month.
 - **Revenue upside** (win-rate lift) is shown separately and never enters ROI or the headline. Freed time beyond hires avoided is shown as "capacity freed, not counted".
 - **Discovery inputs replace assumptions:** estimates × minutes replace estimating time-on-task share; estimates × job value × win rates replace bookings per rep and bid share.

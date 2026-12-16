@@ -138,12 +138,6 @@ describe("credibility caps", () => {
     expect(r.caps.some((c) => c.key === "cap_upside_ratio")).toBe(true);
   });
 
-  it("flags a year-1 ROI above 20×", () => {
-    const r = calculate({ ...base, price: 50_000 });
-    expect(r.roiYear1!).toBeGreaterThan(20);
-    expect(r.flags.some((f) => f.startsWith("Year-1 ROI is"))).toBe(true);
-  });
-
   it("range: conservative < expected < upside, conservative has no new revenue", () => {
     const { conservative, expected, upside } = calculateRange({ inputs: gprs, settings: s, areas: ["B1", "B2", "B3"], price: 200_000 });
     expect(conservative.profitNewRevenue).toBe(0);
@@ -187,14 +181,6 @@ describe("suggested price", () => {
     expect(suggestedPrice(1000, s)).toBe(200_000);
     expect(suggestedPrice(10_000, s)).toBe(650_000); // 632k, rounded to $50k
     expect(suggestedPrice(310_000, s)).toBe(3_500_000); // 3.52M, rounded to $100k
-  });
-  it("flags a price far below what fits the company, and not one that fits", () => {
-    const inputs = { total_employees: 310_000, dept_admin: 88 };
-    const low = calculate({ inputs, settings: s, areas: ["B5"], scenario: "base", price: 200_000 });
-    expect(low.suggestedPrice).toBe(3_500_000);
-    expect(low.flags.some((f) => f.includes("is low for a company"))).toBe(true);
-    const fits = calculate({ inputs, settings: s, areas: ["B5"], scenario: "base", price: 3_500_000 });
-    expect(fits.flags.some((f) => f.includes("is low for a company"))).toBe(false);
   });
 });
 

@@ -37,7 +37,7 @@ export function CalcHeader({ api }: { api: SessionApi }) {
       <h1 className="mt-1.5 font-heading text-3xl font-black tracking-tight text-ink">{c.name}</h1>
       <p className="mt-1 text-sm text-ink-muted">
         {[c.industry, hq].filter(Boolean).join(" · ")}
-        {(c.industry || hq) && " · "}Year-1 and 3-year return, with every cost counted
+        {(c.industry || hq) && " · "}Cost of the work today, and what AI saves
       </p>
     </div>
   );
@@ -87,20 +87,9 @@ export function FactTiles({ api }: { api: SessionApi }) {
       kind: "pct",
       save: input("growth_12m_pct"),
     },
-    {
-      key: "price",
-      value: fmt.usdShort(api.meta.price).replace("K", "k"),
-      raw: api.meta.price,
-      label: "TechJays price",
-      tone: "assumption",
-      note: "AE's quote",
-      kind: "usd",
-      // Clearing the price keeps the current one: a business case always has a price.
-      save: (v) => v != null && api.updateMeta({ price: v }),
-    },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
       {tiles.map((t) => (
         <FactTile key={t.key} t={t} />
       ))}
@@ -117,7 +106,7 @@ function FactTile({ t }: { t: Fact }) {
     if (!save) return;
     const s = text.replace(/[$,%\s]/g, "").trim();
     if (s === "") return t.save(null);
-    // "250k" and "1.5m" work for the price.
+    // "250k" and "1.5m" work too.
     const m = /^(-?[\d.]+)([km])?$/i.exec(s);
     if (!m) return;
     let n = Number(m[1]);

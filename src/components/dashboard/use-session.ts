@@ -108,8 +108,9 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   };
   const result = useMemo(
     // Every hours-saving area counts (B1, B3–B15), at the published (base) figures: the value is cost saved by AI.
-    () => calculate({ inputs, origins, settings, areas: COUNTED_AREAS, scenario: "base", price: meta.price }),
-    [inputs, origins, settings, meta],
+    // There is no TechJays price in the calculator: it shows the cost of the work today and what AI saves.
+    () => calculate({ inputs, origins, settings, areas: COUNTED_AREAS, scenario: "base", price: 0 }),
+    [inputs, origins, settings],
   );
 
   // Clay answers through a callback after the lookup returns: poll until it lands.

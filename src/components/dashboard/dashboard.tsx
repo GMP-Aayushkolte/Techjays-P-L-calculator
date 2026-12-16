@@ -75,7 +75,6 @@ export function Dashboard({
   const editor: Editor = {
     setSetting: (key, v) => api.setSetting(key, v),
     setInput: (field, v) => api.commit(field, v),
-    setPrice: (v) => api.updateMeta({ price: v }),
     overridden: new Set(Object.keys(api.meta.overrides)),
   };
   const changed = Object.keys(api.meta.overrides).length;

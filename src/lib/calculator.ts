@@ -542,20 +542,6 @@ export function calculate(p: CalcParams): CalcResult {
       `The staff counts entered by hand add up to more than the ${fmt0(staffAlign.total!)} total employees. Check the department numbers or the total.`,
     );
   }
-  const suggested = suggestedPrice(employees, s);
-  if (suggested != null && price < suggested * 0.75) {
-    used.add("price_base");
-    flags.push(
-      `The price (${usdShort(price)}) is low for a company of ${fmt0(employees!)} people; ${usdShort(suggested)} fits its size. A CXO compares the price with the size of the result: use the suggested price in step 3, or confirm the price with TechJays.`,
-    );
-  }
-  if (roiYear1 != null && roiYear1 > s.roi_flag) {
-    used.add("roi_flag");
-    flags.push(
-      `Year-1 ROI is ${roiYear1.toFixed(1)}×, above ${s.roi_flag}×. A CXO is likely to doubt it: enter the call numbers, check the staff counts, or check the price fits the company's size.`,
-    );
-  }
-
   return {
     version: 2,
     rows,
@@ -588,7 +574,7 @@ export function calculate(p: CalcParams): CalcResult {
     usedSettings: Array.from(used),
     caps,
     flags,
-    suggestedPrice: suggested,
+    suggestedPrice: suggestedPrice(employees, s),
     employees,
     staff: staffAlign,
   };

@@ -118,7 +118,6 @@ interface ChipEdit {
 export interface Editor {
   setSetting: (key: SettingKey, v: number | null) => void;
   setInput: (field: string, v: number | null) => void;
-  setPrice: (v: number) => void;
   overridden: Set<string>;
 }
 export const EditContext = createContext<Editor | null>(null);
@@ -223,7 +222,6 @@ function useEdits() {
       ed ? { value: shown, kind, onSave: (v) => ed.setSetting(key, v == null ? null : v / scale) } : undefined,
     input: (field: string, value: number | null, kind: ChipEdit["kind"] = "num"): ChipEdit | undefined =>
       ed ? { value, kind, onSave: (v) => ed.setInput(field, v) } : undefined,
-    price: (value: number): ChipEdit | undefined => (ed ? { value, kind: "usd", onSave: (v) => ed.setPrice(v ?? 0) } : undefined),
     /** Tone of a setting: dashed once the AE changed it for this calculator. */
     tone: (key: SettingKey, base?: Tone): Tone => (ed?.overridden.has(key) ? "ae" : base ?? settingTone(key)),
     ed,
@@ -762,9 +760,6 @@ export function Footnotes({ r, company, staffLine }: { r: CalcResult; company: s
     [`${r.monthsToLive} months`, `TechJays: production in under ${r.monthsToLive} months`],
     [String(r.safety), "Assumption: our safety cut; replace with TechJays' low-high results"],
     ["Time shares, $1.2M, 50%, 30%", "Assumptions: no fact source yet; replace with the prospect's numbers from the call"],
-    [k(r.price), "TechJays price: the AE enters the real quote"],
-    [`${pct(r.price > 0 ? r.runningCostYear / r.price : 0)} a year`, "Running cost (licence, support, hosting) as a share of the price: assumption until TechJays confirms"],
-    [`${fmt.int(r.internalHours)} h`, "Prospect team time to set it up: assumption, confirm on the call"],
   ];
   return (
     <section className="rounded-card border border-line bg-card p-5">

@@ -67,7 +67,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
   const values: Inputs = Object.fromEntries(meta.fields.map((f) => [f.field, f.value]));
   const settings: Settings = { ...DEFAULT_SETTINGS, ...(data.settings as Partial<Settings>), ...(meta.overrides ?? {}) };
   const origins = Object.fromEntries(meta.fields.map((f) => [f.field, f.origin]));
-  const r = calculate({ inputs: values, origins, settings, areas: COUNTED_AREAS, scenario: "base", price: meta.price_usd ?? 0 });
+  const r = calculate({ inputs: values, origins, settings, areas: COUNTED_AREAS, scenario: "base", price: 0 });
   const staffTone: Record<string, Tone> = Object.fromEntries(
     meta.fields.filter((f) => f.field.startsWith("dept_")).map((f) => [f.field, inputTone(f.origin, f.value)]),
   );

@@ -104,7 +104,7 @@ export async function POST(req: Request, { params }: Ctx) {
     settings,
     areas: COUNTED_AREAS,
     scenario: "base",
-    price: data.session.price_usd ?? 0,
+    price: 0,
   });
 
   const { data: saved, error } = await supabase

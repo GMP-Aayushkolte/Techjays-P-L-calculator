@@ -14,7 +14,7 @@ export default function Loading() {
         <div className="mt-5">
           <StepProgress
             every={450}
-            steps={["Loading company facts", "Applying TechJays results", "Counting every cost", "Working out ROI and payback"]}
+            steps={["Loading company facts", "Applying TechJays results", "Costing the work today", "Working out what AI saves"]}
           />
         </div>
       </div>
