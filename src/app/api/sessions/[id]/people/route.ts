@@ -61,8 +61,11 @@ export async function GET(req: Request, { params }: Ctx) {
   for (const e of raw) {
     if (!Array.isArray(e) || typeof e[4] !== "string" || !e[4].trim()) continue;
     const link = typeof e[5] === "string" && /^https:\/\/www\.linkedin\.com\/in\//.test(e[5]) ? e[5] : null;
+    // Profile names carry emoji and symbols ("©️Shawn Carter", "📐 Simon"): trim them off the ends.
+    const name = e[4].replace(/^[^\p{L}]+|[^\p{L}.)]+$/gu, "").trim();
+    if (!name) continue;
     all.push({
-      name: e[4].trim(),
+      name,
       title: typeof e[2] === "string" ? e[2] : "",
       dept: typeof e[6] === "string" && DEPT_KEYS.has(e[6]) ? e[6] : "dept_other",
       url: link,
@@ -71,7 +74,9 @@ export async function GET(req: Request, { params }: Ctx) {
   }
   // People with a LinkedIn profile and a full name first, then by name.
   const rank = (p: Person) => (p.url ? 0 : 2) + (/ [A-Z]\.$/.test(p.name) ? 1 : 0);
-  all.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  // Names that read as names (a capital, then letters) before handles like "A M" or "xyz".
+  const odd = (p: Person) => (/^\p{Lu}\p{L}+/u.test(p.name) && /\s/.test(p.name) ? 0 : 4);
+  all.sort((a, b) => rank(a) + odd(a) - (rank(b) + odd(b)) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 
   const byDept: Record<string, number> = {};
   for (const p of all) byDept[p.dept] = (byDept[p.dept] ?? 0) + 1;
