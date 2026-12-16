@@ -594,7 +594,7 @@
         "url": "REPLACE_WITH_CLAY_TABLE_WEBHOOK_URL",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ lookup_id: $('Log Lookup').first().json.lookup_id, domain: $('Found a Domain?').first().json.domain, callback_url: 'https://YOUR-N8N-HOST/webhook/techjays-clay-callback' }) }}",
+        "jsonBody": "={{ JSON.stringify({ lookup_id: $('Log Lookup').first().json.lookup_id, domain: $('Found a Domain?').first().json.domain, callback_url: 'https://' + $('Lookup Request').first().json.headers.host + '/webhook/techjays-clay-callback' }) }}",
         "options": {}
       },
       "id": "5315bb84-9d55-4509-93ff-d379e420b43c",
