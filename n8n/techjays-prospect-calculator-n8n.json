@@ -568,7 +568,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select case when $5::boolean then ingest_facts($1::uuid, $2::uuid, 'apollo', 'organizations/enrich', $3::jsonb, $4::jsonb) end as snapshot_id",
+        "query": "select case when $5::boolean then ingest_facts($1::uuid, $2::uuid, 'apollo', 'organizations/enrich', case when exists (select 1 from source_snapshots s where s.company_id = $1::uuid and s.source = 'apollo' and s.endpoint = 'people/departments' and s.state = 'ok') then $3::jsonb #- '{organization,departmental_head_count}' else $3::jsonb end, $4::jsonb) end as snapshot_id",
         "options": {
           "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id, JSON.stringify($json.raw), JSON.stringify($json.facts), $json.ok !== false] }}"
         }
@@ -586,7 +586,8 @@
           "id": "REPLACE_POSTGRES_CRED_ID",
           "name": "TechJays Postgres"
         }
-      }
+      },
+      "notes": "Apollo's own department summary is used only until a people count exists for the company; after that it is left out, so it never overwrites the people count."
     },
     {
       "parameters": {
