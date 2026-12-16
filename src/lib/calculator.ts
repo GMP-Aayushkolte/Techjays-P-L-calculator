@@ -178,6 +178,21 @@ export const USE_CASES: UseCase[] = [
 
 /** Every area: the calculator always counts all of them. */
 export const ALL_AREAS = USE_CASES.map((u) => u.id);
+/**
+ * The areas every calculator counts: the hours-saving areas. The win-rate area (B2) stays defined but is
+ * not counted, so the value of every case is cost saved by AI, the number the calculator shows.
+ */
+export const COUNTED_AREAS = USE_CASES.filter((u) => !u.upside).map((u) => u.id);
+
+/** Hours a year a team spends on the task today, before AI: staff × time share, or the AE's estimates × minutes. */
+export function hoursOnTask(row: OutputRow, hoursYear: number): number {
+  return row.basis === "discovery" ? ((row.estimates ?? 0) * (row.minutes ?? 0)) / 60 : row.staff * row.share * hoursYear;
+}
+
+/** What that time costs the company today, before AI (0 for an area with no staff). */
+export function costToday(row: OutputRow, r: { hoursYear: number; costPerHour: number }): number {
+  return row.basis === "missing" ? 0 : hoursOnTask(row, r.hoursYear) * r.costPerHour;
+}
 
 /** Which output rows each department feeds ("used in" column). */
 export function outputsForDept(dept: DeptKey): string[] {

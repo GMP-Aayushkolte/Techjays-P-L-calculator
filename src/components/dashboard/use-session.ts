@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionData } from "@/lib/session-data";
-import { ALL_AREAS, calculate, resolveSettings, selectedAreas, type Inputs } from "@/lib/calculator";
+import { COUNTED_AREAS, calculate, resolveSettings, selectedAreas, type Inputs } from "@/lib/calculator";
 import type { PitchKey, Scenario } from "@/lib/fields";
 
 const STAFF_WAIT_MS = 8 * 60_000; // the staff count (Apollo + MoltSets + OpenAI) takes 1-5 minutes after a lookup
@@ -107,8 +107,8 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     return updateMeta({ overrides: next });
   };
   const result = useMemo(
-    // Every area B1–B15 always counts, at the published (base) figures.
-    () => calculate({ inputs, origins, settings, areas: ALL_AREAS, scenario: "base", price: meta.price }),
+    // Every hours-saving area counts (B1, B3–B15), at the published (base) figures: the value is cost saved by AI.
+    () => calculate({ inputs, origins, settings, areas: COUNTED_AREAS, scenario: "base", price: meta.price }),
     [inputs, origins, settings, meta],
   );
 

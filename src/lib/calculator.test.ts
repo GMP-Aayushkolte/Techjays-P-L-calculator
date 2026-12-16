@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignStaff, calculate, calculateRange, DEFAULT_SETTINGS, resolveSettings, suggestedPrice, type Inputs } from "./calculator";
+import { alignStaff, calculate, calculateRange, COUNTED_AREAS, costToday, DEFAULT_SETTINGS, resolveSettings, suggestedPrice, type Inputs } from "./calculator";
 
 const s = { ...DEFAULT_SETTINGS };
 
@@ -234,5 +234,20 @@ describe("staff never add up to more than total employees", () => {
     const r = calculate({ inputs: { total_employees: 100, dept_admin: 150, dept_other: 50 }, settings: s, areas: ["B3"], scenario: "base", price: 200_000 });
     expect(r.rows.find((x) => x.id === "B3")!.staff).toBe(75);
     expect(r.staff.values.dept_other).toBe(25);
+  });
+});
+
+describe("CXO summary numbers match the calculator", () => {
+  it("counts no win-rate (sales) revenue, only cost savings", () => {
+    expect(COUNTED_AREAS).not.toContain("B2");
+  });
+  it("cost today is staff × time on task × hours × rate, and AI saves part of it", () => {
+    const r = calculate({ inputs: gprs, settings: DEFAULT_SETTINGS, areas: COUNTED_AREAS, scenario: "base", price: 200_000 });
+    const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours" && x.basis !== "missing");
+    const now = rows.reduce((a, x) => a + costToday(x, r), 0);
+    for (const x of rows) if (x.basis !== "discovery") expect(costToday(x, r)).toBeCloseTo(x.staff * x.share * r.hoursYear * r.costPerHour, 6);
+    expect(r.costSavings).toBeGreaterThan(0);
+    expect(r.costSavings).toBeLessThan(now);
+    expect(r.annualValue).toBeCloseTo(r.costSavings, 6);
   });
 });

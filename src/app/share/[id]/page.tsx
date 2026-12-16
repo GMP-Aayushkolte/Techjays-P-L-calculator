@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ALL_AREAS, DEFAULT_SETTINGS, calculateRange, type Inputs, type Settings } from "@/lib/calculator";
+import { COUNTED_AREAS, DEFAULT_SETTINGS, calculate, type Inputs, type Settings } from "@/lib/calculator";
 import {
   CalcSteps,
   CostPerEmployeeStep,
@@ -63,12 +63,11 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  // Recompute from the saved inputs, so the range and caps use the same numbers as the expected case.
+  // Recompute from the saved inputs exactly as the calculator does, so the slides match it number for number.
   const values: Inputs = Object.fromEntries(meta.fields.map((f) => [f.field, f.value]));
   const settings: Settings = { ...DEFAULT_SETTINGS, ...(data.settings as Partial<Settings>), ...(meta.overrides ?? {}) };
   const origins = Object.fromEntries(meta.fields.map((f) => [f.field, f.origin]));
-  const range = calculateRange({ inputs: values, origins, settings, areas: ALL_AREAS, price: meta.price_usd ?? 0 });
-  const r = range.expected;
+  const r = calculate({ inputs: values, origins, settings, areas: COUNTED_AREAS, scenario: "base", price: meta.price_usd ?? 0 });
   const staffTone: Record<string, Tone> = Object.fromEntries(
     meta.fields.filter((f) => f.field.startsWith("dept_")).map((f) => [f.field, inputTone(f.origin, f.value)]),
   );
@@ -91,7 +90,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
 
   return (
     <Shell company={company} date={date}>
-      <CxoDeck company={company} range={range} settings={settings} />
+      <CxoDeck company={company} r={r} settings={settings} />
 
       {/* Appendix */}
       <details className="print-break group rounded-[28px] bg-white p-6 shadow-[0_10px_40px_rgb(60_70_160/0.06)] md:p-8">

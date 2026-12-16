@@ -1,7 +1,7 @@
 import { requireUser, json } from "@/lib/http";
 import { cleanOverrides, fillFromSources, loadSession } from "@/lib/session-data";
 import { ALL_INPUT_KEYS } from "@/lib/fields";
-import { ALL_AREAS, calculate, resolveSettings, USE_CASES, type Inputs } from "@/lib/calculator";
+import { COUNTED_AREAS, calculate, resolveSettings, USE_CASES, type Inputs } from "@/lib/calculator";
 
 type Ctx = { params: Promise<{ id: string }> };
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -102,7 +102,7 @@ export async function POST(req: Request, { params }: Ctx) {
     inputs,
     origins: Object.fromEntries(data.inputs.map((i) => [i.field_key, i.origin])),
     settings,
-    areas: ALL_AREAS,
+    areas: COUNTED_AREAS,
     scenario: "base",
     price: data.session.price_usd ?? 0,
   });
@@ -115,7 +115,7 @@ export async function POST(req: Request, { params }: Ctx) {
         pitch: data.session.pitch,
         project_name: data.session.project_name,
         overrides: data.session.overrides,
-        areas: ALL_AREAS,
+        areas: COUNTED_AREAS,
         scenario: "base",
         price_usd: data.session.price_usd,
         company: { name: data.company.name, domain: data.company.domain },

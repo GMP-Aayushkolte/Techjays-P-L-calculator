@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn, fmt } from "@/lib/utils";
 import { CountUp, Flash, Pulse } from "@/components/motion/motion";
 import { Bar } from "@/components/motion/reveal";
-import { DEFAULT_SETTINGS, SETTING_KIND, USE_CASES, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
+import { DEFAULT_SETTINGS, SETTING_KIND, USE_CASES, costToday, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
 
 export const SETTING_LABEL: Record<string, string> = {
   cost_per_hour: "Cost per hour worked (wages + benefits)",
@@ -519,9 +519,6 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
   );
 }
 
-/** Hours a year a team spends on the task today, before AI: staff × time share, or the AE's estimates × minutes. */
-const hoursOnTask = (row: OutputRow, hoursYear: number) =>
-  row.basis === "discovery" ? ((row.estimates ?? 0) * (row.minutes ?? 0)) / 60 : row.staff * row.share * hoursYear;
 
 /**
  * The overview: each project with the team, the share of its time on the task, and what that time costs today.
@@ -530,7 +527,7 @@ const hoursOnTask = (row: OutputRow, hoursYear: number) =>
 export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffTone: StaffTone; onOpen: () => void }) {
   const e = useEdits();
   const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
-  const costOf = (row: OutputRow) => (row.basis === "missing" ? 0 : hoursOnTask(row, r.hoursYear) * r.costPerHour);
+  const costOf = (row: OutputRow) => costToday(row, r);
   const total = rows.reduce((a, x) => a + costOf(x), 0);
   const max = Math.max(1, ...rows.map(costOf));
   const counted = rows.filter((x) => x.basis !== "missing").length;

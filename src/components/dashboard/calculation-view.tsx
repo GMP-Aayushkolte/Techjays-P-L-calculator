@@ -1,7 +1,6 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { ALL_AREAS, calculateRange } from "@/lib/calculator";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/motion/reveal";
@@ -35,11 +34,6 @@ export function CalculationView({
   undo: React.ReactNode;
 }) {
   const company = api.data.company.name;
-  // Same inputs, settings and price as the dashboard's result, so the CXO slides match it number for number.
-  const range = useMemo(
-    () => calculateRange({ inputs: api.inputs, origins: api.origins, settings: api.settings, areas: ALL_AREAS, price: api.meta.price }),
-    [api.inputs, api.origins, api.settings, api.meta.price],
-  );
   const empty = api.result.annualValue <= 0;
   // Sit just under the app's top bar, which is sticky from tablet width up.
   const [top, setTop] = useState(0);
@@ -117,7 +111,8 @@ export function CalculationView({
         ) : (
           // The deck is light only, like the shared page, so it reads the same in either theme.
           <div className={cn(deckFont.variable, "deck space-y-6 rounded-[32px] bg-deck-page p-3 font-sans text-deck-ink sm:p-5")}>
-            <CxoDeck company={company} range={range} settings={api.settings} />
+            {/* The dashboard's own result, so the CXO slides match the calculator number for number. */}
+            <CxoDeck company={company} r={api.result} settings={api.settings} />
           </div>
         )}
       </Reveal>

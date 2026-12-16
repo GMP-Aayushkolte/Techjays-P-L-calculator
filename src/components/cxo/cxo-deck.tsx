@@ -21,9 +21,7 @@ import {
   Percent,
   Receipt,
   Rocket,
-  ShieldCheck,
   Sparkles,
-  Target,
   TrendingUp,
   Trophy,
   Truck,
@@ -32,7 +30,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { USE_CASES, type CalcRange, type CalcResult, type Settings } from "@/lib/calculator";
+import { USE_CASES, costToday, type CalcResult, type Settings } from "@/lib/calculator";
 import { NetChart } from "@/components/cxo/net-chart";
 import { Bar, Reveal } from "@/components/motion/reveal";
 import { cn, fmt } from "@/lib/utils";
@@ -57,7 +55,6 @@ const payback = (r: CalcResult) => (r.paybackMonths == null ? "–" : `${r.payba
 const intl = (v: number) => Math.round(v).toLocaleString("en-US");
 /** Payback put the way a CFO would say it: months after go-live, not a total that hides the build months. */
 /** "$2.40", "$117", "$2,676": cents only while they still matter. */
-const dollars = (v: number | null) => (v == null ? "–" : v >= 100 ? `$${intl(v)}` : `$${v.toFixed(2)}`);
 const paybackNote = (r: CalcResult) => {
   if (r.paybackMonths == null) return "Does not pay back on these numbers";
   const after = r.paybackMonths - r.monthsToLive;
@@ -90,17 +87,24 @@ const OUTCOME: Record<string, string> = {
  * why it holds and where to start. Used by the shared CXO page and by the calculator's Calculation view,
  * so both always show the same thing for the same numbers.
  */
-export function CxoDeck({ company, range, settings }: { company: string; range: CalcRange; settings: Settings }) {
-  const r = range.expected;
+export function CxoDeck({ company, r, settings }: { company: string; r: CalcResult; settings: Settings }) {
   const roiTooHigh = r.roiYear1 != null && r.roiYear1 > settings.roi_flag;
   const counted = r.rows.filter((x) => x.inPitch && x.counted > 0).sort((a, b) => b.counted - a.counted);
-  const maxCounted = counted[0]?.counted ?? 1;
   const hoursRows = counted.filter((x) => x.kind === "hours");
   const hoursBack = hoursRows.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
   const people = hoursRows.reduce((a, x) => a + x.people * x.capFactor, 0);
   // Start with the two biggest cost-saving areas: hard savings are the easiest first win to prove.
   const firstTwo = (hoursRows.length >= 2 ? hoursRows : counted).slice(0, 2);
   const safetyPct = Math.round(r.safety * 100);
+  // The calculator's two numbers: what the work costs today, and how much of it AI saves.
+  const areas = r.rows
+    .filter((x) => x.inPitch && x.kind === "hours" && x.basis !== "missing")
+    .map((x) => ({ row: x, now: costToday(x, r) }))
+    .sort((a, b) => b.row.counted - a.row.counted);
+  const costNow = areas.reduce((a, x) => a + x.now, 0);
+  const saved = r.costSavings;
+  const savedShare = costNow > 0 ? saved / costNow : 0;
+  const pctText = (v: number) => `${Math.round(v * 100)}%`;
 
   const trust: { icon: LucideIcon; tone: string; title: string; text: string }[] = [
     {
@@ -147,29 +151,19 @@ export function CxoDeck({ company, range, settings }: { company: string; range: 
 
   return (
     <>
-      {/* Slide 1, the cover: the answer in one line */}
+      {/* Slide 1, the cover: what the work costs today, what AI saves, and the net gain */}
       <section className="avoid-break grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center rounded-[28px] bg-white p-8 shadow-[0_10px_40px_rgb(60_70_160/0.08)] md:p-12">
           <p {...build(0)} className="animate-build text-sm font-semibold text-deck-blue">Business case · Prepared for {company}</p>
-          {/* The story builds line by line: the gain, the year, the three-year total, then why. */}
-          <h1 className="mt-5 text-[2.6rem] font-bold leading-[1.08] tracking-[-0.02em] text-deck-ink md:text-[3.6rem]">
-            <span {...build(1)} className="animate-build block">{money(r.year1Profit)} net gain.</span>
-            <span {...build(2)} className="animate-build block">In year one.</span>
-            <span {...build(3)} className="animate-build block text-deck-navy">{money(r.threeYearNet)} over three years.</span>
+          {/* The story builds line by line: the cost today, what AI saves, then the gain after every cost. */}
+          <h1 className="mt-5 text-[2.1rem] font-bold leading-[1.12] tracking-[-0.02em] text-deck-ink md:text-[2.75rem]">
+            <span {...build(1)} className="animate-build block">{money(costNow)} a year on this work today.</span>
+            <span {...build(2)} className="animate-build block">AI saves {money(saved)} of it.</span>
+            <span {...build(3)} className="animate-build block text-deck-navy">{money(r.year1Profit)} net gain in year one.</span>
           </h1>
           <p {...build(4)} className="animate-build mt-7 max-w-2xl text-lg leading-relaxed text-deck-ink/80 md:text-xl">
-            {hoursBack > 0 ? (
-              <>
-                TechJays AI takes repetitive work off {company}&apos;s teams
-                {r.profitNewRevenue > 0 ? " and helps them win more of the work they already compete for" : ""}. Every cost is counted: the
-                build, {company}&apos;s own team time, and running costs.
-              </>
-            ) : (
-              <>
-                TechJays AI helps {company} win more of the work it already competes for. Every cost is counted: the build, {company}&apos;s
-                own team time, and running costs.
-              </>
-            )}
+            TechJays AI takes repetitive work off {company}&apos;s teams: {pctText(savedShare)} of the cost of the time they spend on these tasks
+            today. Every cost is counted: the build, {company}&apos;s own team time, and running costs.
           </p>
         </div>
         <div className="relative overflow-hidden rounded-[28px] bg-deck-purple p-6 md:p-8">
@@ -187,66 +181,99 @@ export function CxoDeck({ company, range, settings }: { company: string; range: 
             <CoverFact i={6} icon={Rocket} label="Time to value" value={`Live in ${r.monthsToLive} months`} note={paybackNote(r)} />
             <CoverFact
               i={7}
-              icon={Target}
-              label="Range, net gain year one"
-              value={`${money(range.conservative.year1Profit)} – ${money(range.upside.year1Profit)}`}
-              note="Conservative to upside case, same company facts"
+              icon={LineChart}
+              label="Over three years"
+              value={`${money(r.threeYearNet)} net gain`}
+              note={`${money(r.threeYearValue)} saved − ${money(r.threeYearCost)} of cost`}
             />
           </div>
         </div>
       </section>
 
-      {/* Slide 2: the four numbers, as the deck's stat tiles */}
+      {/* Slide 2: cost today, saved by AI, net gain, payback; then the same, area by area */}
       <Slide>
         <SlideTitle title="The Numbers That Matter" kicker={`for ${company}`} />
         <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
-          <Stat icon={Wallet} hot value={money(r.year1Profit)} label="Net gain, year 1" sub={`${money(r.year1Value)} of value − ${money(r.year1Cost)} all-in cost`} />
-          {roiTooHigh ? (
-            <Stat icon={Receipt} value={money(r.year1Cost)} label="All-in cost, year 1" sub={`Build, ${company}'s team time and ${12 - r.monthsToLive} months of running cost`} />
-          ) : (
-            <Stat icon={TrendingUp} value={roi(r, settings.roi_flag)} label="Return on investment, year 1" sub={`Every $1 spent in year 1 returns ${dollars(r.roiYear1)} on top`} />
-          )}
+          <Stat
+            icon={Receipt}
+            value={money(costNow)}
+            label="Cost of this work today, a year"
+            sub={`Staff time on these tasks across ${intl(areas.length)} areas, at $${r.costPerHour.toFixed(2)} an hour`}
+          />
+          <Stat icon={Wallet} hot value={money(saved)} label="Saved by AI, a year" sub={`${pctText(savedShare)} of today's cost · ${roundHours(hoursBack)} hours given back`} />
+          <Stat
+            icon={TrendingUp}
+            value={money(r.year1Profit)}
+            label="Net gain, year 1"
+            sub={`${money(r.year1Value)} saved in ${12 - r.monthsToLive} live months − ${money(r.year1Cost)} all-in cost${roiTooHigh ? "" : ` · ${roi(r, settings.roi_flag)} ROI`}`}
+          />
           <Stat
             icon={CalendarCheck}
             value={payback(r)}
             label="Payback, from signing"
             sub={`${r.monthsToLive} months to go live, then ${money(r.monthlyValue - r.runningCostYear / 12)} a month after running costs`}
           />
-          <Stat
-            icon={LineChart}
-            value={money(r.threeYearNet)}
-            label="Net gain over 3 years"
-            sub={`${money(r.threeYearValue)} of value − ${money(r.threeYearCost)} of cost${roiTooHigh ? "" : ` · ${times(r.roi3y)} ROI`}`}
-          />
         </div>
 
-        <h3 className="mt-10 text-xl font-bold text-deck-blue">
-          {range.conservative.year1Profit > 0 ? "Even in the conservative case, it pays back in year one" : "From conservative to upside"}
-        </h3>
-        <div className="mt-5 grid gap-6 md:grid-cols-3 print:grid-cols-3">
-          <Case
-            cap={settings.roi_flag}
-            name="Conservative"
-            shadow="shadow-[10px_10px_0_0_#FBE1C4]"
-            r={range.conservative}
-            note={`AI saves ${Math.round(settings.scenario_low * 100)}% of what TechJays has delivered before. Cost savings only: no extra revenue counted.`}
-          />
-          <Case
-            cap={settings.roi_flag}
-            name="Expected"
-            shadow="shadow-[10px_10px_0_0_#D8D2F4]"
-            r={r}
-            main
-            note="TechJays' published results, after the safety margin. The case used on this page."
-          />
-          <Case
-            cap={settings.roi_flag}
-            name="Upside"
-            shadow="shadow-[10px_10px_0_0_#D3EBCF]"
-            r={range.upside}
-            note={`AI saves ${Math.round(settings.scenario_high * 100)}% of TechJays' published results, as the best customers see.`}
-          />
+        <h3 className="mt-10 text-xl font-bold text-deck-blue">What each area costs today, and what AI saves</h3>
+        <div className="mt-4 overflow-x-auto rounded-[22px] border border-deck-line bg-white">
+          <table className="w-full min-w-[640px] text-sm tnum">
+            <thead>
+              <tr className="border-b border-deck-line text-left text-xs text-deck-ink/60">
+                <th className="py-3 pl-5 pr-3 font-medium">Area</th>
+                <th className="px-3 py-3 text-right font-medium">Team</th>
+                <th className="px-3 py-3 text-right font-medium">Time on task</th>
+                <th className="px-3 py-3 text-right font-medium">Cost today</th>
+                <th className="px-3 py-3 text-right font-semibold text-deck-ink">Saved by AI</th>
+                <th className="py-3 pl-3 pr-5 text-right font-medium">Share saved</th>
+              </tr>
+            </thead>
+            <tbody>
+              {areas.map(({ row, now }) => {
+                const Icon = AREA_ICON[row.id] ?? Sparkles;
+                return (
+                  <tr key={row.id} className="avoid-break border-b border-deck-line last:border-0">
+                    <td className="py-2.5 pl-5 pr-3">
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-5 w-5 shrink-0 text-deck-blue" strokeWidth={1.7} />
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-deck-ink">{nameOf(row.id)}</span>
+                          <span className="block text-xs text-deck-ink/60">{OUTCOME[row.id]}</span>
+                        </span>
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-deck-ink">{row.basis === "discovery" ? "from the call" : intl(row.staff)}</td>
+                    <td className="px-3 py-2.5 text-right text-deck-ink">
+                      {row.basis === "discovery" ? `${intl(row.estimates ?? 0)} × ${intl(row.minutes ?? 0)} min` : pctText(row.share)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-deck-ink/80">{money(now)}</td>
+                    <td className="px-3 py-2.5 text-right font-bold text-deck-ink">{money(row.counted)}</td>
+                    <td className="py-2.5 pl-3 pr-5">
+                      <span className="flex items-center justify-end gap-2">
+                        <span className="text-xs text-deck-ink/70">{now > 0 ? pctText(row.counted / now) : "–"}</span>
+                        <Bar value={now > 0 ? Math.min(1, row.counted / now) : 0} className="bg-deck-blue" trackClassName="h-1.5 w-16 bg-deck-lilac" />
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-deck-ink/70 bg-deck-sky/50">
+                <td className="py-3 pl-5 pr-3 font-bold text-deck-ink" colSpan={3}>
+                  Every area, a year
+                </td>
+                <td className="px-3 py-3 text-right font-semibold text-deck-ink">{money(costNow)}</td>
+                <td className="px-3 py-3 text-right text-base font-bold text-deck-blue">{money(saved)}</td>
+                <td className="py-3 pl-3 pr-5 text-right text-xs font-semibold text-deck-ink">{pctText(savedShare)}</td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
+        <p className="mt-2 text-xs text-deck-ink/60">
+          Cost today = team × work hours × time on task × ${r.costPerHour.toFixed(2)} an hour. Saved by AI keeps only {safetyPct}% of the time
+          TechJays has cut for other clients, and no team frees more than {Math.round(settings.cap_dept_share * 100)}% of its time.
+        </p>
       </Slide>
 
       {/* Slide 3: three years */}
@@ -293,33 +320,6 @@ export function CxoDeck({ company, range, settings }: { company: string; range: 
             </table>
             <p className="mt-2 text-xs text-deck-ink/60">Years 2 and 3 assume no growth and no price rises: the same value and running cost as a full year 1.</p>
           </div>
-        </div>
-      </Slide>
-
-      {/* Slide 4: where the value comes from, as the deck's client-results cards */}
-      <Slide>
-        <SlideTitle title="Where the Value Comes From" kicker="largest first, a year once live" />
-        <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3 print:mt-3 print:grid-cols-5 print:gap-2">
-          {counted.map((x) => {
-            const Icon = AREA_ICON[x.id] ?? Sparkles;
-            return (
-              <div key={x.id} className="avoid-break rounded-[20px] bg-deck-lilac p-5 print:rounded-[14px] print:p-3">
-                <Icon className="h-9 w-9 text-deck-blue print:h-6 print:w-6" strokeWidth={1.6} />
-                <p className="mt-3 text-lg font-bold leading-snug text-deck-ink print:mt-1.5 print:text-[13px]">{nameOf(x.id)}</p>
-                <p className="mt-1 text-[15px] leading-snug text-deck-ink/80 print:text-[11px]">
-                  {OUTCOME[x.id]}: <strong className="font-bold text-deck-ink">{money(x.counted)} a year</strong>
-                  {x.kind === "hours" ? (
-                    <>
-                      , <strong className="font-bold text-deck-ink">{intl(x.hoursSaved * x.capFactor)} hours</strong> given back.
-                    </>
-                  ) : (
-                    " in profit on new revenue."
-                  )}
-                </p>
-                <Bar value={Math.max(0.03, x.counted / maxCounted)} className="bg-deck-blue" trackClassName="mt-3 h-1.5 bg-white/80 print:mt-2" />
-              </div>
-            );
-          })}
         </div>
       </Slide>
 
@@ -468,14 +468,6 @@ function CoverFact({ icon: Icon, label, value, note, i }: { icon: LucideIcon; la
   );
 }
 
-function IconDot({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEEBFD]">
-      <Icon className="h-6 w-6 text-deck-blue" strokeWidth={1.8} />
-    </span>
-  );
-}
-
 function Stat({ icon: Icon, value, label, sub, hot }: { icon: LucideIcon; value: string; label: string; sub: string; hot?: boolean }) {
   return (
     <div className={cn("rounded-[20px] p-5", hot ? "bg-deck-blue text-white" : "bg-deck-sky text-deck-ink")}>
@@ -483,26 +475,6 @@ function Stat({ icon: Icon, value, label, sub, hot }: { icon: LucideIcon; value:
       <p className="mt-3 text-[2rem] font-bold leading-none tnum md:text-[2.3rem]">{value}</p>
       <p className="mt-2 text-base font-semibold">{label}</p>
       <p className={cn("mt-1 text-xs leading-snug", hot ? "text-white/80" : "text-deck-ink/70")}>{sub}</p>
-    </div>
-  );
-}
-
-function Case({ name, r, note, main, cap, shadow }: { name: string; r: CalcResult; note: string; main?: boolean; cap: number; shadow: string }) {
-  return (
-    <div className={cn("rounded-[22px] border bg-white p-5", main ? "border-deck-blue/40" : "border-[#EFE9F6]", shadow)}>
-      <div className="flex items-center justify-between gap-2">
-        <IconDot icon={main ? Target : name === "Upside" ? TrendingUp : ShieldCheck} />
-        {main && <span className="rounded-full bg-deck-blue px-3 py-1 text-xs font-semibold text-white">This case</span>}
-      </div>
-      <p className="mt-3 text-lg font-bold text-deck-ink">{name}</p>
-      <p className="text-[2rem] font-bold leading-tight tnum text-deck-ink">{money(r.year1Profit)}</p>
-      <p className="text-sm text-deck-ink/70">net gain, year 1</p>
-      <ul className="mt-3 space-y-1 text-sm text-deck-ink">
-        <li className="flex items-center gap-2"><i className="h-1.5 w-1.5 rounded-full bg-deck-ink" /> {roi(r, cap)} ROI in year 1</li>
-        <li className="flex items-center gap-2"><i className="h-1.5 w-1.5 rounded-full bg-deck-ink" /> Paid back in {payback(r)}</li>
-        <li className="flex items-center gap-2"><i className="h-1.5 w-1.5 rounded-full bg-deck-ink" /> {money(r.threeYearNet)} net over 3 years</li>
-      </ul>
-      <p className="mt-3 text-xs leading-snug text-deck-ink/65">{note}</p>
     </div>
   );
 }
