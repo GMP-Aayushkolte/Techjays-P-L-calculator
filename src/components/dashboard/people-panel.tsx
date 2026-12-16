@@ -239,10 +239,6 @@ export function PeoplePanel({
           </div>
         )}
       </div>
-      <p className="border-t border-line px-5 py-2.5 text-[11px] leading-relaxed text-ink-muted">
-        Profiles first, then by name. Apollo hides last names, so some show as &ldquo;Jane S.&rdquo;; a grey{" "}
-        <span className="font-bold">in</span> searches LinkedIn when no source had the profile link.
-      </p>
     </div>
   );
 }
