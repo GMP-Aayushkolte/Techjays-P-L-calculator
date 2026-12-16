@@ -668,7 +668,6 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
 
 const PCT_SOURCES: { key: SettingKey; usedFor: string; source: string }[] = [
   { key: "cut_estimating", usedFor: "Estimating (B1)", source: "TechJays CEO Coaching partner page: 70% reduction in overall estimating time" },
-  { key: "cut_win_rate", usedFor: "Win rate (B2)", source: "Same page: 27% improvement in win rates from streamlined, automated estimation" },
   { key: "cut_reporting", usedFor: "Reporting (B6), site roll-ups (B10), executive reporting (B15)", source: "Same page: about 80% time saved on approvals and reporting functions" },
   { key: "cut_documents", usedFor: "Documents (B3), marketing content (B13)", source: "TechJays' own workbook: proposal decks went from 11 hours to 3 hours, so (11 − 3) ÷ 11 = 72.7%" },
   { key: "cut_default", usedFor: "Coordination, invoicing, service inbox, HR, dispatch, engineering documents, IT helpdesk, contract review (B4, B5, B7, B8, B9, B11, B12, B14)", source: "Our placeholder: no TechJays number exists yet" },
