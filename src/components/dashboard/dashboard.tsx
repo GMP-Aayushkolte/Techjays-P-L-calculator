@@ -204,15 +204,16 @@ export function Dashboard({
             </Reveal>
 
             <Reveal as="section" className="space-y-3">
+              <SectionTitle title="Inputs and sources" note="Where the staff numbers come from. Every source is in the Calculation view." />
+              <StaffTable api={api} />
+            </Reveal>
+
+            <Reveal as="section" className="space-y-3">
               <SectionTitle title="How the return is calculated" note={undo} />
               <Legend />
               <ReturnOverview r={api.result} staffTone={staffTone} onOpen={() => go("calculation")} />
             </Reveal>
 
-            <Reveal as="section" className="space-y-3">
-              <SectionTitle title="Inputs and sources" note="Where the staff numbers come from. Every source is in the Calculation view." />
-              <StaffTable api={api} />
-            </Reveal>
           </>
         )}
       </EditContext.Provider>
