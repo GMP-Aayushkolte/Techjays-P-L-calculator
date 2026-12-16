@@ -144,8 +144,8 @@ export function SearchPanel({
   const primary = pickPrimary(fields);
   const f = filter.trim().toLowerCase();
   const active = TABS.find((t) => t.key === tab)!;
-  const shown = recent.filter(
-    (r) => active.match(r) && (!f || [r.raw_input, r.company?.name, r.company?.domain].some((v) => v?.toLowerCase().includes(f))),
+  const shown = group(
+    recent.filter((r) => active.match(r) && (!f || [r.raw_input, r.company?.name, r.company?.domain].some((v) => v?.toLowerCase().includes(f)))),
   );
   // 30 a page: a fixed-length list with page buttons instead of one long scroll.
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
@@ -226,7 +226,7 @@ export function SearchPanel({
           <div className="flex flex-wrap gap-2">
             {TABS.map((t) => (
               <button key={t.key} onClick={() => { setTab(t.key); setPage(0); }} className={cn("pill", tab === t.key && "pill-active")} aria-pressed={tab === t.key}>
-                {t.label} <span className="tnum opacity-70">{recent.filter(t.match).length}</span>
+                {t.label} <span className="tnum opacity-70">{group(recent.filter(t.match)).length}</span>
               </button>
             ))}
           </div>
@@ -247,8 +247,8 @@ export function SearchPanel({
         ) : (
           <>
             <ul className="divide-y divide-line border-t border-line">
-              {pageRows.map((r) => (
-                <RecentRow key={r.id} r={r} onPick={(c) => lookup(r.raw_input, c.domain)} />
+              {pageRows.map(({ r, count }) => (
+                <RecentRow key={r.id} r={r} count={count} onPick={(c) => lookup(r.raw_input, c.domain)} />
               ))}
             </ul>
             <Pager page={at} pages={pages} total={shown.length} onPage={(n) => {
@@ -263,6 +263,24 @@ export function SearchPanel({
 }
 
 const PER_PAGE = 30;
+
+/**
+ * One row per company: every lookup that found the same company is grouped under its latest one.
+ * Lookups without a company (not found, pick a company, failed) group by what was typed and their status.
+ * The list comes newest first, so the first lookup of each group is the latest.
+ */
+function group(list: RecentLookup[]): { r: RecentLookup; count: number }[] {
+  const out = new Map<string, { r: RecentLookup; count: number }>();
+  for (const r of list) {
+    const key = r.resolved_company_id && (r.status === "done" || r.status === "partial")
+      ? `c:${r.resolved_company_id}`
+      : `i:${r.status}:${r.raw_input.trim().toLowerCase()}`;
+    const g = out.get(key);
+    if (g) g.count++;
+    else out.set(key, { r, count: 1 });
+  }
+  return [...out.values()];
+}
 
 /** "1–30 of 84" with Previous / page numbers / Next; page numbers collapse around the current page. */
 function Pager({ page, pages, total, onPage }: { page: number; pages: number; total: number; onPage: (n: number) => void }) {
@@ -440,7 +458,7 @@ function ManualEntry({ defaultName, lookupId }: { defaultName: string; lookupId?
   );
 }
 
-function RecentRow({ r, onPick }: { r: RecentLookup; onPick: (c: Candidate) => void }) {
+function RecentRow({ r, count = 1, onPick }: { r: RecentLookup; count?: number; onPick: (c: Candidate) => void }) {
   const [open, setOpen] = useState(false);
   const who = r.user?.full_name || r.user?.email || "Unknown";
   const title = r.company?.name || r.raw_input;
@@ -451,9 +469,15 @@ function RecentRow({ r, onPick }: { r: RecentLookup; onPick: (c: Candidate) => v
         <p className="truncate font-medium text-ink">{title}</p>
         <p className="truncate text-xs text-ink-muted">
           {r.company?.domain ? `${r.company.domain} · ` : ""}
-          {who} · {timeAgo(r.created_at)}
+          {who} · {count > 1 ? "latest " : ""}
+          {timeAgo(r.created_at)}
         </p>
       </div>
+      {count > 1 && (
+        <span className="shrink-0 rounded-full bg-tile px-2.5 py-1 text-[11px] font-semibold tnum text-ink-muted" title={`Looked up ${count} times; the row opens the latest`}>
+          {count} lookups
+        </span>
+      )}
       <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide", STATUS_STYLE[r.status] ?? STATUS_STYLE.pending)}>
         {STATUS_LABEL[r.status] ?? r.status}
       </span>
