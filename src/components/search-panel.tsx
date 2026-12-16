@@ -269,12 +269,22 @@ const PER_PAGE = 30;
  * Lookups without a company (not found, pick a company, failed) group by what was typed and their status.
  * The list comes newest first, so the first lookup of each group is the latest.
  */
+/** What was typed, reduced to the thing looked up: a LinkedIn profile, an email, a domain, else the words. */
+function inputKey(raw: string) {
+  const t = raw.toLowerCase();
+  const m =
+    t.match(/linkedin\.com\/(?:in|company|pub)\/[^/?#\s]+/) ??
+    t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/) ??
+    t.match(/(?:[a-z0-9-]+\.)+[a-z]{2,}/);
+  return m ? m[0] : t.replace(/\s+/g, " ").trim();
+}
+
 function group(list: RecentLookup[]): { r: RecentLookup; count: number }[] {
   const out = new Map<string, { r: RecentLookup; count: number }>();
   for (const r of list) {
     const key = r.resolved_company_id && (r.status === "done" || r.status === "partial")
       ? `c:${r.resolved_company_id}`
-      : `i:${r.status}:${r.raw_input.trim().toLowerCase()}`;
+      : `i:${r.status}:${inputKey(r.raw_input)}`;
     const g = out.get(key);
     if (g) g.count++;
     else out.set(key, { r, count: 1 });
@@ -470,7 +480,8 @@ function RecentRow({ r, count = 1, onPick }: { r: RecentLookup; count?: number; 
         <p className="truncate text-xs text-ink-muted">
           {r.company?.domain ? `${r.company.domain} · ` : ""}
           {who} · {count > 1 ? "latest " : ""}
-          {timeAgo(r.created_at)}
+          {/* Server and browser clocks can differ by a minute: the time is allowed to differ. */}
+          <span suppressHydrationWarning>{timeAgo(r.created_at)}</span>
         </p>
       </div>
       {count > 1 && (
