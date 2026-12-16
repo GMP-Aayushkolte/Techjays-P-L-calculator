@@ -40,7 +40,7 @@ export function PrintButton({ tone = "dark" }: { tone?: "dark" | "light" }) {
       className={cn(
         "no-print inline-flex h-10 items-center gap-2 overflow-hidden px-4 text-sm font-semibold transition duration-200 ease-brand active:scale-[0.97] motion-reduce:transition-none",
         tone === "light"
-          ? cn("rounded-full text-white shadow-[0_6px_18px_rgb(0_0_0/0.18)] hover:-translate-y-px", state === "done" ? "bg-[#168C50]" : "bg-[#2440D8] hover:bg-[#1c33b0]")
+          ? cn("rounded-full text-white shadow-[0_6px_18px_rgb(0_0_0/0.18)] hover:-translate-y-px", state === "done" ? "bg-[#1FA98A]" : "bg-[#191A42] hover:bg-[#4048C8]")
           : "rounded-btn border border-white/25 text-white hover:bg-white/10",
       )}
     >

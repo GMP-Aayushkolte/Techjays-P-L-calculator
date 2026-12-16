@@ -25,18 +25,24 @@ export default {
         bad: v("bad"),
         assumption: v("assumption"),
         lilac: v("lilac"),
-        // TechJays corporate deck (CXO summary only): fixed, light-only colours.
-        "deck-ink": "#0B0B12",
-        "deck-blue": "#2440D8",
-        "deck-navy": "#23378F",
-        "deck-bright": "#1F3FE6",
-        "deck-sky": "#DCE6FD",
-        "deck-lilac": "#E6E2FB",
+        // Techjays brand palette (Brand Guidelines 2026). Indigo carries emphasis, amber and teal are signals.
+        jay: v("jay"), // Techjays Indigo #6872FF: large type, rules, marks (a lighter tint in dark mode)
+        "jay-ink": "#4048C8", // indigo for small text (7.1:1 on white)
+        amber: "#E3A03C", // Signal Amber
+        teal: "#1FA98A", // Jaywing Teal
+        // CXO summary: fixed, light-only colours from the same palette.
+        "deck-ink": "#121212",
+        "deck-blue": "#4048C8",
+        "deck-navy": "#191A42",
+        "deck-bright": "#6872FF",
+        "deck-sky": "#EEF0FE",
+        "deck-lilac": "#E1E4FD",
         "deck-line": "#E4E6F2",
       },
       fontFamily: {
         heading: ["var(--font-heading)", "system-ui", "sans-serif"],
         sans: ["var(--font-body)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       borderRadius: { card: "20px", btn: "12px" },
       boxShadow: {
@@ -48,7 +54,7 @@ export default {
         "drg-gradient": "linear-gradient(90deg, var(--drg-grad-start), var(--drg-grad-end))",
         "deck-page": "radial-gradient(1200px 600px at 100% 0%, #EEF0FF 0%, transparent 60%), radial-gradient(900px 600px at 0% 100%, #F7EEFF 0%, transparent 60%), linear-gradient(#FAFBFF, #FAFBFF)",
         "deck-slide": "radial-gradient(800px 400px at 100% 0%, #EFF1FF 0%, transparent 70%), radial-gradient(700px 400px at 0% 100%, #FBF1FF 0%, transparent 70%), linear-gradient(#FFFFFF, #FFFFFF)",
-        "deck-purple": "linear-gradient(180deg, #B4A9DC 0%, #C384E2 100%)",
+        "deck-purple": "linear-gradient(160deg, #23245A 0%, #191A42 100%)",
       },
     },
   },

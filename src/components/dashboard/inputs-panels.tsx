@@ -219,11 +219,11 @@ export function StaffTable({ api }: { api: SessionApi }) {
     <section className="overflow-hidden rounded-card border border-line bg-card">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 px-5 pb-3 pt-4">
         <div>
-          <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Staff per department</h3>
+          <h3 className="font-heading text-[17px] font-bold leading-tight text-ink">Staff per department</h3>
           <p className="mt-0.5 text-xs text-ink-muted">Apollo, MoltSets and Clay profiles, each person counted once, sorted by job title. Click a department to see its people.</p>
         </div>
         <p className="text-right">
-          <span className="font-heading text-2xl font-black tnum text-ink">{fmt.int(total)}</span>
+          <span className="font-heading text-2xl font-bold tnum text-ink">{fmt.int(total)}</span>
           <span className="ml-1.5 text-xs text-ink-muted">staff</span>
           <span className="block text-[11px] text-ink-muted">{footer}</span>
         </p>

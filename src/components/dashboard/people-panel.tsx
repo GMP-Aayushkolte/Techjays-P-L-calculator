@@ -28,7 +28,7 @@ function InMark({ muted }: { muted?: boolean }) {
     <span
       aria-hidden
       className={cn(
-        "inline-flex h-5 w-5 items-center justify-center rounded-[4px] text-[11px] font-black leading-none",
+        "inline-flex h-5 w-5 items-center justify-center rounded-[4px] text-[11px] font-bold leading-none",
         muted ? "border border-line text-ink-muted" : "bg-[#0A66C2] text-white",
       )}
     >
@@ -109,7 +109,7 @@ export function PeoplePanel({
     <div className="flex h-full min-h-0 flex-col">
       <div className="space-y-2.5 border-b border-line px-5 py-3">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <p className="flex items-center gap-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted">
             People found
             {counting && (
               <span className="inline-flex items-center gap-1 rounded-full bg-tile px-2 py-0.5 normal-case tracking-normal text-ink">

@@ -157,7 +157,7 @@ export function SearchPanel({
     <div className="space-y-6">
       <section className="card animate-rise">
         <p className="section-label">Prospect lookup</p>
-        <h1 style={{ animationDelay: "80ms" }} className="animate-rise mt-2 font-heading text-3xl font-extrabold tracking-tight text-ink md:text-4xl">Who are you talking to?</h1>
+        <h1 style={{ animationDelay: "80ms" }} className="animate-rise mt-2 font-heading text-3xl font-bold tracking-tight text-ink md:text-4xl">Who are you talking to?</h1>
         <p style={{ animationDelay: "140ms" }} className="animate-rise mt-2 text-sm text-ink-muted">Fill in any one field. We find the rest, and the results appear below.</p>
         <form
           style={{ animationDelay: "200ms" }}
@@ -176,7 +176,7 @@ export function SearchPanel({
                   <span className="flex items-center gap-2 text-sm font-semibold text-ink">
                     <d.icon className="h-4 w-4 text-ink-muted" /> {d.label}
                     {primary?.key === d.key && (
-                      <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-ink">Used for search</span>
+                      <span className="rounded-full bg-accent/20 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-accent-ink">Used for search</span>
                     )}
                   </span>
                   <input
@@ -334,7 +334,7 @@ function LookupProgress() {
   return (
     <div className="card animate-rise space-y-4" role="status" aria-live="polite">
       <div>
-        <p className="font-heading text-lg font-extrabold text-ink">Looking up the company…</p>
+        <p className="font-heading text-lg font-bold text-ink">Looking up the company…</p>
         <p className="mt-0.5 text-sm text-ink-muted">This usually takes 10 to 30 seconds.</p>
       </div>
       <WorkingBar />
@@ -489,7 +489,7 @@ function RecentRow({ r, count = 1, onPick }: { r: RecentLookup; count?: number; 
           {count} lookups
         </span>
       )}
-      <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide", STATUS_STYLE[r.status] ?? STATUS_STYLE.pending)}>
+      <span className={cn("rounded-full px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.1em]", STATUS_STYLE[r.status] ?? STATUS_STYLE.pending)}>
         {STATUS_LABEL[r.status] ?? r.status}
       </span>
     </div>

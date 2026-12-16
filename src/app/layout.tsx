@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { Figtree } from "next/font/google";
+import { JetBrains_Mono, Manrope, Outfit } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MotionProvider } from "@/components/motion/reveal";
 import "./globals.css";
 
-// The TechJays deck sets everything in a round geometric sans; Figtree is the closest open match.
-const heading = Figtree({ subsets: ["latin"], weight: ["600", "700", "800", "900"], variable: "--font-heading" });
-const body = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
+// Techjays brand guidelines 2026: Gilroy for headings and numbers, Satoshi for body and UI, JetBrains Mono
+// for labels. Where Gilroy and Satoshi are unavailable the guide names Outfit and Manrope as the substitutes.
+const heading = Outfit({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-heading" });
+const body = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "ValueSight · TechJays",
-  description: "ValueSight: prospect lookup and ROI calculator for TechJays account executives.",
+  title: "ValueSight · Techjays",
+  description: "ValueSight: prospect lookup and ROI calculator for Techjays account executives.",
 };
 
 // Light by default (numbers read best on a light screen share); dark is opt-in and remembered.
@@ -21,7 +23,7 @@ try{if(sessionStorage.getItem('tj-intro')||matchMedia('(prefers-reduced-motion: 
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${heading.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${heading.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

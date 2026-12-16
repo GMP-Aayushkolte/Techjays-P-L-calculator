@@ -20,7 +20,7 @@ const SOURCE_TEXT: Record<Tone, string> = {
   prospect: "Company data",
   ae: "entered by the AE",
   public: "public fact",
-  techjays: "TechJays",
+  techjays: "Techjays",
   assumption: "assumption",
   result: "result",
   final: "result",
@@ -34,7 +34,7 @@ export function CalcHeader({ api }: { api: SessionApi }) {
   return (
     <div>
       <p className="section-label">ROI business case</p>
-      <h1 className="mt-1.5 font-heading text-3xl font-black tracking-tight text-ink">{c.name}</h1>
+      <h1 className="mt-1.5 font-heading text-3xl font-bold tracking-tight text-ink">{c.name}</h1>
       <p className="mt-1 text-sm text-ink-muted">
         {[c.industry, hq].filter(Boolean).join(" · ")}
         {(c.industry || hq) && " · "}Cost of the work today, and what AI saves
@@ -47,7 +47,7 @@ export function CalcHeader({ api }: { api: SessionApi }) {
 export function SectionTitle({ title, note }: { title: string; note?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line pb-2">
-      <h2 className="font-heading text-xl font-extrabold text-ink">{title}</h2>
+      <h2 className="font-heading text-xl font-bold text-ink">{title}</h2>
       {note && <p className="text-xs text-ink-muted">{note}</p>}
     </div>
   );
@@ -139,12 +139,12 @@ function FactTile({ t }: { t: Fact }) {
         }
       }}
     >
-      <p className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">
+      <p className="flex items-center justify-between font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted">
         {t.label}
         <Pencil className={cn("h-3.5 w-3.5 transition-opacity", editing ? "opacity-0" : "opacity-0 group-hover:opacity-60")} aria-hidden />
       </p>
       {editing ? (
-        <div className="mt-1 flex items-center gap-1 font-heading text-2xl font-black text-ink">
+        <div className="mt-1 flex items-center gap-1 font-heading text-2xl font-bold text-ink">
           {t.kind === "usd" && <span>$</span>}
           <input
             autoFocus
@@ -163,7 +163,7 @@ function FactTile({ t }: { t: Fact }) {
           {t.kind === "pct" && <span>%</span>}
         </div>
       ) : (
-        <p className="mt-1 font-heading text-2xl font-black text-ink tnum">{t.value}</p>
+        <p className="mt-1 font-heading text-2xl font-bold text-ink tnum">{t.value}</p>
       )}
       <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
         <Swatch tone={t.tone} />

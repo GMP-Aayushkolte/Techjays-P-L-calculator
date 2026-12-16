@@ -9,14 +9,14 @@ import {
   Legend,
 } from "@/components/dashboard/outcomes-panels";
 import { inputTone, type Tone } from "@/components/dashboard/tones";
-import { TechJaysLogo } from "@/components/brand/logos";
+import { TechjaysLockup } from "@/components/brand/logos";
 import { PrintButton } from "@/components/cxo/print-button";
 import { CxoDeck, deckFont } from "@/components/cxo/cxo-deck";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Business case · TechJays ValueSight", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Business case · Techjays ValueSight", robots: { index: false, follow: false } };
 
 type Meta = {
   price_usd: number | null;
@@ -114,10 +114,7 @@ function Shell({ company, date, children }: { company: string; date: string; chi
       <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.remove('dark')" }} />
       <header>
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-4 px-5 pb-2 pt-7 md:px-8">
-          <div>
-            <TechJaysLogo variant="dark" className="h-8 [filter:brightness(0)]" />
-            <p className="mt-1 pl-[46px] text-[11px] font-medium text-deck-ink">The AI Reimagination Company</p>
-          </div>
+          <TechjaysLockup tone="light" className="h-11" />
           <div className="ml-auto flex items-center gap-4">
             <span className="text-sm text-deck-ink/70">
               Business case for <strong className="font-semibold text-deck-ink">{company}</strong> · {date}
@@ -129,7 +126,7 @@ function Shell({ company, date, children }: { company: string; date: string; chi
       <main className="mx-auto w-full max-w-[1240px] flex-1 space-y-6 px-5 py-6 md:px-8 md:py-8">{children}</main>
       <footer>
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-deck-ink/60 md:px-8">
-          <span>Prepared by TechJays for {company} · Confidential</span>
+          <span>Prepared by Techjays for {company} · Confidential</span>
           <p className="max-w-2xl font-semibold text-deck-ink/70 md:text-right">Disclaimer: These are estimates based on past projects. Final numbers will follow once the full scope is defined.</p>
         </div>
       </footer>

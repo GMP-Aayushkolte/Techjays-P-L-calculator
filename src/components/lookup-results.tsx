@@ -75,12 +75,12 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
       <div className="animate-rise rounded-card border-2 border-accent bg-tj-navy p-5 text-white md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-accent font-heading text-2xl font-extrabold text-on-accent">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-card bg-accent font-heading text-2xl font-bold text-on-accent">
               {c.name.slice(0, 1).toUpperCase()}
             </span>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Company found</p>
-              <h2 className="mt-1 truncate font-heading text-2xl font-extrabold md:text-3xl">{c.name}</h2>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent-ink">Company found</p>
+              <h2 className="mt-1 truncate font-heading text-2xl font-bold md:text-3xl">{c.name}</h2>
               <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/75">
                 {c.domain && (
                   <a href={`https://${c.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-white">
@@ -152,7 +152,7 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
 function CardHead({ title, note }: { title: string; note?: string }) {
   return (
     <div>
-      <p className="font-heading text-lg font-extrabold text-ink">{title}</p>
+      <p className="font-heading text-lg font-bold text-ink">{title}</p>
       {note && <p suppressHydrationWarning className="mt-0.5 text-xs text-ink-muted">{note}</p>}
     </div>
   );

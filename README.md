@@ -95,13 +95,23 @@ Any Node 20+ server works too: `npm run build && npm start`.
 
 ## Brand
 
-TechJays leads; DRG is the secondary brand.
+The site follows the Techjays Brand Guidelines 2026. DRG is the secondary brand.
 
-- **Colours** are CSS variables in `src/app/globals.css` (`--tj-navy`, `--tj-blue`, `--bg`, `--line`, `--ink-muted`, `--good`, `--bad`, `--assumption`) and mapped to Tailwind names in `tailwind.config.ts`.
-- **TechJays logos:** `public/brand/techjays-white.svg` is the official file from techjays.com. `techjays-dark.svg` is the official black logo recoloured to TechJays navy for light backgrounds.
-- **DRG logos.** `public/brand/drg-logo-{gradient,black,white}.png` are the official DRG wordmark (gradient for dark backgrounds, black for light ones); `drg-icon-{green,dark}.png` are the square tiles.
-- **DRG gradient.** `--drg-grad-start` / `--drg-grad-end` in `globals.css` are the green and lime of the DRG logo. The gradient appears in only two places: the 4px strip on the headline result card and the "Powered by DRG" mark.
-- **Type:** Sora (the display face techjays.com uses) for headings, Inter for body text and tables, with tabular figures.
+- **Name:** always "Techjays" (capital T, lowercase j). The logo is supplied artwork, never retyped.
+- **Colours** are CSS variables in `src/app/globals.css`, mapped to Tailwind names in `tailwind.config.ts`:
+  - Deep Indigo `#191A42`: buttons, tabs, dark panels and the dark theme's ground.
+  - Techjays Indigo `#6872FF` (`jay`): emphasis, eyebrows, rules. Use `#4048C8` (`jay-ink`, `accent-ink`) when the text is small.
+  - Plume Lavender `#EEF0FE`: tiles.
+  - Ink `#121212`: text.
+  - Signal Amber `#E3A03C` and Jaywing Teal `#1FA98A`: signals only.
+  - The soft lavender canvas with its pink glow is kept on purpose.
+- **Type:** Outfit for headings and numbers, Manrope for body and UI, and JetBrains Mono for uppercase labels (0.14em tracking). These are the guide's substitutes for Gilroy and Satoshi.
+- **Eyebrows:** `.section-label` draws the brand eyebrow: a small indigo square, then a mono label.
+- **Techjays logos** in `public/brand/`:
+  - `techjays-tagline-{black,white}.png` is the logo + tagline lockup, used in the top bar and on the CXO summary.
+  - `techjays-{black,white}.svg` is the plain lockup.
+  - `src/app/icon.svg` is the app icon: the white mark on Deep Indigo.
+- **DRG logos:** `public/brand/drg-logo-{gradient,black,white}.png` and `drg-icon-{green,dark}.png`.
 
 ## Calculator
 

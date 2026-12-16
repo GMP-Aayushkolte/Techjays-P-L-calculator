@@ -1,5 +1,5 @@
 /*
-  TechJays ROI calculator: pure functions, no I/O.
+  Techjays ROI calculator: pure functions, no I/O.
   Runs in the browser on every keystroke and on the server when a result is saved.
 
   Follows the reference "how the ROI is calculated" sheet:
@@ -11,7 +11,7 @@
    • annual value  = cost savings + profit on new revenue
    • year-1 value  = annual value × (12 − months to go live) ÷ 12
    Full cost (what a CFO counts):
-   • one-time cost = TechJays price + the prospect's team time (internal hours × cost per hour)
+   • one-time cost = Techjays price + the prospect's team time (internal hours × cost per hour)
    • running cost  = price × running_cost_pct a year (licence, support, hosting), from go-live
    • year-1 cost   = one-time cost + running cost × months live ÷ 12
    • year-1 profit = year-1 value − year-1 cost;  net ROI = year-1 profit ÷ year-1 cost
@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS = {
   // Public facts (US Bureau of Labor Statistics; 40 hours × 52 weeks).
   cost_per_hour: 46.89,
   work_hours_year: 2080,
-  // TechJays facts: time cut by AI per task type.
+  // Techjays facts: time cut by AI per task type.
   cut_estimating: 0.7,
   cut_win_rate: 0.27,
   cut_reporting: 0.8,
@@ -87,7 +87,7 @@ export const DEFAULT_SETTINGS = {
   discount_rate: 0.1,
 } as const;
 
-/** Where each setting comes from, for colouring: public fact, TechJays fact or assumption. */
+/** Where each setting comes from, for colouring: public fact, Techjays fact or assumption. */
 export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumption"> = {
   cost_per_hour: "public",
   work_hours_year: "public",

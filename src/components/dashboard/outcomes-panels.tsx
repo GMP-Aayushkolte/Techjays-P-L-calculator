@@ -83,7 +83,7 @@ export const LEGEND: { tone: Tone; label: string }[] = [
   { tone: "prospect", label: "Prospect fact (company data)" },
   { tone: "ae", label: "Entered by the AE" },
   { tone: "public", label: "Public fact (US government, BLS)" },
-  { tone: "techjays", label: "TechJays fact (published or internal)" },
+  { tone: "techjays", label: "Techjays fact (published or internal)" },
   { tone: "assumption", label: "Assumption, to replace" },
   { tone: "result", label: "Result" },
 ];
@@ -157,7 +157,7 @@ function Chip({
   if (!edit) {
     return (
       <span className={box}>
-        <span className="font-heading text-sm font-extrabold leading-tight tnum">{v}</span>
+        <span className="font-heading text-sm font-bold leading-tight tnum">{v}</span>
         {caption}
       </span>
     );
@@ -174,7 +174,7 @@ function Chip({
     };
     return (
       <span className={cn(box, "ring-2 ring-accent")}>
-        <span className="flex items-center gap-0.5 font-heading text-sm font-extrabold leading-tight">
+        <span className="flex items-center gap-0.5 font-heading text-sm font-bold leading-tight">
           {edit.kind === "usd" && "$"}
           <input
             autoFocus
@@ -207,7 +207,7 @@ function Chip({
       }}
       className={cn(box, "cursor-text transition-shadow hover:ring-2 hover:ring-accent/60")}
     >
-      <span className="font-heading text-sm font-extrabold leading-tight tnum">{v}</span>
+      <span className="font-heading text-sm font-bold leading-tight tnum">{v}</span>
       {caption}
     </button>
   );
@@ -255,12 +255,12 @@ function Step({
     <section className={cn("rounded-card border border-line bg-card p-5 transition-shadow duration-300 hover:shadow-card", className)}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {n != null && (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-tj-navy text-xs font-black text-white dark:bg-white dark:text-black">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-tj-navy text-xs font-bold text-white dark:bg-white dark:text-black">
             {n}
           </span>
         )}
         <div className="min-w-0">
-          <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">{title}</h3>
+          <h3 className="font-heading text-[17px] font-bold leading-tight text-ink">{title}</h3>
           {sub && <p className="mt-0.5 text-xs text-ink-muted">{sub}</p>}
         </div>
         {proof && <span className="ml-auto text-[11px] text-ink-muted">Proof: {proof}</span>}
@@ -335,7 +335,7 @@ const STEP_TITLE: Record<string, string> = {
 const PROOF: Record<string, string> = {
   B1: "Vortex, Specialty Pipes & Tubes, Cowboy Logistics",
   B2: "ACCO bidding platform",
-  B3: "ACCO submittals, TechJays deck system",
+  B3: "ACCO submittals, Techjays deck system",
 };
 
 const CUT_OF: Record<string, SettingKey> = {
@@ -417,7 +417,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
       <div className="-mx-5 overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+            <tr className="border-b border-line text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted">
               <th className="py-2 pl-5 pr-3">Area</th>
               <th className="px-2 py-2 text-center">Staff in team</th>
               <th className="px-2 py-2 text-center">Time on task</th>
@@ -488,7 +488,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                       <td className="px-3 py-2.5 text-right tnum text-ink"><Flash value={hours(row.hoursSaved)} className="px-1 -mx-1">{hours(row.hoursSaved)}</Flash></td>
                       <td className="px-3 py-2.5 text-right tnum text-ink"><Flash value={fmt.one(row.people)} className="px-1 -mx-1">{fmt.one(row.people)}</Flash></td>
                       <td className="py-2.5 pl-3 pr-5 text-right">
-                        <p className="font-heading text-base font-extrabold tnum text-ink"><Flash value={k(row.counted)} className="px-1 -mx-1">{k(row.counted)}</Flash></p>
+                        <p className="font-heading text-base font-bold tnum text-ink"><Flash value={k(row.counted)} className="px-1 -mx-1">{k(row.counted)}</Flash></p>
                         {/* Share of the biggest area: glides to its new length after every edit. */}
                         <Bar value={row.counted / maxCounted} trackClassName="ml-auto mt-1 h-1 w-24" />
                         {row.capFactor < 1 && (
@@ -503,12 +503,12 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ink/80 bg-bg/60">
-              <td className="py-3 pl-5 pr-3 font-heading font-extrabold text-ink" colSpan={4}>
+              <td className="py-3 pl-5 pr-3 font-heading font-bold text-ink" colSpan={4}>
                 Cost savings a year
               </td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalHours)}</td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{fmt.one(totalPeople)}</td>
-              <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-black tnum text-accent-ink"><Pulse value={r.costSavings}><CountUp value={r.costSavings} format={(v) => (v == null ? "–" : k(v))} /></Pulse></td>
+              <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-bold tnum text-accent-ink"><Pulse value={r.costSavings}><CountUp value={r.costSavings} format={(v) => (v == null ? "–" : k(v))} /></Pulse></td>
             </tr>
           </tfoot>
         </table>
@@ -532,7 +532,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
   const grid = "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_minmax(120px,168px)] sm:gap-x-4";
   return (
     <section className="overflow-hidden rounded-card border border-line bg-card">
-      <div className={cn(grid, "hidden border-b border-line px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted sm:grid")}>
+      <div className={cn(grid, "hidden border-b border-line px-5 py-2.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted sm:grid")}>
         <span>Project</span>
         <span className="text-center">Staff in team</span>
         <span className="text-center">Time on task</span>
@@ -589,7 +589,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
                   <span className="text-ink-muted">–</span>
                 ) : (
                   <>
-                    <p className="font-heading text-base font-extrabold tnum text-ink">
+                    <p className="font-heading text-base font-bold tnum text-ink">
                       <Flash value={k(cost)} className="-mx-1 px-1">{k(cost)}</Flash>
                       <span className="ml-1 text-[11px] font-semibold text-ink-muted">/ yr</span>
                     </p>
@@ -603,12 +603,12 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
       </ul>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t-2 border-ink/80 bg-bg/60 px-5 py-4">
         <div className="min-w-0">
-          <p className="font-heading font-extrabold text-ink">Staff time on these tasks today</p>
+          <p className="font-heading font-bold text-ink">Staff time on these tasks today</p>
           <p className="text-xs text-ink-muted">
             {counted} of {rows.length} areas with staff · hours on the task × ${r.costPerHour.toFixed(2)} an hour
           </p>
         </div>
-        <p className="ml-auto font-heading text-2xl font-black tnum text-accent-ink">
+        <p className="ml-auto font-heading text-2xl font-bold tnum text-accent-ink">
           <Pulse value={total}><CountUp value={total} format={(v) => (v == null ? "–" : k(v))} /></Pulse>
           <span className="ml-1 text-xs font-semibold text-ink-muted">a year</span>
         </p>

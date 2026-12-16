@@ -3,79 +3,85 @@
 @tailwind utilities;
 
 /*
-  TechJays brand tokens, from the official logo and techjays.com: logo black and the site's
-  ink (#191A42) for tabs, buttons and highlights; the soft lavender canvas stays.
+  Techjays brand tokens (Brand Guidelines 2026): Deep Indigo #191A42 for buttons, tabs and dark panels,
+  Techjays Indigo #6872FF for emphasis (#4048C8 when the text is small), Plume Lavender #EEF0FE for tiles,
+  Ink #121212 for text. The soft lavender canvas and its glows stay.
   Stored as "R G B" so Tailwind can apply opacity (bg-accent/15).
-  --tj-navy #121212   --accent #191A42   --bg #F8F9FF   --tile #ECF0FE   --line #E4E6F2
 */
 :root {
-  --tj-navy: 18 18 18;
+  --tj-navy: 25 26 66;
   --tj-white: 255 255 255;
   --accent: 25 26 66;
-  --accent-ink: 25 26 66;
+  --accent-ink: 64 72 200;
+  --jay: 104 114 255;
   --on-accent: 255 255 255;
-  --hero-from: 39 42 48;
-  --hero-to: 10 10 12;
+  --hero-from: 40 42 98;
+  --hero-to: 25 26 66;
   --bg: 248 249 255;
   --card: 255 255 255;
-  --tile: 236 240 254;
-  --ink: 11 11 18;
+  --tile: 238 240 254;
+  --ink: 18 18 18;
   --ink-muted: 88 90 110;
   --line: 228 230 242;
-  --good: 22 140 80;
+  --good: 23 128 106;
   --bad: 214 69 69;
   --assumption: 191 115 10;
-  --lilac: 230 226 251;
+  --lilac: 225 228 253;
 
   /* Kept for older components that still reference the gradient. */
   --drg-grad-start: #191A42;
   --drg-grad-end: #3A3A3A;
 }
 
-/* Dark theme: deep navy canvas, the logo's white as the accent for tabs and buttons. */
+/* Dark theme: the brand's Deep Indigo ground, white headings, #D8D9EE supporting copy. */
 .dark {
   --tj-navy: 240 240 240;
   --accent: 240 240 242;
-  --accent-ink: 230 230 235;
-  --on-accent: 18 18 18;
-  --hero-from: 58 60 70;
-  --hero-to: 30 31 36;
-  --bg: 11 12 26;
-  --card: 21 23 42;
-  --tile: 30 33 58;
-  --ink: 240 241 250;
-  --ink-muted: 160 164 190;
-  --line: 44 47 74;
-  --good: 70 200 130;
-  --lilac: 44 40 80;
+  --accent-ink: 160 167 255;
+  --on-accent: 25 26 66;
+  --jay: 128 137 255;
+  --hero-from: 60 64 150;
+  --hero-to: 40 42 98;
+  --bg: 20 21 54;
+  --card: 30 32 76;
+  --tile: 40 42 94;
+  --ink: 255 255 255;
+  --ink-muted: 216 217 238;
+  --line: 54 57 110;
+  --good: 31 169 138;
+  --lilac: 48 46 104;
 }
 
-/* CXO summary in the TechJays deck style: light only, deck blue as the accent,
-   the deck's typeface for everything inside (the appendix components included). */
+/* CXO summary: light only, brand indigo as the accent; body in the deck font (Manrope),
+   headings in the brand heading face (Outfit), the appendix components included. */
 .deck {
-  --font-heading: var(--font-deck);
   --font-body: var(--font-deck);
   --bg: 250 251 255;
   --card: 255 255 255;
-  --tile: 236 240 254;
-  --ink: 11 11 18;
+  --tile: 238 240 254;
+  --ink: 18 18 18;
   --ink-muted: 88 90 110;
   --line: 228 230 242;
-  --accent: 36 64 216;
-  --accent-ink: 36 64 216;
+  --accent: 25 26 66;
+  --accent-ink: 64 72 200;
   --on-accent: 255 255 255;
-  --good: 36 64 216;
+  --good: 64 72 200;
+  --jay: 104 114 255;
   color-scheme: light;
 }
+.deck :is(h1, h2, h3) { font-family: var(--font-heading), system-ui, sans-serif; }
 
 html, body { @apply bg-bg text-ink; }
-body { font-feature-settings: "cv11"; }
+/* Headings: the brand sets display type tight (−2% tracking). */
+h1, h2, .font-heading { letter-spacing: -0.02em; }
 
 @layer components {
   /* Small uppercase, letter-spaced section labels. */
-  .section-label { @apply text-[11px] font-bold uppercase tracking-[0.14em] text-ink; }
+  /* Brand eyebrow: a small indigo square, then a JetBrains Mono label, uppercase at 0.14em. */
+  .section-label { @apply inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent-ink; }
+  .section-label::before { content: ""; @apply h-[7px] w-[7px] shrink-0 bg-jay; }
   .card { @apply rounded-card border border-line bg-card p-5 shadow-card md:p-6; }
-  /* Soft blue stat tile with a big number (TechJays deck style). */
+  /* Soft blue stat tile with a big number (Techjays brand metric card). */
   .tile { @apply rounded-card bg-tile p-4 md:p-5; }
   .pill { @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm font-medium text-ink transition-colors hover:border-ink; }
   .pill-active { @apply border-tj-navy bg-tj-navy text-white hover:border-tj-navy dark:border-white dark:bg-white dark:text-black; }
@@ -134,15 +140,15 @@ body { font-feature-settings: "cv11"; }
   cursor: pointer;
   background:
     radial-gradient(900px 500px at 85% 10%, rgb(195 132 226 / 0.22), transparent 70%),
-    radial-gradient(900px 600px at 10% 90%, rgb(36 64 216 / 0.12), transparent 70%),
+    radial-gradient(900px 600px at 10% 90%, rgb(104 114 255 / 0.12), transparent 70%),
     rgb(var(--bg));
   animation: intro-out 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.85s both;
 }
 html[data-intro="skip"] .brand-intro { display: none; }
 .brand-intro-leave { animation: intro-out 0.25s ease-out both !important; }
 .intro-mark path {
-  fill: #000; fill-opacity: 0;
-  stroke: #000; stroke-width: 1.4; stroke-dasharray: 1; stroke-dashoffset: 1;
+  fill: #6872FF; fill-opacity: 0;
+  stroke: #6872FF; stroke-width: 1.4; stroke-dasharray: 1; stroke-dashoffset: 1;
   animation: intro-draw 0.75s cubic-bezier(0.65, 0, 0.35, 1) both, intro-fill 0.4s ease-out 0.55s both;
 }
 .intro-word path { fill: #000; opacity: 0; animation: intro-letter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -153,7 +159,7 @@ html[data-intro="skip"] .brand-intro { display: none; }
   transform: translateX(-120%); animation: intro-sweep 0.7s ease-in-out 1.15s both;
 }
 .intro-tag {
-  margin-top: 1.1rem; text-align: center; font-size: 0.95rem; font-weight: 600; color: rgb(var(--ink-muted));
+  margin-top: 1.1rem; text-align: center; font-family: var(--font-mono), monospace; font-size: 0.78rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--accent-ink));
   opacity: 0; animation: intro-letter 0.5s cubic-bezier(0.22, 1, 0.36, 1) 1.15s both;
 }
 .intro-skip {

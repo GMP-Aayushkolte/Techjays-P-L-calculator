@@ -1,4 +1,4 @@
-import { Figtree } from "next/font/google";
+import { Manrope } from "next/font/google";
 import {
   BarChart3,
   Briefcase,
@@ -34,8 +34,8 @@ import { USE_CASES, costToday, type CalcResult, type Settings } from "@/lib/calc
 import { Bar, Reveal } from "@/components/motion/reveal";
 import { cn, fmt } from "@/lib/utils";
 
-// The TechJays corporate deck sets everything in a round geometric sans; Figtree is the closest open match.
-export const deckFont = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-deck" });
+// Body copy in the brand's Satoshi substitute (Manrope); headings keep the page's Outfit (see .deck in globals.css).
+export const deckFont = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-deck" });
 
 // ---------- Formatting ---------------------------------------------------------
 
@@ -94,19 +94,19 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
   const trust: { icon: LucideIcon; tone: string; title: string; text: string }[] = [
     {
       icon: Percent,
-      tone: "bg-[#3F8EF0]",
+      tone: "bg-[#6872FF]",
       title: `Only ${safetyPct}% of proven savings counted`,
-      text: "Of the time savings TechJays has delivered for other clients, the rest is left out as a safety margin.",
+      text: "Of the time savings Techjays has delivered for other clients, the rest is left out as a safety margin.",
     },
     {
       icon: Landmark,
-      tone: "bg-[#8B6CF0]",
+      tone: "bg-[#191A42]",
       title: "Public pay rates, not your salaries",
       text: `Staff cost uses the US government average: $${r.costPerHour.toFixed(2)} an hour with benefits.`,
     },
     {
       icon: Gauge,
-      tone: "bg-[#E5574F]",
+      tone: "bg-[#4048C8]",
       title: "Every team capped",
       text: `No team is assumed to free more than ${Math.round(settings.cap_dept_share * 100)}% of its time.`,
     },
@@ -114,7 +114,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
       ? [
           {
             icon: TrendingUp,
-            tone: "bg-[#3BAA6A]",
+            tone: "bg-[#1FA98A]",
             title: "Profit, not sales",
             text: `Extra sales count at a ${Math.round(settings.gross_margin * 100)}% margin, never more than the cost savings.`,
           },
@@ -122,7 +122,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
       : []),
     {
       icon: Hourglass,
-      tone: "bg-[#F08A2E]",
+      tone: "bg-[#E3A03C]",
       title: "No value while it is built",
       text: `Year 1 counts nothing for the ${r.monthsToLive} months it takes to go live.`,
     },
@@ -141,8 +141,8 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
             <span {...build(3)} className="animate-build block text-deck-navy">{roundHours(hoursBack)} hours given back every year.</span>
           </h1>
           <p {...build(4)} className="animate-build mt-7 max-w-2xl text-lg leading-relaxed text-deck-ink/80 md:text-xl">
-            TechJays AI takes repetitive work off {company}&apos;s teams: {pctText(savedShare)} of the cost of the time they spend on these tasks
-            today, at public pay rates and with only the savings TechJays has already proven elsewhere.
+            Techjays AI takes repetitive work off {company}&apos;s teams: {pctText(savedShare)} of the cost of the time they spend on these tasks
+            today, at public pay rates and with only the savings Techjays has already proven elsewhere.
           </p>
         </div>
         <div className="relative overflow-hidden rounded-[28px] bg-deck-purple p-6 md:p-8">
@@ -249,7 +249,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
         </div>
         <p className="mt-2 text-xs text-deck-ink/60">
           Cost today = team × work hours × time on task × ${r.costPerHour.toFixed(2)} an hour. Saved by AI keeps only {safetyPct}% of the time
-          TechJays has cut for other clients, and no team frees more than {Math.round(settings.cap_dept_share * 100)}% of its time.
+          Techjays has cut for other clients, and no team frees more than {Math.round(settings.cap_dept_share * 100)}% of its time.
         </p>
       </Slide>
 
@@ -300,7 +300,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
               {Array.from({ length: firstTwo.length + 1 }, (_, i) => (
                 <div key={i} className="relative flex justify-center">
                   {i < firstTwo.length && <span className="absolute left-1/2 top-1/2 h-px w-full bg-white/80" aria-hidden />}
-                  <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#9B7FD9]">
+                  <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#6872FF]">
                     <Check className="h-5 w-5" strokeWidth={2.5} />
                   </span>
                 </div>
@@ -327,7 +327,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
   );
 }
 
-// ---------- Pieces, in the style of the TechJays corporate deck ------------------------
+// ---------- Pieces, in the style of the Techjays corporate deck ------------------------
 
 const AREA_ICON: Record<string, LucideIcon> = {
   B1: Calculator,
@@ -377,7 +377,7 @@ function Ring({ className }: { className?: string }) {
     <span
       aria-hidden
       className={cn(
-        "pointer-events-none absolute animate-[spin_48s_linear_infinite] rounded-full opacity-80 motion-reduce:animate-none print:animate-none [background:conic-gradient(from_200deg,#ff8ad8,#9a6bff,#5fd0ff,#7d5cff,#ffb36b,#ff8ad8)] [mask:radial-gradient(closest-side,transparent_62%,#000_64%,#000_98%,transparent)]",
+        "pointer-events-none absolute animate-[spin_48s_linear_infinite] rounded-full opacity-80 motion-reduce:animate-none print:animate-none [background:conic-gradient(from_200deg,#6872FF,#191A42,#6872FF,#E3A03C,#6872FF)] [mask:radial-gradient(closest-side,transparent_62%,#000_64%,#000_98%,transparent)]",
         className,
       )}
     />
@@ -390,7 +390,7 @@ function CoverFact({ icon: Icon, label, value, note, i }: { icon: LucideIcon; la
       <Icon className="mt-0.5 h-7 w-7 shrink-0 text-deck-navy" strokeWidth={1.8} />
       <div>
         <p className="text-xs font-semibold text-deck-ink/60">{label}</p>
-        <p className="text-lg font-bold leading-tight tnum text-deck-ink">{value}</p>
+        <p className="font-heading text-lg font-bold leading-tight tnum text-deck-ink">{value}</p>
         <p className="mt-0.5 text-xs leading-snug text-deck-ink/70">{note}</p>
       </div>
     </div>
@@ -401,7 +401,7 @@ function Stat({ icon: Icon, value, label, sub, hot }: { icon: LucideIcon; value:
   return (
     <div className={cn("rounded-[20px] p-5", hot ? "bg-deck-blue text-white" : "bg-deck-sky text-deck-ink")}>
       <Icon className={cn("h-8 w-8", hot ? "text-white" : "text-deck-blue")} strokeWidth={1.7} />
-      <p className="mt-3 text-[2rem] font-bold leading-none tnum md:text-[2.3rem]">{value}</p>
+      <p className="mt-3 font-heading text-[2rem] font-bold leading-none tnum md:text-[2.3rem]">{value}</p>
       <p className="mt-2 text-base font-semibold">{label}</p>
       <p className={cn("mt-1 text-xs leading-snug", hot ? "text-white/80" : "text-deck-ink/70")}>{sub}</p>
     </div>

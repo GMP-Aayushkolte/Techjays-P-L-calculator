@@ -60,7 +60,7 @@ export function CalculationView({
             <ArrowLeft className="h-4 w-4" /> Overview
           </Button>
           <div className="hidden min-w-0 sm:block">
-            <p className="font-heading text-base font-extrabold leading-tight text-ink">Calculation</p>
+            <p className="font-heading text-base font-bold leading-tight text-ink">Calculation</p>
             <p className="truncate text-[11px] text-ink-muted">How the return for {company} is worked out, step by step</p>
           </div>
           <nav className="ml-auto flex gap-0.5 sm:gap-1" aria-label="Parts of the calculation">
