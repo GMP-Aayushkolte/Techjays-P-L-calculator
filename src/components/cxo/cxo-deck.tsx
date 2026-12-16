@@ -51,15 +51,20 @@ const times = (v: number | null) =>
   (v == null ? "–" : v >= 100 ? `${Math.round(v).toLocaleString("en-US")}×` : `${v.toFixed(1)}×`).replace("-", "−");
 /** Above the ROI flag a multiple reads as a mistake to a CFO, so the page says "over 20×" instead. */
 const roi = (r: CalcResult, cap: number) => (r.roiYear1 != null && r.roiYear1 > cap ? `${cap}×+` : times(r.roiYear1));
-const payback = (r: CalcResult) => (r.paybackMonths == null ? "–" : `${r.paybackMonths.toFixed(1)} months`);
+// Beyond the three years the case covers, a month count means nothing to a CXO.
+const PAYBACK_HORIZON = 36;
+const paysBack = (r: CalcResult) => r.paybackMonths != null && r.paybackMonths <= PAYBACK_HORIZON;
+const payback = (r: CalcResult) => (paysBack(r) ? `${r.paybackMonths!.toFixed(1)} months` : "Over 3 years");
+/** "$1.4M net gain" or, when costs come out ahead, "$158k net cost": never a negative "gain". */
+const netText = (v: number) => (v >= 0 ? `${money(v)} net gain` : `${money(-v)} net cost`);
 const intl = (v: number) => Math.round(v).toLocaleString("en-US");
 /** Payback put the way a CFO would say it: months after go-live, not a total that hides the build months. */
 /** "$2.40", "$117", "$2,676": cents only while they still matter. */
 const paybackNote = (r: CalcResult) => {
-  if (r.paybackMonths == null) return "Does not pay back on these numbers";
-  const after = r.paybackMonths - r.monthsToLive;
+  if (!paysBack(r)) return "Does not pay back within three years on these numbers";
+  const after = r.paybackMonths! - r.monthsToLive;
   if (after <= 1) return "Fully paid back within the first month live";
-  return `Fully paid back ${after.toFixed(1)} months after go-live (month ${Math.ceil(r.paybackMonths)})`;
+  return `Fully paid back ${after.toFixed(1)} months after go-live (month ${Math.ceil(r.paybackMonths!)})`;
 };
 const nameOf = (id: string) => USE_CASES.find((u) => u.id === id)?.name ?? id;
 
@@ -159,7 +164,9 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
           <h1 className="mt-5 text-[2.1rem] font-bold leading-[1.12] tracking-[-0.02em] text-deck-ink md:text-[2.75rem]">
             <span {...build(1)} className="animate-build block">{money(costNow)} a year on this work today.</span>
             <span {...build(2)} className="animate-build block">AI saves {money(saved)} of it.</span>
-            <span {...build(3)} className="animate-build block text-deck-navy">{money(r.year1Profit)} net gain in year one.</span>
+            <span {...build(3)} className="animate-build block text-deck-navy">
+              {r.year1Profit >= 0 ? `${money(r.year1Profit)} net gain in year one.` : `Year one costs ${money(-r.year1Profit)} more than it saves.`}
+            </span>
           </h1>
           <p {...build(4)} className="animate-build mt-7 max-w-2xl text-lg leading-relaxed text-deck-ink/80 md:text-xl">
             TechJays AI takes repetitive work off {company}&apos;s teams: {pctText(savedShare)} of the cost of the time they spend on these tasks
@@ -183,7 +190,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
               i={7}
               icon={LineChart}
               label="Over three years"
-              value={`${money(r.threeYearNet)} net gain`}
+              value={netText(r.threeYearNet)}
               note={`${money(r.threeYearValue)} saved − ${money(r.threeYearCost)} of cost`}
             />
           </div>
@@ -203,9 +210,9 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
           <Stat icon={Wallet} hot value={money(saved)} label="Saved by AI, a year" sub={`${pctText(savedShare)} of today's cost · ${roundHours(hoursBack)} hours given back`} />
           <Stat
             icon={TrendingUp}
-            value={money(r.year1Profit)}
-            label="Net gain, year 1"
-            sub={`${money(r.year1Value)} saved in ${12 - r.monthsToLive} live months − ${money(r.year1Cost)} all-in cost${roiTooHigh ? "" : ` · ${roi(r, settings.roi_flag)} ROI`}`}
+            value={money(Math.abs(r.year1Profit))}
+            label={r.year1Profit >= 0 ? "Net gain, year 1" : "Net cost, year 1"}
+            sub={`${money(r.year1Value)} saved in ${12 - r.monthsToLive} live months − ${money(r.year1Cost)} all-in cost${roiTooHigh || (r.roiYear1 ?? 0) <= 0 ? "" : ` · ${roi(r, settings.roi_flag)} ROI`}`}
           />
           <Stat
             icon={CalendarCheck}
@@ -385,7 +392,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
               ))}
               <NextStep icon={Rocket} title={`Live in ${r.monthsToLive} months`}>
                 Value starts in month {r.monthsToLive + 1}
-                {r.paybackMonths != null ? `; paid back by month ${Math.ceil(r.paybackMonths)}` : ""}.
+                {paysBack(r) ? `; paid back by month ${Math.ceil(r.paybackMonths!)}` : ""}.
               </NextStep>
             </ol>
             <p className="mt-6 text-center text-2xl font-bold text-white md:text-3xl">
