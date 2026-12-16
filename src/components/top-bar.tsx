@@ -1,8 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Moon, Plus, Settings, Sun } from "lucide-react";
+import { Moon, Plus, Sun } from "lucide-react";
 import { TechJaysLogo } from "@/components/brand/logos";
 import { Button } from "@/components/ui/button";
 import { cn, timeAgo } from "@/lib/utils";
@@ -16,7 +15,6 @@ const OK = new Set(["done", "partial", "needs_choice", "not_found"]);
 
 /** Frosted header in the TechJays deck style: logo and title on the left, status and actions on the right. */
 export function TopBar({ last }: { last: LastLookup | null }) {
-  const path = usePathname();
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
 
@@ -60,7 +58,7 @@ export function TopBar({ last }: { last: LastLookup | null }) {
               {ok && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good/50 motion-reduce:hidden" />}
               <span className={cn("relative inline-flex h-2 w-2 rounded-full", ok ? "bg-good" : "bg-bad")} />
             </span>
-            {statusText}
+            <span suppressHydrationWarning>{statusText}</span>
           </span>
           <button
             onClick={toggleTheme}
@@ -69,11 +67,6 @@ export function TopBar({ last }: { last: LastLookup | null }) {
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
-          <Button asChild variant="band" size="md" className={cn(path === "/settings" && "border-accent/50 text-accent-ink")}>
-            <Link href="/settings">
-              <Settings className="h-4 w-4" /> Settings
-            </Link>
-          </Button>
           <Button asChild size="md">
             <Link href="/">
               <Plus className="h-4 w-4" /> New lookup

@@ -12,14 +12,14 @@ import { StaffTable } from "./inputs-panels";
 import { CalcSteps, CostPerEmployeeStep, Footnotes, Legend, PctSources, staffSummary, type StaffTone } from "./outcomes-panels";
 
 const JUMPS = [
-  { id: "calc-steps", label: "Steps" },
+  { id: "calc-steps", label: "Hours saved" },
   { id: "calc-sources", label: "Sources" },
   { id: "calc-cxo", label: "CXO summary" },
 ];
 
 /**
- * The full working: every step of the return in order (staff time, AI cut, hours, people, revenue, cost,
- * P&L, ROI, three years), where each number comes from, and the CXO summary on the same live numbers.
+ * The full working: staff time, AI time cut, hours and people saved area by area, where each number comes
+ * from, and the CXO summary on the same live numbers.
  */
 export function CalculationView({
   api,
@@ -88,7 +88,7 @@ export function CalculationView({
       </div>
 
       <section id="calc-steps" className="scroll-mt-40 space-y-3">
-        <SectionTitle title="Every step, in order" note={undo} />
+        <SectionTitle title="Hours saved, area by area" note={undo} />
         <Legend />
         <CalcSteps r={api.result} staffTone={staffTone} scenario={api.meta.scenario} />
       </section>

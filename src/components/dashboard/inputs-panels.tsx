@@ -47,7 +47,8 @@ export function CompanyBar({
           )}
         </p>
         <p className="truncate text-xs text-ink-muted">
-          {[company.industry, hq && `HQ ${hq}`, `updated ${timeAgo(api.data.session.updated_at)}`].filter(Boolean).join(" · ")}
+          {/* "updated 3 min ago" can read differently on the server and in the browser. */}
+          <span suppressHydrationWarning>{[company.industry, hq && `HQ ${hq}`, `updated ${timeAgo(api.data.session.updated_at)}`].filter(Boolean).join(" · ")}</span>
           {api.saving && " · saving…"}
         </p>
       </div>

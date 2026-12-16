@@ -153,7 +153,7 @@ function CardHead({ title, note }: { title: string; note?: string }) {
   return (
     <div>
       <p className="font-heading text-lg font-extrabold text-ink">{title}</p>
-      {note && <p className="mt-0.5 text-xs text-ink-muted">{note}</p>}
+      {note && <p suppressHydrationWarning className="mt-0.5 text-xs text-ink-muted">{note}</p>}
     </div>
   );
 }

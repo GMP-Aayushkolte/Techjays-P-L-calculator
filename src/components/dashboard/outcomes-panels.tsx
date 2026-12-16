@@ -281,7 +281,6 @@ const pct = (v: number) => {
 };
 const hours = (v: number) => `${fmt.int(v)} h`;
 /** 12.3× under 100, 2,676× above: decimals stop meaning anything at that size. */
-const times = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "–" : v >= 100 ? `${fmt.int(v)}×` : `${fmt.one(v)}×`);
 
 // ---------- Step labels -------------------------------------------------------
 
@@ -393,175 +392,8 @@ export const stepTitle = (id: string) => STEP_TITLE[id] ?? id;
 export type StaffTone = Record<string, Tone>;
 
 /** Step 2: profit from a higher win rate, laid out as a statement. */
-function RevenueStep({ row, r, n, staffTone, scenario, className }: { row: OutputRow; r: CalcResult; n: number; staffTone: StaffTone; scenario: string; className?: string }) {
-  const e = useEdits();
-  const title = `Profit from winning more bids (${row.id})`;
-  const scale = r.scenarioFactor || 1;
-  const aiTone: Tone = scenario === "base" ? e.tone("cut_win_rate") : e.tone("cut_win_rate", "assumption");
-  const capped = row.capFactor < 1;
-  const ai = (
-    <Chip v={pct(row.ai)} label="better win rate" tone={aiTone} edit={e.setting("cut_win_rate", row.ai, "pct", scale)} cell />
-  );
-  const safety = <Chip v={row.safety} label="safety cut" tone={e.tone("safety_cut", "assumption")} edit={e.setting("safety_cut", row.safety, "num")} cell />;
-
-  if (row.basis === "missing") {
-    return (
-      <Step n={n} title={title} proof={PROOF[row.id]} className={className}>
-        <Ledger>
-          <Line
-            label={`${DEPT_NOUN[row.dept] ?? "Staff"}`.replace(/^./, (x) => x.toUpperCase())}
-            note={row.staffKnown ? "None found in the company data: click the box if they have some." : "No count yet: click the box to enter it."}
-          >
-            <Chip v="–" label={DEPT_NOUN[row.dept] ?? "staff"} tone="missing" edit={e.input(row.dept, null)} cell />
-          </Line>
-        </Ledger>
-      </Step>
-    );
-  }
-
-  return (
-    <Step n={n} title={title} sub="More bids won with faster, sharper estimates" proof={PROOF[row.id]} className={className}>
-      <Ledger>
-        {row.basis === "discovery" ? (
-          row.winTarget != null ? (
-            <>
-              <Line label="Target win rate" note="from the call">
-                <Chip v={`${fmt.one(row.winTarget)}%`} label="target win rate" tone="ae" edit={e.input("target_win_rate_pct", row.winTarget)} cell />
-              </Line>
-              <Line op="−" label="Current win rate">
-                <Chip v={`${fmt.one(row.winNow)}%`} label="current win rate" tone="ae" edit={e.input("win_rate_pct", row.winNow)} cell />
-              </Line>
-              <Line op="×" label="Bids a year">
-                <Chip v={fmt.int(row.estimates)} label="bids a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} cell />
-              </Line>
-              <Line op="×" label="Average job value">
-                <Chip v={k(row.jobValue ?? 0)} label="average job value" tone="ae" edit={e.input("avg_job_value", row.jobValue, "usd")} cell />
-              </Line>
-            </>
-          ) : (
-            <>
-              <Line label="Bids a year" note="from the call">
-                <Chip v={fmt.int(row.estimates)} label="bids a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} cell />
-              </Line>
-              <Line op="×" label="Average job value">
-                <Chip v={k(row.jobValue ?? 0)} label="average job value" tone="ae" edit={e.input("avg_job_value", row.jobValue, "usd")} cell />
-              </Line>
-              <Line op="×" label="Current win rate">
-                <Chip v={`${fmt.one(row.winNow)}%`} label="current win rate" tone="ae" edit={e.input("win_rate_pct", row.winNow)} cell />
-              </Line>
-              <Line op="×" label="Better win rate with AI">{ai}</Line>
-              <Line op="×" label="Safety cut" note="we count only part of the result">{safety}</Line>
-            </>
-          )
-        ) : (
-          <>
-            <Line label="Sales people">
-              <Chip v={row.staff ? fmt.int(row.staff) : "–"} label="sales people" tone={staffTone[row.dept] ?? "missing"} edit={e.input(row.dept, row.staff || null)} cell />
-            </Line>
-            <Line op="×" label="Sales per person a year">
-              <Chip v={k(row.perPerson)} label="sales per person a year" tone={e.tone("bookings_per_rep")} edit={e.setting("bookings_per_rep", row.perPerson, "usd")} cell />
-            </Line>
-            <Line op="×" label="Share of sales won through bids">
-              <Chip v={pct(row.bidShare)} label="share won by bidding" tone={e.tone("bid_share")} edit={e.setting("bid_share", row.bidShare, "pct")} cell />
-            </Line>
-            <Line op="×" label="Better win rate with AI">{ai}</Line>
-            <Line op="×" label="Safety cut" note="we count only part of the result">{safety}</Line>
-          </>
-        )}
-        <Line op="=" label="New revenue a year" kind="sub">
-          <Num v={k(row.newRevenue)} kind="sub" />
-        </Line>
-        <Line op="×" label="Profit margin">
-          <Chip v={pct(row.margin)} label="profit margin" tone={e.tone("gross_margin")} edit={e.setting("gross_margin", row.margin, "pct")} cell />
-        </Line>
-        {capped ? (
-          <>
-            <Line op="=" label="Profit a year, before the cap" kind="sub">
-              <Num v={k(row.profitPerYear)} kind="sub" />
-            </Line>
-            <Line op="×" label="Credibility cap" note="new-revenue profit counts at most as much as the cost savings">
-              <Num v={`${Math.round(row.capFactor * 100)}%`} />
-            </Line>
-            <Line op="=" label="Profit a year, counted" kind="total">
-              <Num v={k(row.counted)} kind="total" />
-            </Line>
-          </>
-        ) : (
-          <Line op="=" label="Profit a year" kind="total">
-            <Num v={k(row.profitPerYear)} kind="total" />
-          </Line>
-        )}
-      </Ledger>
-    </Step>
-  );
-}
-
-// ---------- Statement layout -------------------------------------------------------
-
-/** A calculation read top to bottom, like a P&L: operator, label, then the number in one right-hand column. */
-function Ledger({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col">{children}</div>;
-}
-
-function Line({
-  op,
-  label,
-  note,
-  kind = "value",
-  children,
-}: {
-  op?: string;
-  label: ReactNode;
-  note?: ReactNode;
-  kind?: "value" | "sub" | "total";
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "grid min-h-[42px] grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-x-3 py-1",
-        kind === "sub" && "mt-1 border-t border-line pt-2",
-        kind === "total" && "mt-2 rounded-lg bg-tile px-3 py-2.5 -mx-3",
-      )}
-    >
-      <span className={cn("text-center text-sm font-semibold", kind === "total" ? "text-accent-ink" : "text-ink-muted")}>{op}</span>
-      <div className="min-w-0">
-        <p
-          className={cn(
-            "leading-tight",
-            kind === "total" ? "font-heading text-[15px] font-extrabold text-ink" : kind === "sub" ? "text-[13.5px] font-semibold text-ink" : "text-[13.5px] text-ink",
-          )}
-        >
-          {label}
-        </p>
-        {note && <p className="mt-0.5 text-[11px] leading-tight text-ink-muted">{note}</p>}
-      </div>
-      <div className="flex justify-end">{children}</div>
-    </div>
-  );
-}
-
-/** A worked-out number in the right-hand column (not editable). */
-function Num({ v, kind = "value" }: { v: ReactNode; kind?: "value" | "sub" | "total" }) {
-  return (
-    <span
-      className={cn(
-        // pr-2.5 lines every figure up with the text inside the editable boxes above and below it.
-        "block min-w-[96px] pr-2.5 text-right tnum",
-        kind === "total"
-          ? "font-heading text-xl font-black text-accent-ink"
-          : kind === "sub"
-            ? "font-heading text-[15px] font-extrabold text-ink"
-            : "text-sm font-semibold text-ink",
-      )}
-    >
-      <Flash value={String(v)} className="px-1 -mx-1">{v}</Flash>
-    </span>
-  );
-}
-
 /** Step 1: every hours-saving area in one aligned table, still editable number by number. */
-function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; staffTone: StaffTone; scenario: string }) {
+function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: StaffTone; scenario: string }) {
   const e = useEdits();
   const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
   const scale = r.scenarioFactor || 1;
@@ -571,7 +403,7 @@ function HoursTable({ r, n, staffTone, scenario }: { r: CalcResult; n: number; s
   const maxCounted = Math.max(1, ...live.map((x) => x.counted));
   const cell = "w-[84px]";
   return (
-    <Step n={n} title="Hours saved by AI, area by area" sub="Each row: staff × work hours × time on the task × AI time cut × safety cut. Click any coloured number to change it.">
+    <Step title="Hours saved by AI, area by area" sub="Each row: staff × work hours × time on the task × AI time cut × safety cut. Click any coloured number to change it.">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-xs text-ink-muted">
         <span className="mr-1 font-semibold text-ink">Same for every row</span>
         <Chip v={`${fmt.int(r.hoursYear)} h`} label="work hours a year" tone={e.tone("work_hours_year")} edit={e.setting("work_hours_year", r.hoursYear, "num")} />
@@ -794,216 +626,10 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
   );
 }
 
-/** Every calculation step, in reading order. Used by the calculator and the CXO appendix. */
-export function CalcSteps({
-  r,
-  staffTone,
-  scenario,
-  hoursOnly,
-}: {
-  r: CalcResult;
-  staffTone: StaffTone;
-  scenario: string;
-  /** Only step 1 (the hours table): the dashboard leaves out steps 2–6; the CXO appendix shows them all. */
-  hoursOnly?: boolean;
-}) {
-  const rev = r.rows.filter((x) => x.inPitch && x.kind === "revenue");
-  const hasHours = r.rows.some((x) => x.inPitch && x.kind === "hours");
-  let n = 0;
-  const next = () => ++n;
-  // Cards sit two by two; the three-year table takes the full width when it would be alone on its row.
-  const threeWide = (rev.length + 3) % 2 === 0;
-  return (
-    <div className="space-y-4">
-      {hasHours && <HoursTable r={r} n={next()} staffTone={staffTone} scenario={scenario} />}
-      {!hoursOnly && (
-        <div className="grid gap-4 lg:grid-cols-2">
-        {rev.map((row) => (
-          <RevenueStep key={row.id} row={row} r={r} n={next()} staffTone={staffTone} scenario={scenario} />
-        ))}
-        <CostStep r={r} n={next()} />
-        <PnlStep r={r} n={next()} />
-        <RoiStep r={r} n={next()} />
-        <ThreeYearStep r={r} n={next()} className={threeWide ? "lg:col-span-2" : undefined} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** "Months live in year 1" is stored as months to go live (12 − months live). */
-const monthsLiveEdit = (e: ReturnType<typeof useEdits>, live: number): ChipEdit | undefined =>
-  e.ed ? { value: live, kind: "num", onSave: (v) => e.ed!.setSetting("months_to_live", v == null ? null : Math.max(0, 12 - v)) } : undefined;
-
-/** The full cost a CFO counts: price, the prospect's own team time, and the running cost once live. */
-export function CostStep({ r, n }: { r: CalcResult; n: number }) {
-  const e = useEdits();
-  const pctRun = r.price > 0 ? r.runningCostYear / r.price : 0;
-  const live = 12 - r.monthsToLive;
-  const teamCost = r.oneTimeCost - r.price;
-  const runYear1 = r.year1Cost - r.oneTimeCost;
-  return (
-    <Step n={n} title="The full cost" sub="The build, the prospect's own team time, and running costs once live">
-      <Ledger>
-        <Line label="Prospect team time" note="their people's hours on the project">
-          <Chip v={`${fmt.int(r.internalHours)} h`} label="prospect team time" tone={e.tone("internal_hours")} edit={e.setting("internal_hours", r.internalHours, "num")} cell />
-        </Line>
-        <Line op="×" label="Cost per hour" note="salary plus benefits">
-          <Chip v={`$${r.costPerHour.toFixed(2)}`} label="cost per hour" tone={e.tone("cost_per_hour")} edit={e.setting("cost_per_hour", r.costPerHour, "usd")} cell />
-        </Line>
-        <Line op="+" label="TechJays price" note={<PriceHint r={r} />}>
-          <Chip v={k(r.price)} label="TechJays price" tone="assumption" edit={e.price(r.price)} cell />
-        </Line>
-        <Line op="=" label="One-time cost" kind="sub" note={`${k(teamCost)} team time + ${k(r.price)} price`}>
-          <Num v={k(r.oneTimeCost)} kind="sub" />
-        </Line>
-        <Line label="Running cost a year, as a share of the price" note="licence, support and hosting">
-          <Chip v={pct(pctRun)} label="running cost a year" tone={e.tone("running_cost_pct")} edit={e.setting("running_cost_pct", pctRun, "pct")} cell />
-        </Line>
-        <Line op="+" label="Running cost in year 1" note={`${k(r.runningCostYear)} a year × ${live} of 12 months live`}>
-          <Num v={k(runYear1)} />
-        </Line>
-        <Line op="=" label="Year-1 cost, all in" kind="total">
-          <Num v={k(r.year1Cost)} kind="total" />
-        </Line>
-      </Ledger>
-    </Step>
-  );
-}
-
-/** Under the price: what fits a company this size, with a one-click switch in the calculator. */
-function PriceHint({ r }: { r: CalcResult }) {
-  const ed = useContext(EditContext);
-  if (r.suggestedPrice == null || r.employees == null) return null;
-  const same = Math.abs(r.suggestedPrice - r.price) < 1;
-  return (
-    <span className={cn(!same && r.price < r.suggestedPrice * 0.75 && "text-orange-700 dark:text-orange-400")}>
-      {same ? "Fits" : "Suggested"} for {fmt.int(r.employees)} employees{same ? "" : `: ${k(r.suggestedPrice)}`}
-      {!same && ed && (
-        <>
-          {" · "}
-          <button type="button" onClick={() => ed.setPrice(r.suggestedPrice!)} className="font-semibold text-accent-ink underline-offset-2 hover:underline">
-            Use it
-          </button>
-        </>
-      )}
-    </span>
-  );
-}
-
-export function PnlStep({ r, n }: { r: CalcResult; n: number }) {
-  const e = useEdits();
-  const live = 12 - r.monthsToLive;
-  return (
-    <Step n={n} title="Year-1 P&L" sub="What the year is worth, less the months to go live and every cost">
-      <Ledger>
-        <Line label="Cost savings a year" note="step 1">
-          <Num v={k(r.costSavings)} />
-        </Line>
-        <Line op="+" label="Profit on new revenue a year" note={r.profitNewRevenue ? "step 2" : "no revenue area chosen"}>
-          <Num v={k(r.profitNewRevenue)} />
-        </Line>
-        <Line op="=" label="Value a year, once live" kind="sub">
-          <Num v={k(r.annualValue)} kind="sub" />
-        </Line>
-        <Line op="×" label="Months live in year 1" note={`live after ${fmt.int(r.monthsToLive)} months`}>
-          <Chip v={`${live} / 12`} label="months live in year 1" tone={e.tone("months_to_live")} edit={monthsLiveEdit(e, live)} cell />
-        </Line>
-        <Line op="=" label="Value in year 1" kind="sub">
-          <Num v={k(r.year1Value)} kind="sub" />
-        </Line>
-        <Line op="−" label="Year-1 cost, all in" note="step 3">
-          <Num v={k(r.year1Cost)} />
-        </Line>
-        <Line op="=" label="Net gain, year 1" kind="total">
-          <Num v={k(r.year1Profit)} kind="total" />
-        </Line>
-      </Ledger>
-    </Step>
-  );
-}
-
-export function RoiStep({ r, n }: { r: CalcResult; n: number }) {
-  const e = useEdits();
-  const monthlyNet = r.monthlyValue - r.runningCostYear / 12;
-  const earnBack = monthlyNet > 0 ? r.oneTimeCost / monthlyNet : null;
-  return (
-    <Step n={n} title="ROI and payback" sub="Return on every dollar spent, and when the money comes back">
-      <Ledger>
-        <Line label="Net gain, year 1" note="step 4">
-          <Num v={k(r.year1Profit)} />
-        </Line>
-        <Line op="÷" label="Year-1 cost, all in" note="step 3">
-          <Num v={k(r.year1Cost)} />
-        </Line>
-        <Line op="=" label="Net ROI, year 1" kind="total">
-          <Num v={times(r.roiYear1)} kind="total" />
-        </Line>
-      </Ledger>
-      <div className="h-2" />
-      <Ledger>
-        <Line label="One-time cost" note="step 3">
-          <Num v={k(r.oneTimeCost)} />
-        </Line>
-        <Line op="÷" label="Value a month, after running cost">
-          <Num v={k(monthlyNet)} />
-        </Line>
-        <Line op="+" label="Months to go live">
-          <Chip v={r.monthsToLive} label="months to go live" tone={e.tone("months_to_live")} edit={e.setting("months_to_live", r.monthsToLive, "num")} cell />
-        </Line>
-        <Line op="=" label="Payback" kind="total" note={earnBack == null ? undefined : `${fmt.one(earnBack)} months to earn back the one-time cost once live`}>
-          <Num v={r.paybackMonths == null ? "–" : `${fmt.one(r.paybackMonths)} mo`} kind="total" />
-        </Line>
-      </Ledger>
-    </Step>
-  );
-}
-
-/** Years 1–3 side by side, with the running total. */
-export function ThreeYearStep({ r, n, className }: { r: CalcResult; n: number; className?: string }) {
-  const th = "py-2.5 px-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted";
-  const td = "py-2.5 px-3 text-right tnum";
-  const total = "bg-tile/70";
-  return (
-    <Step n={n} title="Three years" sub="Year 1 is part-year; years 2 and 3 count the full value and only the running cost" className={className}>
-      <div className="-mx-5 overflow-x-auto">
-        <table className="w-full min-w-[480px] text-sm">
-          <thead>
-            <tr className="border-b border-line">
-              <th className="py-2.5 pl-5 pr-3 text-left" />
-              {r.years.map((y) => (
-                <th key={y.year} className={th}>Year {y.year}</th>
-              ))}
-              <th className={cn(th, total, "pr-5 text-ink")}>3 years</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-b border-line">
-              <td className="py-2.5 pl-5 pr-3 text-ink">Value</td>
-              {r.years.map((y) => <td key={y.year} className={cn(td, "text-ink")}>{k(y.value)}</td>)}
-              <td className={cn(td, total, "pr-5 font-semibold text-ink")}>{k(r.threeYearValue)}</td>
-            </tr>
-            <tr className="border-b border-line">
-              <td className="py-2.5 pl-5 pr-3 text-ink">Cost</td>
-              {r.years.map((y) => <td key={y.year} className={cn(td, "text-ink-muted")}>−{k(y.cost)}</td>)}
-              <td className={cn(td, total, "pr-5 font-semibold text-ink-muted")}>−{k(r.threeYearCost)}</td>
-            </tr>
-            <tr className="border-b-2 border-ink/70">
-              <td className="py-2.5 pl-5 pr-3 font-heading font-extrabold text-ink">Net gain</td>
-              {r.years.map((y) => <td key={y.year} className={cn(td, "font-heading font-extrabold text-ink")}>{k(y.net)}</td>)}
-              <td className={cn(td, total, "pr-5 font-heading text-lg font-black text-accent-ink")}>{k(r.threeYearNet)}</td>
-            </tr>
-            <tr>
-              <td className="py-2.5 pl-5 pr-3 text-ink-muted">Running total</td>
-              {r.years.map((y) => <td key={y.year} className={cn(td, "text-ink-muted")}>{k(y.cumulative)}</td>)}
-              <td className={cn(td, total, "pr-5 text-ink-muted")}>ROI {times(r.roi3y)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="text-[11px] text-ink-muted">No growth or price rises assumed.</p>
-    </Step>
-  );
+/** How the cost savings are worked out, area by area. Used by the Calculation view and the CXO appendix. */
+export function CalcSteps({ r, staffTone, scenario }: { r: CalcResult; staffTone: StaffTone; scenario: string }) {
+  if (!r.rows.some((x) => x.inPitch && x.kind === "hours")) return null;
+  return <HoursTable r={r} staffTone={staffTone} scenario={scenario} />;
 }
 
 export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
@@ -1035,7 +661,7 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
           alone cost $54.00 an hour, about $112k a year.
         </p>
       ) : (
-        <p className="text-xs text-ink-muted">Cost per hour is set in Settings.</p>
+        <p className="text-xs text-ink-muted">Cost per hour was changed for this calculator.</p>
       )}
     </Step>
   );
@@ -1084,7 +710,7 @@ export function PctSources({ settings, company }: { settings: Record<string, num
                     {pct(v)}
                   </td>
                   <td className="px-2 py-2 text-ink">{p.usedFor}</td>
-                  <td className="px-5 py-2 text-ink-muted">{isDefault ? p.source : "Changed in Settings"}</td>
+                  <td className="px-5 py-2 text-ink-muted">{isDefault ? p.source : "Changed for this calculator"}</td>
                 </tr>
               );
             })}

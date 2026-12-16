@@ -129,12 +129,10 @@ All formulas are in `src/lib/calculator.ts` (pure functions, tested in `calculat
 ```
 src/app/(app)/page.tsx              Search page + recent lookups
 src/app/(app)/sessions/[id]/        Prospect dashboard
-src/app/(app)/settings/             Admin settings
 src/app/(app)/share/[id]/           Read-only saved business case
 src/app/api/lookup/                 → n8n webhook
 src/app/api/sessions/[id]/          read · edit_input · reset_input · save to calculator_results
 src/app/api/sessions/               manual entry when nothing is found (create_prefilled_session)
-src/app/api/settings/               admin edits to calculator_settings
 src/lib/calculator.ts               the calculator
 src/lib/session-data.ts             one query set for the dashboard
 supabase/                           hardening, extra settings

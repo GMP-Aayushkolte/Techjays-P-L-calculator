@@ -102,7 +102,7 @@ export function ValueField({
         </p>
       )}
       {isManual && !hasSource && <p>Entered by the AE. No source had a value.</p>}
-      {!isManual && input?.source_fetched_at && <p>Fetched {new Date(input.source_fetched_at).toLocaleDateString()}</p>}
+      {!isManual && input?.source_fetched_at && <p suppressHydrationWarning>Fetched {new Date(input.source_fetched_at).toLocaleDateString()}</p>}
       {conflicts.length > 0 && (
         <p>
           Other sources:{" "}
