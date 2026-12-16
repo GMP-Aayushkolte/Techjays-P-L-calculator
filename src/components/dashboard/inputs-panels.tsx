@@ -195,7 +195,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
     <section className="card p-0 md:p-0">
       <div className="p-5 pb-3">
         <h3 className="font-heading text-[17px] font-extrabold leading-tight text-ink">Staff per department</h3>
-        <p className="mt-0.5 text-xs text-ink-muted">From the company lookup: Apollo employee profiles, sorted into departments by job title</p>
+        <p className="mt-0.5 text-xs text-ink-muted">From the company lookup: Apollo, MoltSets and Clay employee profiles, each person counted once, sorted into departments by job title</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] text-[13px]">
@@ -264,7 +264,7 @@ export function StaffTable({ api }: { api: SessionApi }) {
         </table>
       </div>
       <p className="px-5 pb-4 pt-1 text-[11px] text-ink-muted">
-        Counts are people with an Apollo profile, so they can be lower than total employees. They fill in a few minutes after the lookup: reload to see them. Click any staff number to change it.
+        Counts are the people found in Apollo, MoltSets and Clay, each person counted once (matched by LinkedIn profile, or by name and job title), so they can be lower than total employees. They fill in a few minutes after the lookup, and again when Clay answers: reload to see them. Click any staff number to change it.
       </p>
     </section>
   );
