@@ -2,7 +2,7 @@
 import { rise } from "@/components/motion/motion";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -10,7 +10,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "./source-badge";
 import { RegionSelect } from "./region-select";
 import { GuidedTour } from "./guided-tour";
-import { CXO_FAILED, CXO_OPENING, CXO_READY, CXO_RETRY } from "@/components/cxo/cxo-opening";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
 
 const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
@@ -114,46 +113,25 @@ export function Dashboard({
     }
   }
 
-  // The tab "Open CXO summary" opened, so its "Try again" can run the save again (see CxoOpeningLayer).
-  const cxoTab = useRef<Window | null>(null);
-
   async function save(action: "save" | "share") {
-    if (action === "share") {
-      // Open the tab now, while the click still counts, so the browser doesn't block it. It plays the
-      // opening animation until the summary is saved, then shows it.
-      cxoTab.current = window.open("/cxo-opening", "_blank");
-      return share(cxoTab.current);
-    }
-    if (await api.saveResult(action)) setNotice("Snapshot saved.");
-  }
-
-  async function share(tab: Window | null) {
-    const r = await api.saveResult("share");
+    // Open the tab now, while the click still counts, so the browser doesn't block it.
+    const tab = action === "share" ? window.open("", "_blank") : null;
+    const r = await api.saveResult(action);
     if (!r) {
-      if (tab) tellTab(tab, { type: CXO_FAILED, message: "Your inputs in the calculator are safe." });
+      tab?.close();
       return;
     }
-    const url = `${window.location.origin}${r.share_path}`;
-    if (tab) tellTab(tab, { type: CXO_READY, url: r.share_path });
-    try {
-      await navigator.clipboard.writeText(url);
-      setNotice("CXO summary saved and opened. Link copied to the clipboard.");
-    } catch {
-      setNotice(`CXO summary saved: ${url}`);
-    }
+    if (action === "share") {
+      const url = `${window.location.origin}${r.share_path}`;
+      if (tab) tab.location.href = url;
+      try {
+        await navigator.clipboard.writeText(url);
+        setNotice("CXO summary saved and opened. Link copied to the clipboard.");
+      } catch {
+        setNotice(`CXO summary saved: ${url}`);
+      }
+    } else setNotice("Snapshot saved.");
   }
-
-  const shareRef = useRef(share);
-  shareRef.current = share;
-  useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      const tab = cxoTab.current;
-      if (e.origin !== window.location.origin || !tab || e.source !== tab) return;
-      if ((e.data as { type?: string } | null)?.type === CXO_RETRY) void shareRef.current(tab);
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
 
   const undo = (
     <>
@@ -286,26 +264,4 @@ export function Dashboard({
       </Sheet>
     </div>
   );
-}
-
-let stopTelling: (() => void) | null = null;
-
-/**
- * Tells the opening tab how the save went: now, and again whenever the tab says it has loaded (a message sent
- * before its page loads is lost), for a minute. A newer message replaces the older one.
- */
-function tellTab(tab: Window, message: { type: string; url?: string; message?: string }) {
-  stopTelling?.();
-  const send = () => tab.postMessage(message, window.location.origin);
-  send();
-  const onMessage = (e: MessageEvent) => {
-    if (e.source === tab && (e.data as { type?: string } | null)?.type === CXO_OPENING) send();
-  };
-  window.addEventListener("message", onMessage);
-  const t = setTimeout(() => stopTelling?.(), 60_000);
-  stopTelling = () => {
-    window.removeEventListener("message", onMessage);
-    clearTimeout(t);
-    stopTelling = null;
-  };
 }

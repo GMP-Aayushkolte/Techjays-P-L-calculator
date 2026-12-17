@@ -118,22 +118,6 @@ Any Node 20+ server works too: `npm run build && npm start`.
   `people/countries` snapshot. Re-import `n8n/techjays-prospect-calculator-n8n.json` into a new workflow (pasting
   into the old one renames nodes with a "1" and breaks the code that refers to them).
 
-## Opening the CXO summary
-
-"Open CXO summary" opens `/cxo-opening` in a new tab. The animation (`CxoOpeningLayer` in
-`src/components/cxo/cxo-opening.tsx`, timeline in `globals.css` under "CXO opening") is vector and CSS only: the
-Techjays mark forms, the summary card assembles under it, and a calm loop runs while the save is still going. It is
-tied to the real save, never to a fixed length:
-
-- The calculator sends the summary link by `postMessage` (same origin only) the moment the save finishes, and the
-  tab loads the summary straight away, whatever stage the animation is at.
-- `/cxo-opening` and `/share/[id]` share the `(deck)` layout, so the animation stays on screen while the summary
-  loads underneath, then fades off it (450 ms). No blank frame between the two.
-- A failed save shows "We couldn't prepare the summary" with **Try again** (the calculator saves again) and
-  **Back to the calculator**. After 8 s the text says it is still working; after 60 s it stops waiting and offers
-  a retry.
-- Reduced motion: nothing moves; the final picture fades in and the text still updates.
-
 ## Guided tour
 
 `src/components/dashboard/guided-tour.tsx`: five stops on the dashboard (company, starting facts, region,
