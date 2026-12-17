@@ -118,6 +118,13 @@ Any Node 20+ server works too: `npm run build && npm start`.
   `people/countries` snapshot. Re-import `n8n/techjays-prospect-calculator-n8n.json` into a new workflow (pasting
   into the old one renames nodes with a "1" and breaks the code that refers to them).
 
+## Opening the CXO summary
+
+"Open CXO summary" opens `/cxo-opening` in a new tab (`src/components/cxo/cxo-opening.tsx`), which plays the
+Techjays mark animation (`public/brand/cxo-intro.webm` / `.mp4`, no sound) while the calculator saves the summary.
+The calculator hands the tab the summary link by `postMessage` (same origin only). The tab moves on once it has the
+link and the mark has formed (4.2 s); a slower save holds the final mark. Reduced motion shows the final frame.
+
 ## Guided tour
 
 `src/components/dashboard/guided-tour.tsx`: five stops on the dashboard (company, starting facts, region,
