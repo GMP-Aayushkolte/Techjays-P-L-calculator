@@ -1,10 +1,11 @@
 "use client";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, fmt } from "@/lib/utils";
 import { CountUp, Flash, Pulse } from "@/components/motion/motion";
 import { Bar } from "@/components/motion/reveal";
+import { playLiquidLight } from "@/components/motion/liquid-light";
 import {
   DEFAULT_SETTINGS,
   SETTING_KIND,
@@ -558,6 +559,7 @@ function rateNote(row: OutputRow): string {
  * AI cuts, hours saved and people are in the Calculation view.
  */
 export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffTone: StaffTone; onOpen: () => void }) {
+  const opening = useRef(false);
   const e = useEdits();
   const costOf = (row: OutputRow) => costToday(row, r);
   const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours").sort((a, b) => costOf(b) - costOf(a));
@@ -681,7 +683,19 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
           </Pulse>
           <span className="ml-1 text-xs font-semibold text-ink-muted">a year</span>
         </p>
-        <Button onClick={onOpen} className="group w-full sm:w-auto">
+        <Button
+          onClick={(e) => {
+            // Light runs round the button, then the Calculation view opens (and its figures cascade in).
+            if (opening.current) return;
+            opening.current = true;
+            const click = e.detail ? { x: e.clientX, y: e.clientY } : undefined;
+            void playLiquidLight(e.currentTarget, click).then(() => {
+              opening.current = false;
+              onOpen();
+            });
+          }}
+          className="group w-full sm:w-auto"
+        >
           Calculation
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </Button>

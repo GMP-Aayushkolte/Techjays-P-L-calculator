@@ -4,6 +4,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/motion/reveal";
+import { runCascade } from "@/components/motion/liquid-light";
 import { CxoDeck, deckFont } from "@/components/cxo/cxo-deck";
 import type { SessionApi } from "./use-session";
 import { SectionTitle } from "./calc-header";
@@ -50,6 +51,9 @@ export function CalculationView({
       window.removeEventListener("resize", fit);
     };
   }, []);
+
+  // After a Calculation click, the figures light up in a cascade as the view opens (liquid-light.ts).
+  useEffect(() => runCascade(document.getElementById("calc-steps")), []);
 
   return (
     <div className="space-y-8">
