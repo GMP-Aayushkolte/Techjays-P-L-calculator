@@ -23,7 +23,6 @@
    • one department can free at most cap_dept_share of its people (30%), across all its areas
    • profit on new revenue counts at most cap_upside_ratio × cost savings (1×): the case rests on savings
    • a year-1 ROI above roi_flag (20×) is flagged for the AE to check with call inputs or the price
-  calculateRange() gives the conservative (low AI cuts, savings only), expected and upside cases.
 */
 import { DEPARTMENTS, type DeptKey, type PitchKey, type Scenario } from "./fields";
 
@@ -146,7 +145,7 @@ export function resolveSettings(rows: { key: string; value: number | string }[])
 type CutKey = "cut_estimating" | "cut_reporting" | "cut_documents" | "cut_default";
 type ShareKey = Extract<SettingKey, `share_${string}`>;
 
-export interface UseCase {
+interface UseCase {
   id: string;
   name: string;
   dept: DeptKey;
@@ -177,7 +176,6 @@ export const USE_CASES: UseCase[] = [
 ];
 
 /** Every area: the calculator always counts all of them. */
-export const ALL_AREAS = USE_CASES.map((u) => u.id);
 /**
  * The areas every calculator counts: the hours-saving areas. The win-rate area (B2) stays defined but is
  * not counted, so the value of every case is cost saved by AI, the number the calculator shows.
@@ -185,7 +183,7 @@ export const ALL_AREAS = USE_CASES.map((u) => u.id);
 export const COUNTED_AREAS = USE_CASES.filter((u) => !u.upside).map((u) => u.id);
 
 /** Hours a year a team spends on the task today, before AI: staff × time share, or the AE's estimates × minutes. */
-export function hoursOnTask(row: OutputRow, hoursYear: number): number {
+function hoursOnTask(row: OutputRow, hoursYear: number): number {
   return row.basis === "discovery" ? ((row.estimates ?? 0) * (row.minutes ?? 0)) / 60 : row.staff * row.share * hoursYear;
 }
 
@@ -207,7 +205,7 @@ export type Inputs = Record<string, number | null | undefined>;
 // ---------- Staff alignment ----------------------------------------------------
 
 /** Every staff count the lookup fills: the calculator's departments plus "Other". */
-export const STAFF_KEYS: string[] = [...DEPARTMENTS.map((d) => d.key), "dept_other"];
+const STAFF_KEYS: string[] = [...DEPARTMENTS.map((d) => d.key), "dept_other"];
 
 export interface StaffAlignment {
   /** Staff the calculator uses, per department key (null = no count). */
@@ -253,7 +251,7 @@ export function alignStaff(inputs: Inputs, origins?: Record<string, string | nul
   return { ...result, values: aligned, scaled: true };
 }
 
-export interface CalcParams {
+interface CalcParams {
   inputs: Inputs;
   /** Where each input came from ("manual" = typed by the AE), so staff alignment keeps the AE's numbers. */
   origins?: Record<string, string | null | undefined>;
@@ -587,22 +585,4 @@ function usdShort(v: number) {
   if (a >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
   if (a >= 1e3) return `$${Math.round(v / 1e3)}k`;
   return `$${Math.round(v)}`;
-}
-
-export interface CalcRange {
-  /** Low AI cuts (scenario_low) and cost savings only: no new-revenue upside. */
-  conservative: CalcResult;
-  expected: CalcResult;
-  /** High AI cuts (scenario_high), new revenue included. */
-  upside: CalcResult;
-}
-
-/** The three cases a CXO sees side by side. */
-export function calculateRange(p: Omit<CalcParams, "scenario">): CalcRange {
-  const areas = selectedAreas(p.areas, p.pitch);
-  return {
-    conservative: calculate({ ...p, areas: areas.filter((a) => !USE_CASES.find((u) => u.id === a)?.upside), scenario: "low" }),
-    expected: calculate({ ...p, areas, scenario: "base" }),
-    upside: calculate({ ...p, areas, scenario: "high" }),
-  };
 }

@@ -1,8 +1,8 @@
 // Mirrors the "Detect Input Type" node in the n8n workflow, so the app can
 // validate and explain the input before spending a lookup.
-export type InputKind = "email" | "linkedin_person" | "linkedin_company" | "domain" | "company_name" | "unknown";
+type InputKind = "email" | "linkedin_person" | "linkedin_company" | "domain" | "company_name" | "unknown";
 
-export const FREE_EMAIL_DOMAINS = [
+const FREE_EMAIL_DOMAINS = [
   "gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
   "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "rediffmail.com",
 ];
@@ -23,11 +23,3 @@ export function detectInput(raw: string): { kind: InputKind; domain: string | nu
   return { kind: "unknown", domain: null, freeEmail: false };
 }
 
-export const KIND_LABEL: Record<InputKind, string> = {
-  email: "Work email",
-  linkedin_person: "LinkedIn person",
-  linkedin_company: "LinkedIn company",
-  domain: "Website",
-  company_name: "Company name",
-  unknown: "Unknown",
-};

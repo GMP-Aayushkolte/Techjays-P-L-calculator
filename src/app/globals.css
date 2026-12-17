@@ -27,10 +27,6 @@
   --bad: 214 69 69;
   --assumption: 191 115 10;
   --lilac: 225 228 253;
-
-  /* Kept for older components that still reference the gradient. */
-  --drg-grad-start: #191A42;
-  --drg-grad-end: #3A3A3A;
 }
 
 /* Dark theme: the brand's Deep Indigo ground, white headings, #D8D9EE supporting copy. */
@@ -202,18 +198,13 @@ html[data-intro="skip"] .brand-intro { display: none; }
   80% { transform: translateX(2px); }
 }
 .animate-shake { animation: shake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
-@keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgb(var(--accent) / 0.35); }
-  100% { box-shadow: 0 0 0 10px rgb(var(--accent) / 0); }
-}
-.pulse-ring { animation: pulse-ring 0.9s ease-out; }
 @keyframes value-pulse {
   0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(var(--accent) / 0.45); }
   30% { transform: scale(1.06); }
   100% { transform: scale(1); box-shadow: 0 0 0 12px rgb(var(--accent) / 0); }
 }
 .value-pulse { animation: value-pulse 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
-@media (prefers-reduced-motion: reduce) { .animate-shake, .pulse-ring, .value-pulse { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .animate-shake, .value-pulse { animation: none !important; } }
 
 /* Overview ⇄ Calculation: a short cross-fade with a slight rise (browsers with view transitions). */
 ::view-transition-old(root) { animation: 180ms cubic-bezier(0.22, 1, 0.36, 1) both vt-out; }

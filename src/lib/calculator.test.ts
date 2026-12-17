@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignStaff, calculate, calculateRange, COUNTED_AREAS, costToday, DEFAULT_SETTINGS, resolveSettings, suggestedPrice, type Inputs } from "./calculator";
+import { alignStaff, calculate, COUNTED_AREAS, costToday, DEFAULT_SETTINGS, resolveSettings, suggestedPrice, type Inputs } from "./calculator";
 
 const s = { ...DEFAULT_SETTINGS };
 
@@ -136,14 +136,6 @@ describe("credibility caps", () => {
     expect(r.profitNewRevenue).toBeCloseTo(r.costSavings, 2);
     expect(row(r, "B2").profitPerYear).toBeGreaterThan(r.costSavings);
     expect(r.caps.some((c) => c.key === "cap_upside_ratio")).toBe(true);
-  });
-
-  it("range: conservative < expected < upside, conservative has no new revenue", () => {
-    const { conservative, expected, upside } = calculateRange({ inputs: gprs, settings: s, areas: ["B1", "B2", "B3"], price: 200_000 });
-    expect(conservative.profitNewRevenue).toBe(0);
-    expect(conservative.year1Profit).toBeLessThan(expected.year1Profit);
-    expect(upside.year1Profit).toBeGreaterThan(expected.year1Profit);
-    expect(expected.year1Profit).toBeCloseTo(calculate(base).year1Profit, 6);
   });
 });
 

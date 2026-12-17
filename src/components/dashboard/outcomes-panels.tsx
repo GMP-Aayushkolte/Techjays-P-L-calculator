@@ -7,66 +7,10 @@ import { CountUp, Flash, Pulse } from "@/components/motion/motion";
 import { Bar } from "@/components/motion/reveal";
 import { DEFAULT_SETTINGS, SETTING_KIND, USE_CASES, costToday, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
 
-export const SETTING_LABEL: Record<string, string> = {
-  cost_per_hour: "Cost per hour worked (wages + benefits)",
-  work_hours_year: "Work hours a year",
-  safety_cut: "Safety cut on every AI time cut",
-  months_to_live: "Months to go live",
-  cut_estimating: "AI time cut: estimating",
-  cut_win_rate: "Win-rate lift",
-  cut_reporting: "AI time cut: reporting",
-  cut_documents: "AI time cut: documents",
-  cut_default: "AI time cut: other tasks",
-  bookings_per_rep: "Sales per sales person a year",
-  bid_share: "Share of sales won by bidding",
-  gross_margin: "Profit margin on new revenue",
-  share_estimating: "Estimators' time spent quoting",
-  share_proposals: "Admin time on documents",
-  share_coordination: "Admin time on project coordination",
-  share_invoicing: "Finance time on invoicing and AP / AR",
-  share_reporting: "Finance time on reporting",
-  share_service_inbox: "Customer service time in the inbox",
-  share_hr_admin: "HR time on onboarding and admin",
-  share_dispatch: "Operations time on dispatch and scheduling",
-  share_site_rollup: "Operations time on site reports",
-  share_engineering_docs: "Engineering time on documents and specs",
-  share_it_helpdesk: "IT time on helpdesk tickets",
-  share_marketing_content: "Marketing time writing content",
-  share_contract_review: "Legal time reviewing contracts and compliance",
-  share_exec_reporting: "Management time on reports and briefings",
-  scenario_low: "Low scenario multiplier",
-  scenario_high: "High scenario multiplier",
-  cap_dept_share: "Cap: most of one department AI can free",
-  cap_upside_ratio: "Cap: profit on new revenue, × cost savings",
-  roi_flag: "Flag a year-1 ROI above",
-  productive_hours: "Productive hours a year (no longer used)",
-  cost_per_hire: "Cost per hire (no longer used)",
-  running_cost_pct: "Running cost a year (licence, support, hosting), % of price",
-  internal_hours: "Prospect's team time to set it up",
-  price_base: "Suggested price: base, for a small company",
-  price_base_employees: "Suggested price: company size the base covers",
-  price_size_exponent: "Suggested price: growth with headcount (0.5 = square root)",
-  discount_rate: "Discount rate (no longer used)",
-};
-
-export function formatSetting(key: string, value: number, unit?: string | null) {
-  if (key === "cost_per_hour") return `$${value.toFixed(2)}`;
-  if (unit === "USD" || key === "cost_per_hire" || key === "bookings_per_rep") return fmt.usd(value);
-  if (unit === "h/yr" || key === "productive_hours" || key === "work_hours_year" || key === "internal_hours") return `${fmt.int(value)} h`;
-  if (key === "months_to_live") return `${value} months`;
-  if (key === "roi_flag") return `${value}×`;
-  if (key === "price_base") return fmt.usd(value);
-  if (key === "price_base_employees") return `${fmt.int(value)} employees`;
-  if (key === "price_size_exponent") return `^ ${value}`;
-  if (key === "cap_upside_ratio") return `${value}× cost savings`;
-  if (key === "safety_cut" || key.startsWith("scenario_")) return `× ${value}`;
-  return fmt.pct(value * 100, (value * 100) % 1 === 0 ? 0 : 1);
-}
-
 // ---------- Colour by source --------------------------------------------------
 
-import { inputTone, staffSummary, type Tone } from "./tones";
-export { inputTone, staffSummary, type Tone };
+import { inputTone, type Tone } from "./tones";
+export { inputTone, type Tone };
 
 const TONE: Record<Tone, string> = {
   prospect: "border-accent bg-tile text-accent-ink",
@@ -79,7 +23,7 @@ const TONE: Record<Tone, string> = {
   missing: "border-dashed border-ink-muted/50 bg-card text-ink-muted",
 };
 
-export const LEGEND: { tone: Tone; label: string }[] = [
+const LEGEND: { tone: Tone; label: string }[] = [
   { tone: "prospect", label: "Prospect fact (company data)" },
   { tone: "ae", label: "Entered by the AE" },
   { tone: "public", label: "Public fact (US government, BLS)" },
@@ -88,7 +32,7 @@ export const LEGEND: { tone: Tone; label: string }[] = [
   { tone: "result", label: "Result" },
 ];
 
-export const settingTone = (key: SettingKey): Tone => SETTING_KIND[key];
+const settingTone = (key: SettingKey): Tone => SETTING_KIND[key];
 
 
 export function Swatch({ tone }: { tone: Tone }) {
@@ -314,23 +258,6 @@ const SHARE_NOUN: Record<string, string> = {
   B15: "time on reports and briefings",
 };
 
-const STEP_TITLE: Record<string, string> = {
-  B1: "Estimating hours saved",
-  B2: "New revenue from a higher win rate",
-  B3: "Document work saved",
-  B4: "Project coordination hours saved",
-  B5: "Invoicing and AP / AR hours saved",
-  B6: "Management reporting hours saved",
-  B7: "Customer service hours saved",
-  B8: "HR onboarding and admin hours saved",
-  B9: "Dispatch and scheduling hours saved",
-  B10: "Multi-site roll-up hours saved",
-  B11: "Engineering documents hours saved",
-  B12: "IT helpdesk hours saved",
-  B13: "Marketing content hours saved",
-  B14: "Contract and compliance review hours saved",
-  B15: "Executive reporting hours saved",
-};
 
 const PROOF: Record<string, string> = {
   B1: "Vortex, Specialty Pipes & Tubes, Cowboy Logistics",
@@ -381,8 +308,6 @@ export function stepNumbers(r: CalcResult): Record<string, number> {
 }
 
 export const areaName = (id: string) => USE_CASES.find((u) => u.id === id)?.name ?? id;
-
-export const stepTitle = (id: string) => STEP_TITLE[id] ?? id;
 
 // ---------- Steps -------------------------------------------------------------
 

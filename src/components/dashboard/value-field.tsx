@@ -23,7 +23,7 @@ const parse = (s: string): number | null => {
 };
 
 /** What badge a field shows: Empty when blank, else where the value came from. */
-export function badgeFor(input: SessionInput | undefined, draft: number | null | undefined): BadgeKind {
+function badgeFor(input: SessionInput | undefined, draft: number | null | undefined): BadgeKind {
   if (draft !== undefined) return draft === null ? "default" : "manual";
   if (!input || input.value_num == null) return "default";
   return input.origin;

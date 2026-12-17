@@ -10,7 +10,7 @@ const ease = (t: number) => 1 - Math.pow(1 - t, 3);
  * Server and first client render show the final value, so there is no hydration mismatch and no
  * motion for print or reduced-motion users.
  */
-export function useCountUp(target: number | null, { first = 900, change = 450 } = {}) {
+function useCountUp(target: number | null, { first = 900, change = 450 } = {}) {
   const [shown, setShown] = useState(target);
   const from = useRef<number | null>(null);
   const raf = useRef(0);

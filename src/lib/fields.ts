@@ -14,8 +14,6 @@ export const SOURCE_LABEL: Record<DbSource, string> = {
   default: "Empty",
 };
 
-export const PROVIDERS: ProviderSource[] = ["apollo", "clay", "moldsets"];
-
 export const DEPARTMENTS = [
   { key: "dept_sales", label: "Sales" },
   { key: "dept_estimating", label: "Estimating" },
@@ -32,14 +30,11 @@ export const DEPARTMENTS = [
 ] as const;
 export type DeptKey = (typeof DEPARTMENTS)[number]["key"];
 
-export const FIRMOGRAPHIC_FIELDS = [
+const FIRMOGRAPHIC_FIELDS = [
   { key: "total_employees", label: "Total employees", unit: "count" },
   { key: "locations", label: "Locations", unit: "count" },
   { key: "growth_12m_pct", label: "Headcount growth, 12 months", unit: "pct" },
 ] as const;
-
-/** Growth fields that live only in company_facts (not in calculator_inputs). */
-export const EXTRA_GROWTH_FIELDS = ["growth_6m_pct", "growth_24m_pct"] as const;
 
 export const DISCOVERY_FIELDS = [
   { key: "estimates_per_year", label: "Estimates or quotes per year", unit: "count" },

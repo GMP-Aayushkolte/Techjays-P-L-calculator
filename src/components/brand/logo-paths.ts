@@ -1,5 +1,5 @@
-// Path data from the official Techjays logo (public/brand/techjays-dark.svg), so the intro can
-// draw the bird mark and reveal the wordmark piece by piece. viewBox matches the file.
+// Path data from the official Techjays logo artwork, so the intro can draw the bird mark and
+// reveal the wordmark piece by piece.
 export const LOGO_VIEWBOX = "92 68 413 82";
 export const MARK_PATHS = [
   "M93.74,109.3L93.74,109.3l14.85-25.71c5.97-10.33,19.18-13.87,29.51-7.91l0,0l-14.85,25.71 C117.29,111.73,104.07,115.27,93.74,109.3z",
