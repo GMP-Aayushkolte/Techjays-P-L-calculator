@@ -10,6 +10,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "./source-badge";
 import { RegionSelect } from "./region-select";
 import { GuidedTour } from "./guided-tour";
+import { CXO_OPENING, CXO_READY } from "@/components/cxo/cxo-opening";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
 
 const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
@@ -114,8 +115,9 @@ export function Dashboard({
   }
 
   async function save(action: "save" | "share") {
-    // Open the tab now, while the click still counts, so the browser doesn't block it.
-    const tab = action === "share" ? window.open("", "_blank") : null;
+    // Open the tab now, while the click still counts, so the browser doesn't block it. It plays the Techjays
+    // mark animation until the summary is saved (see CxoOpening).
+    const tab = action === "share" ? window.open("/cxo-opening", "_blank") : null;
     const r = await api.saveResult(action);
     if (!r) {
       tab?.close();
@@ -123,7 +125,7 @@ export function Dashboard({
     }
     if (action === "share") {
       const url = `${window.location.origin}${r.share_path}`;
-      if (tab) tab.location.href = url;
+      if (tab) handOff(tab, r.share_path);
       try {
         await navigator.clipboard.writeText(url);
         setNotice("CXO summary saved and opened. Link copied to the clipboard.");
@@ -264,4 +266,18 @@ export function Dashboard({
       </Sheet>
     </div>
   );
+}
+
+/**
+ * Gives the opening tab its summary link: now, and again whenever the tab says it has loaded (a message sent
+ * before its page loads is lost), for a minute.
+ */
+function handOff(tab: Window, path: string) {
+  const send = () => tab.postMessage({ type: CXO_READY, url: path }, window.location.origin);
+  send();
+  const onMessage = (e: MessageEvent) => {
+    if (e.source === tab && (e.data as { type?: string } | null)?.type === CXO_OPENING) send();
+  };
+  window.addEventListener("message", onMessage);
+  setTimeout(() => window.removeEventListener("message", onMessage), 60_000);
 }
