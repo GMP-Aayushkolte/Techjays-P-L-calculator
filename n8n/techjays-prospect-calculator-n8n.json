@@ -990,7 +990,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// ---- People merge (same code in \"Collect Job Titles\" and \"Merge Clay People\") ----\n// One person = one entry, whichever sources list them. Two records are the same person when they\n// share a LinkedIn profile, or the same first name + last-name initial + job title (Apollo hides most\n// of the last name, so only the initial can be compared). Matching uses hashed keys; each person's name,\n// job title and LinkedIn link are kept for the dashboard's people list.\nconst hash = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;\n  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }\n  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);\n  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);\n  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36); };\nconst WORD = { sr: 'senior', snr: 'senior', jr: 'junior', mgr: 'manager', mngr: 'manager', vp: 'vice president',\n               svp: 'senior vice president', evp: 'executive vice president', dir: 'director', asst: 'assistant',\n               eng: 'engineer', exec: 'executive', coord: 'coordinator', rep: 'representative', acct: 'account' };\nconst normTitle = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9+#]+/g, ' ').trim()\n  .split(' ').filter(Boolean).map(x => WORD[x] || x).join(' ');\nconst normName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');\nconst liSlug = u => { const m = String(u || '').toLowerCase().match(/linkedin\\.com\\/(?:in|pub)\\/([^/?#\\s]+)/); return m ? m[1] : ''; };\nconst SRC = { apollo: 'a', moltsets: 'm', clay: 'c' };\nconst cap = s => s.replace(/(^|[\\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase());\n// Display name: the full name when a source has it; Apollo hides the last name, so \"Jane S.\" there.\nfunction displayName(r) {\n  const full = String(r.full_name || r.name || '').trim();\n  if (full && !full.includes('*')) return full;\n  const first = String(r.first_name || full.split(/\\s+/)[0] || '').trim();\n  const last = String(r.last_name || r.last_name_obfuscated || '').trim();\n  if (!first) return '';\n  if (!last) return cap(first.toLowerCase());\n  return last.includes('*') ? cap(first.toLowerCase()) + ' ' + last.charAt(0).toUpperCase() + '.' : first + ' ' + last;\n}\n// The better of two names: a full one beats \"Jane S.\".\nconst betterName = (a, b) => (!a ? b : !b ? a : (/ [A-Z]\\.$/.test(a) && !/ [A-Z]\\.$/.test(b)) ? b : a);\n\n// Country a person works in, when the provider gives one (Apollo, MoltSets and Clay use different fields).\nconst countryOf = r => { const l = r.location && typeof r.location === 'object' ? r.location : {};\n  const v = r.country || r.person_country || r.location_country || l.country || '';\n  return typeof v === 'string' ? v.trim().slice(0, 60) : ''; };\n\nfunction makeIndex() { return { list: [], byKey: new Map() }; }\n// Saved entries from an earlier count: [linkedinKey, nameKey, title, sources, name, link, department, country]\nfunction addSaved(ix, e) {\n  if (!Array.isArray(e)) return;\n  const p = { li: e[0] || '', nk: e[1] || '', title: e[2] || '', src: e[3] || '', name: e[4] || '', url: e[5] || '', country: e[7] || '' };\n  const hit = (p.li && ix.byKey.get(p.li)) || (p.nk && ix.byKey.get(p.nk));\n  if (hit) return merge(ix, hit, p);\n  ix.list.push(p); if (p.li) ix.byKey.set(p.li, p); if (p.nk) ix.byKey.set(p.nk, p);\n}\n// A raw person from a provider.\nfunction addRaw(ix, r, source) {\n  const full = String(r.full_name || r.name || '').trim();\n  const first = normName(r.first_name || full.split(/\\s+/)[0]);\n  const lastRaw = String(r.last_name || r.last_name_obfuscated || (full.split(/\\s+/).length > 1 ? full.split(/\\s+/).slice(-1)[0] : '')).trim();\n  const title = normTitle(r.title || r.job_title || r.position || r.current_title || r.headline);\n  const slug = liSlug(r.linkedin_url || r.linkedin || r.linkedin_profile_url || r.profile_url\n    || Object.values(r).find(v => typeof v === 'string' && /linkedin\\.com\\/(in|pub)\\//i.test(v)));\n  const p = { li: slug ? 'l' + hash(slug) : '', nk: (first && lastRaw && title) ? 'n' + hash(first + '|' + normName(lastRaw).charAt(0) + '|' + title) : '',\n              title, src: SRC[source] || '', name: displayName(r), url: slug ? 'https://www.linkedin.com/in/' + slug : '',\n              country: countryOf(r) };\n  if (!p.li && !p.nk) {\n    // No LinkedIn and no full name + title: only the provider's own id can stop a repeat.\n    const id = r.id || r.person_id || r.uuid; p.nk = id ? 'i' + hash(source + '|' + id) : 'u' + hash(source + '|' + ix.list.length + '|' + Math.random());\n  }\n  const hit = (p.li && ix.byKey.get(p.li)) || (p.nk && ix.byKey.get(p.nk));\n  if (hit) return merge(ix, hit, p);\n  ix.list.push(p); if (p.li) ix.byKey.set(p.li, p); if (p.nk) ix.byKey.set(p.nk, p);\n}\nfunction merge(ix, a, b) {\n  if (!a.li && b.li) { a.li = b.li; ix.byKey.set(b.li, a); }\n  if (!a.nk && b.nk) { a.nk = b.nk; ix.byKey.set(b.nk, a); }\n  if (!a.title && b.title) a.title = b.title;\n  a.name = betterName(a.name, b.name);\n  if (!a.url && b.url) a.url = b.url;\n  if (!a.country && b.country) a.country = b.country;\n  for (const s of b.src) if (!a.src.includes(s)) a.src += s;\n}\n// Distinct titles in batches for OpenAI, plus everything the count and the next merge need.\nfunction toBatches(ix, ctx) {\n  const titles = {}; let noTitle = 0;\n  const bySource = { apollo: 0, moltsets: 0, clay: 0, in_two_or_more: 0 };\n  for (const p of ix.list) {\n    if (p.title) titles[p.title] = (titles[p.title] || 0) + 1; else noTitle++;\n    if (p.src.includes('a')) bySource.apollo++;\n    if (p.src.includes('m')) bySource.moltsets++;\n    if (p.src.includes('c')) bySource.clay++;\n    if (p.src.length > 1) bySource.in_two_or_more++;\n  }\n  const people = ix.list.map(p => [p.li, p.nk, p.title, p.src, p.name, p.url, p.country || '']);\n  const list = Object.keys(titles).sort((a, b) => titles[b] - titles[a]);\n  if (!list.length) return [];\n  const BATCH = 80; // small batches: the model answers every title reliably at this size\n  const out = [];\n  for (let i = 0; i < list.length; i += BATCH) {\n    out.push({ json: { batch: list.slice(i, i + BATCH), ...(i === 0 ? { titles, people, by_source: bySource } : {}),\n                       unique_people: ix.list.length, no_title: noTitle, ...ctx } });\n  }\n  return out;\n}\n\n// ---- Lookup run: Apollo pages + MoltSets pages + any people list Clay already sent ----\nconst ix = makeIndex();\nconst apolloPages = $('Apollo Employee Pages').all().map(i => i.json);\nconst apolloPeople = apolloPages.flatMap(p => [...(p.people || []), ...(p.contacts || [])]);\napolloPeople.forEach(r => addRaw(ix, r, 'apollo'));\n\nlet moltPages = [];\ntry { moltPages = $('MoltSets People Pages').all().map(i => i.json); } catch (e) {}\nconst moltRow = p => { const b = (p.results && !Array.isArray(p.results)) ? p.results : {};\n  return [b.results, p.data, Array.isArray(p.results) ? p.results : null, p.people].find(Array.isArray) || []; };\nconst moltPeople = moltPages.flatMap(moltRow);\nmoltPeople.forEach(r => addRaw(ix, r, 'moltsets'));\n\nlet clayPeople = [];\ntry { const c = $input.first().json.clay_people; clayPeople = Array.isArray(c) ? c : []; } catch (e) {}\nclayPeople.forEach(e => addSaved(ix, e));\n\nconst ctx = {\n  company_id: $('Start Company').first().json.company_id,\n  lookup_id: $('Log Lookup').first().json.lookup_id,\n  domain: $('Found a Domain?').first().json.domain,\n  read: { apollo_profiles: apolloPeople.length, apollo_pages: apolloPages.length,\n          apollo_total_entries: Number(apolloPages[0]?.total_entries ?? apolloPages[0]?.pagination?.total_entries ?? apolloPeople.length),\n          moltsets_profiles: moltPeople.length, moltsets_pages: moltPages.length,\n          moltsets_total: Number(moltPages[0]?.results?.total ?? moltPeople.length),\n          moltsets_error: (moltPages.find(p => p.error) || {}).error || null,\n          clay_profiles: clayPeople.length },\n};\n// Nothing to classify (no profiles from any source): stop here and change nothing.\nreturn toBatches(ix, ctx);\n"
+        "jsCode": "// ---- People merge (same code in \"Collect Job Titles\" and \"Merge Clay People\") ----\n// One person = one entry, whichever sources list them. Two records are the same person when they\n// share a LinkedIn profile, or the same first name + last-name initial + job title (Apollo hides most\n// of the last name, so only the initial can be compared). Matching uses hashed keys; each person's name,\n// job title and LinkedIn link are kept for the dashboard's people list.\nconst hash = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;\n  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }\n  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);\n  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);\n  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36); };\nconst WORD = { sr: 'senior', snr: 'senior', jr: 'junior', mgr: 'manager', mngr: 'manager', vp: 'vice president',\n               svp: 'senior vice president', evp: 'executive vice president', dir: 'director', asst: 'assistant',\n               eng: 'engineer', exec: 'executive', coord: 'coordinator', rep: 'representative', acct: 'account' };\nconst normTitle = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9+#]+/g, ' ').trim()\n  .split(' ').filter(Boolean).map(x => WORD[x] || x).join(' ');\nconst normName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');\nconst liSlug = u => { const m = String(u || '').toLowerCase().match(/linkedin\\.com\\/(?:in|pub)\\/([^/?#\\s]+)/); return m ? m[1] : ''; };\nconst SRC = { apollo: 'a', moltsets: 'm', clay: 'c' };\nconst cap = s => s.replace(/(^|[\\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase());\n// Display name: the full name when a source has it; Apollo hides the last name, so \"Jane S.\" there.\nfunction displayName(r) {\n  const full = String(r.full_name || r.name || '').trim();\n  if (full && !full.includes('*')) return full;\n  const first = String(r.first_name || full.split(/\\s+/)[0] || '').trim();\n  const last = String(r.last_name || r.last_name_obfuscated || '').trim();\n  if (!first) return '';\n  if (!last) return cap(first.toLowerCase());\n  return last.includes('*') ? cap(first.toLowerCase()) + ' ' + last.charAt(0).toUpperCase() + '.' : first + ' ' + last;\n}\n// The better of two names: a full one beats \"Jane S.\".\nconst betterName = (a, b) => (!a ? b : !b ? a : (/ [A-Z]\\.$/.test(a) && !/ [A-Z]\\.$/.test(b)) ? b : a);\n\n// Country a person works in, when the provider gives one (Apollo, MoltSets and Clay use different fields).\nconst countryOf = r => {\n  const pick = o => (o && typeof o === 'object') ? (o.country || o.country_name || o.location_country || o.person_country || '') : '';\n  let v = pick(r) || pick(r.location) || pick(r.address) || pick(r.person_location) || pick(r.geo);\n  // A plain \"City, State, Country\" location: the last part is the country.\n  if (!v && typeof r.location === 'string') { const parts = r.location.split(',').map(s => s.trim()).filter(Boolean); v = parts.length > 1 ? parts[parts.length - 1] : ''; }\n  return typeof v === 'string' ? v.trim().slice(0, 60) : ''; };\n\nfunction makeIndex() { return { list: [], byKey: new Map() }; }\n// Saved entries from an earlier count: [linkedinKey, nameKey, title, sources, name, link, department, country]\nfunction addSaved(ix, e) {\n  if (!Array.isArray(e)) return;\n  const p = { li: e[0] || '', nk: e[1] || '', title: e[2] || '', src: e[3] || '', name: e[4] || '', url: e[5] || '', country: e[7] || '' };\n  const hit = (p.li && ix.byKey.get(p.li)) || (p.nk && ix.byKey.get(p.nk));\n  if (hit) return merge(ix, hit, p);\n  ix.list.push(p); if (p.li) ix.byKey.set(p.li, p); if (p.nk) ix.byKey.set(p.nk, p);\n}\n// A raw person from a provider.\nfunction addRaw(ix, r, source) {\n  const full = String(r.full_name || r.name || '').trim();\n  const first = normName(r.first_name || full.split(/\\s+/)[0]);\n  const lastRaw = String(r.last_name || r.last_name_obfuscated || (full.split(/\\s+/).length > 1 ? full.split(/\\s+/).slice(-1)[0] : '')).trim();\n  const title = normTitle(r.title || r.job_title || r.position || r.current_title || r.headline);\n  const slug = liSlug(r.linkedin_url || r.linkedin || r.linkedin_profile_url || r.profile_url\n    || Object.values(r).find(v => typeof v === 'string' && /linkedin\\.com\\/(in|pub)\\//i.test(v)));\n  const p = { li: slug ? 'l' + hash(slug) : '', nk: (first && lastRaw && title) ? 'n' + hash(first + '|' + normName(lastRaw).charAt(0) + '|' + title) : '',\n              title, src: SRC[source] || '', name: displayName(r), url: slug ? 'https://www.linkedin.com/in/' + slug : '',\n              country: countryOf(r) };\n  if (!p.li && !p.nk) {\n    // No LinkedIn and no full name + title: only the provider's own id can stop a repeat.\n    const id = r.id || r.person_id || r.uuid; p.nk = id ? 'i' + hash(source + '|' + id) : 'u' + hash(source + '|' + ix.list.length + '|' + Math.random());\n  }\n  const hit = (p.li && ix.byKey.get(p.li)) || (p.nk && ix.byKey.get(p.nk));\n  if (hit) return merge(ix, hit, p);\n  ix.list.push(p); if (p.li) ix.byKey.set(p.li, p); if (p.nk) ix.byKey.set(p.nk, p);\n}\nfunction merge(ix, a, b) {\n  if (!a.li && b.li) { a.li = b.li; ix.byKey.set(b.li, a); }\n  if (!a.nk && b.nk) { a.nk = b.nk; ix.byKey.set(b.nk, a); }\n  if (!a.title && b.title) a.title = b.title;\n  a.name = betterName(a.name, b.name);\n  if (!a.url && b.url) a.url = b.url;\n  if (!a.country && b.country) a.country = b.country;\n  for (const s of b.src) if (!a.src.includes(s)) a.src += s;\n}\n// Distinct titles in batches for OpenAI, plus everything the count and the next merge need.\nfunction toBatches(ix, ctx) {\n  const titles = {}; let noTitle = 0;\n  const bySource = { apollo: 0, moltsets: 0, clay: 0, in_two_or_more: 0 };\n  for (const p of ix.list) {\n    if (p.title) titles[p.title] = (titles[p.title] || 0) + 1; else noTitle++;\n    if (p.src.includes('a')) bySource.apollo++;\n    if (p.src.includes('m')) bySource.moltsets++;\n    if (p.src.includes('c')) bySource.clay++;\n    if (p.src.length > 1) bySource.in_two_or_more++;\n  }\n  const people = ix.list.map(p => [p.li, p.nk, p.title, p.src, p.name, p.url, p.country || '']);\n  const list = Object.keys(titles).sort((a, b) => titles[b] - titles[a]);\n  if (!list.length) return [];\n  const BATCH = 80; // small batches: the model answers every title reliably at this size\n  const out = [];\n  for (let i = 0; i < list.length; i += BATCH) {\n    out.push({ json: { batch: list.slice(i, i + BATCH), ...(i === 0 ? { titles, people, by_source: bySource } : {}),\n                       unique_people: ix.list.length, no_title: noTitle, ...ctx } });\n  }\n  return out;\n}\n\n// ---- Lookup run: Apollo pages + MoltSets pages + any people list Clay already sent ----\nconst ix = makeIndex();\nconst apolloPages = $('Apollo Employee Pages').all().map(i => i.json);\nconst apolloPeople = apolloPages.flatMap(p => [...(p.people || []), ...(p.contacts || [])]);\napolloPeople.forEach(r => addRaw(ix, r, 'apollo'));\n\nlet moltPages = [];\ntry { moltPages = $('MoltSets People Pages').all().map(i => i.json); } catch (e) {}\nconst moltRow = p => { const b = (p.results && !Array.isArray(p.results)) ? p.results : {};\n  return [b.results, p.data, Array.isArray(p.results) ? p.results : null, p.people].find(Array.isArray) || []; };\nconst moltPeople = moltPages.flatMap(moltRow);\nmoltPeople.forEach(r => addRaw(ix, r, 'moltsets'));\n\nlet clayPeople = [];\ntry { const c = $input.first().json.clay_people; clayPeople = Array.isArray(c) ? c : []; } catch (e) {}\nclayPeople.forEach(e => addSaved(ix, e));\n\nconst ctx = {\n  company_id: $('Start Company').first().json.company_id,\n  lookup_id: $('Log Lookup').first().json.lookup_id,\n  domain: $('Found a Domain?').first().json.domain,\n  read: { apollo_profiles: apolloPeople.length, apollo_pages: apolloPages.length,\n          apollo_total_entries: Number(apolloPages[0]?.total_entries ?? apolloPages[0]?.pagination?.total_entries ?? apolloPeople.length),\n          moltsets_profiles: moltPeople.length, moltsets_pages: moltPages.length,\n          moltsets_total: Number(moltPages[0]?.results?.total ?? moltPeople.length),\n          moltsets_error: (moltPages.find(p => p.error) || {}).error || null,\n          clay_profiles: clayPeople.length },\n};\n// Nothing to classify (no profiles from any source): stop here and change nothing.\nreturn toBatches(ix, ctx);\n"
       },
       "id": "0531866a-d12f-42f6-a6c0-80801e297fc3",
       "name": "Collect Job Titles",
@@ -1240,7 +1240,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// ---- People merge (same code in \"Collect Job Titles\" and \"Merge Clay People\") ----\n// One person = one entry, whichever sources list them. Two records are the same person when they\n// share a LinkedIn profile, or the same first name + last-name initial + job title (Apollo hides most\n// of the last name, so only the initial can be compared). Matching uses hashed keys; each person's name,\n// job title and LinkedIn link are kept for the dashboard's people list.\nconst hash = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;\n  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }\n  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);\n  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);\n  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36); };\nconst WORD = { sr: 'senior', snr: 'senior', jr: 'junior', mgr: 'manager', mngr: 'manager', vp: 'vice president',\n               svp: 'senior vice president', evp: 'executive vice president', dir: 'director', asst: 'assistant',\n               eng: 'engineer', exec: 'executive', coord: 'coordinator', rep: 'representative', acct: 'account' };\nconst normTitle = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9+#]+/g, ' ').trim()\n  .split(' ').filter(Boolean).map(x => WORD[x] || x).join(' ');\nconst normName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');\nconst liSlug = u => { const m = String(u || '').toLowerCase().match(/linkedin\\.com\\/(?:in|pub)\\/([^/?#\\s]+)/); return m ? m[1] : ''; };\nconst SRC = { apollo: 'a', moltsets: 'm', clay: 'c' };\nconst cap = s => s.replace(/(^|[\\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase());\n// Display name: the full name when a source has it; Apollo hides the last name, so \"Jane S.\" there.\nfunction displayName(r) {\n  const full = String(r.full_name || r.name || '').trim();\n  if (full && !full.includes('*')) return full;\n  const first = String(r.first_name || full.split(/\\s+/)[0] || '').trim();\n  const last = String(r.last_name || r.last_name_obfuscated || '').trim();\n  if (!first) return '';\n  if (!last) return cap(first.toLowerCase());\n  return last.includes('*') ? cap(first.toLowerCase()) + ' ' + last.charAt(0).toUpperCase() + '.' : first + ' ' + last;\n}\n// The better of two names: a full one beats \"Jane S.\".\nconst betterName = (a, b) => (!a ? b : !b ? a : (/ [A-Z]\\.$/.test(a) && !/ [A-Z]\\.$/.test(b)) ? b : a);\n\n// Country a person works in, when the provider gives one (Apollo, MoltSets and Clay use different fields).\nconst countryOf = r => { const l = r.location && typeof r.location === 'object' ? r.location : {};\n  const v = r.country || r.person_country || r.location_country || l.country || '';\n  return typeof v === 'string' ? v.trim().slice(0, 60) : ''; };\n\nfunction makeIndex() { return { list: [], byKey: new Map() }; }\n// Saved entries from an earlier count: [linkedinKey, nameKey, title, sources, name, link, department, country]\nfunction addSaved(ix, e) {\n  if (!Array.isArray(e)) return;\n  const p = { li: e[0] || '', nk: e[1] || '', title: e[2] || '', src: e[3] || '', name: e[4] || '', url: e[5] || '', country: e[7] || '' };\n  const hit = (p.li && ix.byKey.get(p.li)) || (p.nk && ix.byKey.get(p.nk));\n  if (hit) return merge(ix, hit, p);\n  ix.list.push(p); if (p.li) ix.byKey.set(p.li, p); if (p.nk) ix.byKey.set(p.nk, p);\n}\n// A raw person from a provider.\nfunction addRaw(ix, r, source) {\n  const full = String(r.full_name || r.name || '').trim();\n  const first = normName(r.first_name || full.split(/\\s+/)[0]);\n  const lastRaw = String(r.last_name || r.last_name_obfuscated || (full.split(/\\s+/).length > 1 ? full.split(/\\s+/).slice(-1)[0] : '')).trim();\n  const title = normTitle(r.title || r.job_title || r.position || r.current_title || r.headline);\n  const slug = liSlug(r.linkedin_url || r.linkedin || r.linkedin_profile_url || r.profile_url\n    || Object.values(r).find(v => typeof v === 'string' && /linkedin\\.com\\/(in|pub)\\//i.test(v)));\n  const p = { li: slug ? 'l' + hash(slug) : '', nk: (first && lastRaw && title) ? 'n' + hash(first + '|' + normName(lastRaw).charAt(0) + '|' + title) : '',\n              title, src: SRC[source] || '', name: displayName(r), url: slug ? 'https://www.linkedin.com/in/' + slug : '',\n              country: countryOf(r) };\n  if (!p.li && !p.nk) {\n    // No LinkedIn and no full name + title: only the provider's own id can stop a repeat.\n    const id = r.id || r.person_id || r.uuid; p.nk = id ? 'i' + hash(source + '|' + id) : 'u' + hash(source + '|' + ix.list.length + '|' + Math.random());\n  }\n  const hit = (p.li && ix.byKey.get(p.li)) || (p.nk && ix.byKey.get(p.nk));\n  if (hit) return merge(ix, hit, p);\n  ix.list.push(p); if (p.li) ix.byKey.set(p.li, p); if (p.nk) ix.byKey.set(p.nk, p);\n}\nfunction merge(ix, a, b) {\n  if (!a.li && b.li) { a.li = b.li; ix.byKey.set(b.li, a); }\n  if (!a.nk && b.nk) { a.nk = b.nk; ix.byKey.set(b.nk, a); }\n  if (!a.title && b.title) a.title = b.title;\n  a.name = betterName(a.name, b.name);\n  if (!a.url && b.url) a.url = b.url;\n  if (!a.country && b.country) a.country = b.country;\n  for (const s of b.src) if (!a.src.includes(s)) a.src += s;\n}\n// Distinct titles in batches for OpenAI, plus everything the count and the next merge need.\nfunction toBatches(ix, ctx) {\n  const titles = {}; let noTitle = 0;\n  const bySource = { apollo: 0, moltsets: 0, clay: 0, in_two_or_more: 0 };\n  for (const p of ix.list) {\n    if (p.title) titles[p.title] = (titles[p.title] || 0) + 1; else noTitle++;\n    if (p.src.includes('a')) bySource.apollo++;\n    if (p.src.includes('m')) bySource.moltsets++;\n    if (p.src.includes('c')) bySource.clay++;\n    if (p.src.length > 1) bySource.in_two_or_more++;\n  }\n  const people = ix.list.map(p => [p.li, p.nk, p.title, p.src, p.name, p.url, p.country || '']);\n  const list = Object.keys(titles).sort((a, b) => titles[b] - titles[a]);\n  if (!list.length) return [];\n  const BATCH = 80; // small batches: the model answers every title reliably at this size\n  const out = [];\n  for (let i = 0; i < list.length; i += BATCH) {\n    out.push({ json: { batch: list.slice(i, i + BATCH), ...(i === 0 ? { titles, people, by_source: bySource } : {}),\n                       unique_people: ix.list.length, no_title: noTitle, ...ctx } });\n  }\n  return out;\n}\n\n// ---- Clay run: Clay's people list arrives after the lookup. Merge it into the saved list and count again ----\nconst row = $input.first().json;\nconst ix = makeIndex();\nconst saved = row.saved && Array.isArray(row.saved.people) ? row.saved.people : [];\nsaved.forEach(e => addSaved(ix, e));\nconst before = ix.list.length;\nconst clayPeople = $('Map Clay Fields').first().json.raw.people || [];\nclayPeople.forEach(e => addSaved(ix, e));\nif (!row.company_id) return [];\nconst prev = (row.saved && row.saved.read) || {};\nconst ctx = { company_id: row.company_id, lookup_id: $('Map Clay Fields').first().json.lookup_id || '',\n              domain: $('Map Clay Fields').first().json.domain,\n              read: { ...prev, clay_profiles: clayPeople.length, clay_new_people: ix.list.length - before } };\nreturn toBatches(ix, ctx);\n"
+        "jsCode": "// ---- People merge (same code in \"Collect Job Titles\" and \"Merge Clay People\") ----\n// One person = one entry, whichever sources list them. Two records are the same person when they\n// share a LinkedIn profile, or the same first name + last-name initial + job title (Apollo hides most\n// of the last name, so only the initial can be compared). Matching uses hashed keys; each person's name,\n// job title and LinkedIn link are kept for the dashboard's people list.\nconst hash = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;\n  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }\n  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);\n  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);\n  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36); };\nconst WORD = { sr: 'senior', snr: 'senior', jr: 'junior', mgr: 'manager', mngr: 'manager', vp: 'vice president',\n               svp: 'senior vice president', evp: 'executive vice president', dir: 'director', asst: 'assistant',\n               eng: 'engineer', exec: 'executive', coord: 'coordinator', rep: 'representative', acct: 'account' };\nconst normTitle = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9+#]+/g, ' ').trim()\n  .split(' ').filter(Boolean).map(x => WORD[x] || x).join(' ');\nconst normName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');\nconst liSlug = u => { const m = String(u || '').toLowerCase().match(/linkedin\\.com\\/(?:in|pub)\\/([^/?#\\s]+)/); return m ? m[1] : ''; };\nconst SRC = { apollo: 'a', moltsets: 'm', clay: 'c' };\nconst cap = s => s.replace(/(^|[\\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase());\n// Display name: the full name when a source has it; Apollo hides the last name, so \"Jane S.\" there.\nfunction displayName(r) {\n  const full = String(r.full_name || r.name || '').trim();\n  if (full && !full.includes('*')) return full;\n  const first = String(r.first_name || full.split(/\\s+/)[0] || '').trim();\n  const last = String(r.last_name || r.last_name_obfuscated || '').trim();\n  if (!first) return '';\n  if (!last) return cap(first.toLowerCase());\n  return last.includes('*') ? cap(first.toLowerCase()) + ' ' + last.charAt(0).toUpperCase() + '.' : first + ' ' + last;\n}\n// The better of two names: a full one beats \"Jane S.\".\nconst betterName = (a, b) => (!a ? b : !b ? a : (/ [A-Z]\\.$/.test(a) && !/ [A-Z]\\.$/.test(b)) ? b : a);\n\n// Country a person works in, when the provider gives one (Apollo, MoltSets and Clay use different fields).\nconst countryOf = r => {\n  const pick = o => (o && typeof o === 'object') ? (o.country || o.country_name || o.location_country || o.person_country || '') : '';\n  let v = pick(r) || pick(r.location) || pick(r.address) || pick(r.person_location) || pick(r.geo);\n  // A plain \"City, State, Country\" location: the last part is the country.\n  if (!v && typeof r.location === 'string') { const parts = r.location.split(',').map(s => s.trim()).filter(Boolean); v = parts.length > 1 ? parts[parts.length - 1] : ''; }\n  return typeof v === 'string' ? v.trim().slice(0, 60) : ''; };\n\nfunction makeIndex() { return { list: [], byKey: new Map() }; }\n// Saved entries from an earlier count: [linkedinKey, nameKey, title, sources, name, link, department, country]\nfunction addSaved(ix, e) {\n  if (!Array.isArray(e)) return;\n  const p = { li: e[0] || '', nk: e[1] || '', title: e[2] || '', src: e[3] || '', name: e[4] || '', url: e[5] || '', country: e[7] || '' };\n  const hit = (p.li && ix.byKey.get(p.li)) || (p.nk && ix.byKey.get(p.nk));\n  if (hit) return merge(ix, hit, p);\n  ix.list.push(p); if (p.li) ix.byKey.set(p.li, p); if (p.nk) ix.byKey.set(p.nk, p);\n}\n// A raw person from a provider.\nfunction addRaw(ix, r, source) {\n  const full = String(r.full_name || r.name || '').trim();\n  const first = normName(r.first_name || full.split(/\\s+/)[0]);\n  const lastRaw = String(r.last_name || r.last_name_obfuscated || (full.split(/\\s+/).length > 1 ? full.split(/\\s+/).slice(-1)[0] : '')).trim();\n  const title = normTitle(r.title || r.job_title || r.position || r.current_title || r.headline);\n  const slug = liSlug(r.linkedin_url || r.linkedin || r.linkedin_profile_url || r.profile_url\n    || Object.values(r).find(v => typeof v === 'string' && /linkedin\\.com\\/(in|pub)\\//i.test(v)));\n  const p = { li: slug ? 'l' + hash(slug) : '', nk: (first && lastRaw && title) ? 'n' + hash(first + '|' + normName(lastRaw).charAt(0) + '|' + title) : '',\n              title, src: SRC[source] || '', name: displayName(r), url: slug ? 'https://www.linkedin.com/in/' + slug : '',\n              country: countryOf(r) };\n  if (!p.li && !p.nk) {\n    // No LinkedIn and no full name + title: only the provider's own id can stop a repeat.\n    const id = r.id || r.person_id || r.uuid; p.nk = id ? 'i' + hash(source + '|' + id) : 'u' + hash(source + '|' + ix.list.length + '|' + Math.random());\n  }\n  const hit = (p.li && ix.byKey.get(p.li)) || (p.nk && ix.byKey.get(p.nk));\n  if (hit) return merge(ix, hit, p);\n  ix.list.push(p); if (p.li) ix.byKey.set(p.li, p); if (p.nk) ix.byKey.set(p.nk, p);\n}\nfunction merge(ix, a, b) {\n  if (!a.li && b.li) { a.li = b.li; ix.byKey.set(b.li, a); }\n  if (!a.nk && b.nk) { a.nk = b.nk; ix.byKey.set(b.nk, a); }\n  if (!a.title && b.title) a.title = b.title;\n  a.name = betterName(a.name, b.name);\n  if (!a.url && b.url) a.url = b.url;\n  if (!a.country && b.country) a.country = b.country;\n  for (const s of b.src) if (!a.src.includes(s)) a.src += s;\n}\n// Distinct titles in batches for OpenAI, plus everything the count and the next merge need.\nfunction toBatches(ix, ctx) {\n  const titles = {}; let noTitle = 0;\n  const bySource = { apollo: 0, moltsets: 0, clay: 0, in_two_or_more: 0 };\n  for (const p of ix.list) {\n    if (p.title) titles[p.title] = (titles[p.title] || 0) + 1; else noTitle++;\n    if (p.src.includes('a')) bySource.apollo++;\n    if (p.src.includes('m')) bySource.moltsets++;\n    if (p.src.includes('c')) bySource.clay++;\n    if (p.src.length > 1) bySource.in_two_or_more++;\n  }\n  const people = ix.list.map(p => [p.li, p.nk, p.title, p.src, p.name, p.url, p.country || '']);\n  const list = Object.keys(titles).sort((a, b) => titles[b] - titles[a]);\n  if (!list.length) return [];\n  const BATCH = 80; // small batches: the model answers every title reliably at this size\n  const out = [];\n  for (let i = 0; i < list.length; i += BATCH) {\n    out.push({ json: { batch: list.slice(i, i + BATCH), ...(i === 0 ? { titles, people, by_source: bySource } : {}),\n                       unique_people: ix.list.length, no_title: noTitle, ...ctx } });\n  }\n  return out;\n}\n\n// ---- Clay run: Clay's people list arrives after the lookup. Merge it into the saved list and count again ----\nconst row = $input.first().json;\nconst ix = makeIndex();\nconst saved = row.saved && Array.isArray(row.saved.people) ? row.saved.people : [];\nsaved.forEach(e => addSaved(ix, e));\nconst before = ix.list.length;\nconst clayPeople = $('Map Clay Fields').first().json.raw.people || [];\nclayPeople.forEach(e => addSaved(ix, e));\nif (!row.company_id) return [];\nconst prev = (row.saved && row.saved.read) || {};\nconst ctx = { company_id: row.company_id, lookup_id: $('Map Clay Fields').first().json.lookup_id || '',\n              domain: $('Map Clay Fields').first().json.domain,\n              read: { ...prev, clay_profiles: clayPeople.length, clay_new_people: ix.list.length - before } };\nreturn toBatches(ix, ctx);\n"
       },
       "id": "9870bf71-d79f-53f0-94d7-c70ecdc9b630",
       "name": "Merge Clay People",
@@ -1251,6 +1251,145 @@
         1440
       ],
       "notes": "Adds Clay's people to the saved list, each person once, then sends the titles to OpenAI Sort Titles."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Where the company's people work, for the salary region per team. MoltSets reports how many people match a\n// search, so each call asks for 1 row and only the total is read. Step 1 (here): people per country, for the\n// countries the calculator has a salary region for. Runs only when this lookup called the providers (not on a\n// cache hit), so a plain re-open costs nothing.\nlet fresh = false;\ntry { fresh = $('Apollo Company Enrich').isExecuted; } catch (e) {}\nconst domain = $('Found a Domain?').first().json.domain;\nif (!fresh || !domain) return [];\nconst COUNTRIES = ['United States', 'Canada', 'United Kingdom', 'Germany', 'France', 'Netherlands', 'Poland',\n  'Australia', 'Mexico', 'Brazil', 'Colombia', 'India', 'Philippines'];\nreturn COUNTRIES.map(country => ({ json: { country, body: { company_domain: domain, country, limit: 1 } } }));"
+      },
+      "id": "7159950a-849e-426f-a0fb-e6af22071c7a",
+      "name": "MoltSets Country List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6720,
+        1500
+      ],
+      "notes": "Background, fresh lookups only: 13 country totals (limit 1 each)."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moltsets.com/api/v1/tools/search_people",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "techjays-roi-calculator/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "id": "effca579-17eb-4da8-831d-865837dc99c2",
+      "name": "MoltSets Country Count",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6960,
+        1500
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_MOLTSETS_CRED_ID",
+          "name": "Moltsets API"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "One call per country, limit 1: only the total is read."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Step 2: for the countries that hold at least 10% of the people found (3 at most), count each team there.\n// Same department names as the MoltSets department count; estimating is found by job title.\nconst tot = r => { const v = [r.results?.total, r.total, r.data?.total, r.results?.count, r.count].find(x => x !== undefined && x !== null && !isNaN(Number(x))); return (v === undefined || r.error) ? null : Number(v); };\nconst asked = $('MoltSets Country List').all();\nconst answers = $input.all();\nconst found = asked.map((q, i) => ({ country: q.json.country, n: tot(answers[i]?.json || {}) || 0 })).filter(x => x.n > 0);\nconst all = found.reduce((a, x) => a + x.n, 0);\nconst main = found.filter(x => x.n >= 3 && x.n >= all * 0.1).sort((a, b) => b.n - a.n).slice(0, 3);\nif (!main.length) return [];\nconst domain = $('Found a Domain?').first().json.domain;\nconst TEAMS = [\n  ['dept_sales', { department: 'Sales' }],\n  ['dept_finance', { department: 'Finance' }],\n  ['dept_hr', { department: 'Human Resources' }],\n  ['dept_operations', { department: 'Operations' }],\n  ['dept_customer_service', { department: 'Customer Service' }],\n  ['dept_admin', { department: 'Administrative' }],\n  ['dept_engineering', { department: 'Engineering' }],\n  ['dept_it', { department: 'Information Technology' }],\n  ['dept_marketing', { department: 'Marketing' }],\n  ['dept_legal', { department: 'Legal' }],\n  ['dept_estimating', { title: ['Estimator', 'Estimating', 'Cost Estimator', 'Quantity Surveyor'] }],\n];\nreturn TEAMS.flatMap(([dept, filter]) => main.map(m => ({ json: { dept, country: m.country,\n  body: { company_domain: domain, country: m.country, ...filter, limit: 1 } } })));"
+      },
+      "id": "17ba1397-ba4a-4095-9693-3749fa27a816",
+      "name": "Pick Main Countries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7200,
+        1500
+      ],
+      "notes": "Up to 3 main countries x 11 teams."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moltsets.com/api/v1/tools/search_people",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "techjays-roi-calculator/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "id": "66e8d5e6-d7b4-4129-b017-f324a01dcff6",
+      "name": "MoltSets Team Country Count",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7440,
+        1500
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_MOLTSETS_CRED_ID",
+          "name": "Moltsets API"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "One call per team and main country, limit 1."
+    },
+    {
+      "parameters": {
+        "jsCode": "// People per country for the whole company and per team, saved for the dashboard's region suggestions.\nconst tot = r => { const v = [r.results?.total, r.total, r.data?.total, r.results?.count, r.count].find(x => x !== undefined && x !== null && !isNaN(Number(x))); return (v === undefined || r.error) ? null : Number(v); };\nconst company = {};\nconst asked = $('MoltSets Country List').all();\nconst answers = $('MoltSets Country Count').all();\nasked.forEach((q, i) => { const n = tot(answers[i]?.json || {}); if (n > 0) company[q.json.country] = n; });\nconst countries = {};\nconst teamQ = $('Pick Main Countries').all();\nconst teamA = $input.all();\nteamQ.forEach((q, i) => { const n = tot(teamA[i]?.json || {}); if (n > 0) (countries[q.json.dept] = countries[q.json.dept] || {})[q.json.country] = n; });\nconst raw = { method: 'moltsets search_people totals (limit 1): company_domain + country, then + department',\n              checked: asked.map(q => q.json.country), company, countries };\nreturn [{ json: { raw, ok: Object.keys(company).length > 0 } }];"
+      },
+      "id": "5a55fa28-710f-4c61-a0bd-603d3b10fffa",
+      "name": "Map Country Mix",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7680,
+        1500
+      ],
+      "notes": ""
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select case when $4::boolean then ingest_facts($1::uuid, nullif($2, '')::uuid, 'moldsets', 'people/countries', $3::jsonb, '{}'::jsonb) end as snapshot_id",
+        "options": {
+          "queryReplacement": "={{ [$('Start Company').first().json.company_id, $('Log Lookup').first().json.lookup_id || '', JSON.stringify($json.raw), $json.ok === true] }}"
+        }
+      },
+      "id": "25943ba3-3089-48a7-9ec7-8ccdc49ebab9",
+      "name": "Save Country Mix",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        8160,
+        1500
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_CRED_ID",
+          "name": "TechJays Postgres"
+        }
+      }
     }
   ],
   "connections": {
@@ -1666,6 +1805,11 @@
             "node": "Count Employees?",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "MoltSets Country List",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -1797,6 +1941,61 @@
         [
           {
             "node": "OpenAI Sort Titles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MoltSets Country List": {
+      "main": [
+        [
+          {
+            "node": "MoltSets Country Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MoltSets Country Count": {
+      "main": [
+        [
+          {
+            "node": "Pick Main Countries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Main Countries": {
+      "main": [
+        [
+          {
+            "node": "MoltSets Team Country Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MoltSets Team Country Count": {
+      "main": [
+        [
+          {
+            "node": "Map Country Mix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Country Mix": {
+      "main": [
+        [
+          {
+            "node": "Save Country Mix",
             "type": "main",
             "index": 0
           }

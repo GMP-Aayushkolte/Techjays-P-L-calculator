@@ -21,6 +21,8 @@ export interface PeoplePage {
   byDept: Record<string, number>;
   /** Where each department's people work, when a source gave countries: { dept_finance: { India: 34 } }. */
   countries: Record<string, Record<string, number>>;
+  /** Where the whole company's people work ({ India: 700, "United States": 250 }), from MoltSets. */
+  companyCountries: Record<string, number>;
   people: Person[];
   fetchedAt: string | null;
 }
@@ -55,6 +57,18 @@ export async function GET(req: Request, { params }: Ctx) {
     .limit(1)
     .maybeSingle();
 
+  // People per country from MoltSets totals (whole company, and per team), saved after each fresh lookup.
+  const { data: mix } = await db
+    .from("source_snapshots")
+    .select("company:response->company, countries:response->countries")
+    .eq("company_id", session.company_id)
+    .eq("source", "moldsets")
+    .eq("endpoint", "people/countries")
+    .eq("state", "ok")
+    .order("fetched_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
   // Saved entries: [linkedin key, name key, title, sources, name, LinkedIn link, department, country]. Counts
   // saved before names were kept have no name: they are skipped, and the list fills in at the next refresh.
   const raw = Array.isArray(snap?.people) ? (snap.people as unknown[]) : [];
@@ -79,6 +93,15 @@ export async function GET(req: Request, { params }: Ctx) {
       src: typeof e[3] === "string" ? e[3] : "",
     });
   }
+  // Per team, the source that knows the country of more people wins (the two are never added up).
+  const mixTeams = counts(mix?.countries);
+  for (const [d, c] of Object.entries(mixTeams)) {
+    if (!DEPT_KEYS.has(d)) continue;
+    const size = (x: Record<string, number> | undefined) => Object.values(x ?? {}).reduce((a, n) => a + n, 0);
+    if (size(c) > size(countries[d])) countries[d] = c;
+  }
+  const companyCountries = flat(mix?.company);
+
   // People with a LinkedIn profile and a full name first, then by name.
   const rank = (p: Person) => (p.url ? 0 : 2) + (/ [A-Z]\.$/.test(p.name) ? 1 : 0);
   // Names that read as names (a capital, then letters) before handles like "A M" or "xyz".
@@ -98,8 +121,31 @@ export async function GET(req: Request, { params }: Ctx) {
     withLinkedIn: all.filter((p) => p.url).length,
     byDept,
     countries,
+    companyCountries,
     people: hits.slice(offset, offset + limit),
     fetchedAt: (snap?.fetched_at as string | undefined) ?? null,
   };
   return json(body);
+}
+
+/** { country: count } from stored JSON, numbers only. */
+function flat(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+    const x = Number(n);
+    if (k.trim() && Number.isFinite(x) && x > 0) out[k.trim().slice(0, 60)] = x;
+  }
+  return out;
+}
+
+/** { dept: { country: count } } from stored JSON. */
+function counts(v: unknown): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [d, c] of Object.entries(v as Record<string, unknown>)) {
+    const f = flat(c);
+    if (Object.keys(f).length) out[d] = f;
+  }
+  return out;
 }

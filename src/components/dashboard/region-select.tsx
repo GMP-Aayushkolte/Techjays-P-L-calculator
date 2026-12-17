@@ -11,10 +11,15 @@ import type { SessionApi } from "./use-session";
 const selectClass =
   "h-9 rounded-btn border border-line bg-card px-2.5 text-sm font-medium text-ink outline-none focus:border-accent disabled:opacity-60";
 
+type Mix = Pick<PeoplePage, "countries" | "companyCountries">;
+
 /** Sample countries for the local preview, so the suggestions can be seen without a lookup. */
-const PREVIEW_COUNTRIES: PeoplePage["countries"] = {
-  dept_finance: { India: 21, "United States": 4 },
-  dept_customer_service: { Philippines: 14, "United States": 3 },
+const PREVIEW_MIX: Mix = {
+  countries: {
+    dept_finance: { India: 21, "United States": 4 },
+    dept_customer_service: { Philippines: 14, "United States": 3 },
+  },
+  companyCountries: { "United States": 4200, India: 1900, Philippines: 400 },
 };
 
 /**
@@ -26,7 +31,10 @@ const PREVIEW_COUNTRIES: PeoplePage["countries"] = {
 export function RegionSelect({ api, preview }: { api: SessionApi; preview?: boolean }) {
   const rate = api.settings.cost_per_hour;
   const region = regionForRate(rate);
-  const countries = useCountries(api.data.session.id, preview, api.staffStamp);
+  const mix = useCountries(api.data.session.id, preview, api.staffStamp);
+  const countries = mix?.countries;
+  const companyHint = regionHint(mix?.companyCountries);
+  const showCompanyHint = companyHint && Math.abs(companyHint.region.rate - rate) >= 0.005;
 
   // Teams the overview counts: a department with staff in at least one area.
   const teams = useMemo(() => {
@@ -74,6 +82,15 @@ export function RegionSelect({ api, preview }: { api: SessionApi; preview?: bool
             ? `${region.source}${region.estimate ? " · estimate, confirm on the call" : ""}`
             : "entered for this company"}
         </span>
+        {showCompanyHint && (
+          <HintButton
+            hint={companyHint}
+            disabled={api.saving}
+            onUse={() =>
+              api.setSetting("cost_per_hour", companyHint.region.key === "us" ? null : companyHint.region.rate)
+            }
+          />
+        )}
         {teams.length > 0 && (
           <button
             type="button"
@@ -134,16 +151,11 @@ export function RegionSelect({ api, preview }: { api: SessionApi; preview?: bool
                     {teamRegion?.estimate ? " · estimate" : ""}
                   </span>
                   {hint && (
-                    <button
-                      type="button"
+                    <HintButton
+                      hint={hint}
                       disabled={api.saving}
-                      onClick={() => api.setSetting(deptRateKey(d.key), hint.region.rate)}
-                      className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent-ink hover:bg-accent/15"
-                      title="From the countries in the people data"
-                    >
-                      <Sparkles className="h-3 w-3" />
-                      {hint.inRegion} of {hint.known} people in {hint.region.label}: use it
-                    </button>
+                      onUse={() => api.setSetting(deptRateKey(d.key), hint.region.rate)}
+                    />
                   )}
                 </li>
               );
@@ -155,19 +167,49 @@ export function RegionSelect({ api, preview }: { api: SessionApi; preview?: bool
   );
 }
 
-/** Each department's people by country, from the latest staff count (empty when no source gave countries). */
+/** "21 of 25 people in India: use it", from the country counts. */
+function HintButton({ hint, disabled, onUse }: { hint: RegionHint; disabled: boolean; onUse: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onUse}
+      className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent-ink hover:bg-accent/15"
+      title="From the countries in the people data"
+    >
+      <Sparkles className="h-3 w-3" />
+      {hint.inRegion.toLocaleString("en-US")} of {hint.known.toLocaleString("en-US")} people in {hint.region.label}: use
+      it
+    </button>
+  );
+}
+
+/**
+ * People by country (whole company and per team) from the latest counts. The country counts land a minute or two
+ * after a fresh lookup, so an empty answer is asked again a few times.
+ */
 function useCountries(sessionId: string, preview: boolean | undefined, stamp: unknown) {
-  const [countries, setCountries] = useState<PeoplePage["countries"] | null>(preview ? PREVIEW_COUNTRIES : null);
+  const [mix, setMix] = useState<Mix | null>(preview ? PREVIEW_MIX : null);
   useEffect(() => {
     if (preview) return;
     let live = true;
-    fetch(`/api/sessions/${sessionId}/people?limit=1`, { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<PeoplePage>) : null))
-      .then((p) => live && setCountries(p?.countries ?? null))
-      .catch(() => {});
+    let tries = 0;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      fetch(`/api/sessions/${sessionId}/people?limit=1`, { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<PeoplePage>) : null))
+        .then((p) => {
+          if (!live) return;
+          if (p) setMix({ countries: p.countries ?? {}, companyCountries: p.companyCountries ?? {} });
+          const empty = !p || !Object.keys(p.companyCountries ?? {}).length;
+          if (empty && ++tries < 6) t = setTimeout(load, 45_000);
+        })
+        .catch(() => {});
+    load();
     return () => {
       live = false;
+      clearTimeout(t);
     };
   }, [sessionId, preview, stamp]);
-  return countries;
+  return mix;
 }

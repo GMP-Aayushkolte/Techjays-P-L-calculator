@@ -106,6 +106,10 @@ Any Node 20+ server works too: `npm run build && npm start`.
 - **A team in another region** (e.g. Finance in India) gets its own rate, stored as the override
   `rate:<dept key>`. Only that team's cost today and savings change; hours saved stay the same, and with no team
   regions every figure is the same as before.
+- **Country mix from MoltSets**: after each fresh lookup (not cache hits) the workflow counts the company's people in
+  13 countries, then each team in the main ones (at most 3), using MoltSets totals with `limit: 1` (about 13 + 33
+  calls). Saved as the `moldsets` / `people/countries` snapshot; the dashboard suggests a region for the company
+  and each team from it.
 - **Suggested regions**: the n8n staff count keeps each person's country when Apollo, MoltSets or Clay return
   one (8th item of each saved person, plus `countries` per department in the snapshot). The dashboard suggests a
   team's region when at least 3 people have a country and most are in one region. Re-import
