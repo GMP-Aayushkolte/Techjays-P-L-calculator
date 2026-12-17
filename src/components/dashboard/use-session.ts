@@ -7,6 +7,7 @@ import type { PitchKey, Scenario } from "@/lib/fields";
 const STAFF_WAIT_MS = 8 * 60_000; // the staff count (Apollo + MoltSets + OpenAI) takes 1-5 minutes after a lookup
 const CLAY_WAIT_MS = 45_000; // stop showing "loading" if Clay hasn't called back in 45 seconds
 const POLL_MS = 5_000;
+const STAFF_POLL_MS = 10_000;
 
 /**
  * Dashboard state. Typing updates `drafts` straight away so the calculator
@@ -88,8 +89,6 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     const { projectName, ...rest } = patch;
     await send({ action: "meta", ...rest, ...(projectName !== undefined && { project_name: projectName }) });
   };
-  /** Recalculate while typing without saving (saved on blur through updateMeta). */
-  const updateMetaLocal = (patch: Partial<{ price: number }>) => setMeta((m) => ({ ...m, ...patch }));
 
   // Values used by the calculator: saved inputs overlaid with what the AE is typing.
   const inputs: Inputs = useMemo(() => {
@@ -123,6 +122,18 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     [inputs, origins, settings],
   );
 
+  /** Reloads the session from the server, unless the AE is mid-edit (their typing would be swapped out). */
+  const reload = async () => {
+    if (Object.keys(drafts).length) return;
+    try {
+      const res = await fetch(`/api/sessions/${data.session.id}`, { cache: "no-store" });
+      if (res.ok) apply((await res.json()) as SessionData);
+    } catch {
+      // Offline for a moment: the next poll tries again.
+    }
+  };
+  const openedAt = startedAt.current;
+
   // Clay answers through a callback after the lookup returns: poll until it lands.
   const clay = data.sources.find((s) => s.source === "clay");
   const lookupAt = data.lookupCreatedAt ? new Date(data.lookupCreatedAt).getTime() : 0;
@@ -130,19 +141,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   const [clayTimedOut, setClayTimedOut] = useState(false);
   const clayPending = pendingFromLookup.includes("clay") && !clayArrived && !clayTimedOut;
 
-  useEffect(() => {
-    if (!clayPending) return;
-    const t = setInterval(async () => {
-      if (Date.now() - startedAt.current > CLAY_WAIT_MS) {
-        setClayTimedOut(true);
-        return;
-      }
-      if (Object.keys(drafts).length) return; // don't swap data under an AE mid-edit
-      const res = await fetch(`/api/sessions/${data.session.id}`, { cache: "no-store" });
-      if (res.ok) apply((await res.json()) as SessionData);
-    }, POLL_MS);
-    return () => clearInterval(t);
-  }, [clayPending, data.session.id, drafts, apply]);
+  usePoll(clayPending, POLL_MS, openedAt + CLAY_WAIT_MS, reload, () => setClayTimedOut(true));
 
   // The staff count and the people list land a few minutes after a lookup: poll until they do, so nobody
   // has to reload. "Arrived" = department counts saved at or after this lookup.
@@ -154,19 +153,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   const staffPending =
     !offline && lookupAt > 0 && Date.now() - lookupAt < STAFF_WAIT_MS && !staffArrived && !staffTimedOut;
 
-  useEffect(() => {
-    if (!staffPending) return;
-    const t = setInterval(async () => {
-      if (Date.now() - startedAt.current > STAFF_WAIT_MS) {
-        setStaffTimedOut(true);
-        return;
-      }
-      if (Object.keys(drafts).length) return; // don't swap data under an AE mid-edit
-      const res = await fetch(`/api/sessions/${data.session.id}`, { cache: "no-store" });
-      if (res.ok) apply((await res.json()) as SessionData);
-    }, 10_000);
-    return () => clearInterval(t);
-  }, [staffPending, data.session.id, drafts, apply]);
+  usePoll(staffPending, STAFF_POLL_MS, openedAt + STAFF_WAIT_MS, reload, () => setStaffTimedOut(true));
 
   const saveResult = async (action: "save" | "share") => {
     if (offline) {
@@ -204,23 +191,36 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     reset,
     meta,
     updateMeta,
-    updateMetaLocal,
     setSetting,
     settings,
-    origins,
     result,
     clayPending,
-    clayTimedOut,
     staffPending,
     staffStamp,
     error,
-    setError,
     saving,
     saveResult,
   };
 }
 
 export type SessionApi = ReturnType<typeof useSession>;
+
+/**
+ * Calls `tick` every `everyMs` while `active`; past `deadline` (epoch ms) calls `onTimeout` instead.
+ * The latest callbacks are read through a ref, so a re-render doesn't restart the timer.
+ */
+function usePoll(active: boolean, everyMs: number, deadline: number, tick: () => Promise<void>, onTimeout: () => void) {
+  const latest = useRef({ tick, onTimeout });
+  latest.current = { tick, onTimeout };
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => {
+      if (Date.now() > deadline) latest.current.onTimeout();
+      else void latest.current.tick();
+    }, everyMs);
+    return () => clearInterval(t);
+  }, [active, everyMs, deadline]);
+}
 
 function metaOf(d: SessionData) {
   const s = d.session;
