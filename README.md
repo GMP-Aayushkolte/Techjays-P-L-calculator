@@ -120,10 +120,19 @@ Any Node 20+ server works too: `npm run build && npm start`.
 
 ## Opening the CXO summary
 
-"Open CXO summary" opens `/cxo-opening` in a new tab (`src/components/cxo/cxo-opening.tsx`), which plays the
-Techjays mark animation (`public/brand/cxo-intro.webm` / `.mp4`, no sound) while the calculator saves the summary.
-The calculator hands the tab the summary link by `postMessage` (same origin only). The tab moves on once it has the
-link and the mark has formed (4.2 s); a slower save holds the final mark. Reduced motion shows the final frame.
+"Open CXO summary" opens `/cxo-opening` in a new tab. The animation (`CxoOpeningLayer` in
+`src/components/cxo/cxo-opening.tsx`, timeline in `globals.css` under "CXO opening") is vector and CSS only: the
+Techjays mark forms, the summary card assembles under it, and a calm loop runs while the save is still going. It is
+tied to the real save, never to a fixed length:
+
+- The calculator sends the summary link by `postMessage` (same origin only) the moment the save finishes, and the
+  tab loads the summary straight away, whatever stage the animation is at.
+- `/cxo-opening` and `/share/[id]` share the `(deck)` layout, so the animation stays on screen while the summary
+  loads underneath, then fades off it (450 ms). No blank frame between the two.
+- A failed save shows "We couldn't prepare the summary" with **Try again** (the calculator saves again) and
+  **Back to the calculator**. After 8 s the text says it is still working; after 60 s it stops waiting and offers
+  a retry.
+- Reduced motion: nothing moves; the final picture fades in and the text still updates.
 
 ## Guided tour
 
