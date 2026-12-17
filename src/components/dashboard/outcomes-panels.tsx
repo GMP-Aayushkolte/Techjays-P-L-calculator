@@ -548,7 +548,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
   const grid =
     "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_minmax(120px,168px)] sm:gap-x-4";
   return (
-    <section className="overflow-hidden rounded-card border border-line bg-card">
+    <section data-tour="spend" className="overflow-hidden rounded-card border border-line bg-card">
       <div
         className={cn(
           grid,

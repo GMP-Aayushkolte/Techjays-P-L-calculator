@@ -9,6 +9,7 @@ import { ArrowRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "./source-badge";
 import { RegionSelect } from "./region-select";
+import { GuidedTour } from "./guided-tour";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
 
 const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
@@ -178,6 +179,8 @@ export function Dashboard({
         </section>
       )}
 
+      {view === "overview" && <GuidedTour />}
+
       <EditContext.Provider value={editor}>
         {view === "calculation" ? (
           <div className="animate-rise">
@@ -196,7 +199,9 @@ export function Dashboard({
                 title="Starting facts"
                 note="What the case is built on. Dark outline comes from the company data or the AE; orange is an assumption to confirm."
               />
-              <FactTiles api={api} />
+              <div data-tour="facts">
+                <FactTiles api={api} />
+              </div>
             </Reveal>
 
             <Reveal as="section" className="space-y-3">

@@ -103,6 +103,19 @@ Any Node 20+ server works too: `npm run build && npm start`.
   10 minutes. Company logos come from the stored Apollo record, so they cost nothing extra.
 - **Salary regions**: "Where the staff work" sets the company's cost per hour (`src/lib/regions.ts`). The US
   rate is the BLS figure; the others are labelled estimates to confirm.
+- **A team in another region** (e.g. Finance in India) gets its own rate, stored as the override
+  `rate:<dept key>`. Only that team's cost today and savings change; hours saved stay the same, and with no team
+  regions every figure is the same as before.
+- **Suggested regions**: the n8n staff count keeps each person's country when Apollo, MoltSets or Clay return
+  one (8th item of each saved person, plus `countries` per department in the snapshot). The dashboard suggests a
+  team's region when at least 3 people have a country and most are in one region. Re-import
+  `n8n/techjays-prospect-calculator-n8n.json` into n8n for this; until then nothing is suggested.
+
+## Guided tour
+
+`src/components/dashboard/guided-tour.tsx`: five stops on the dashboard (company, starting facts, region,
+spending table, Open CXO summary). It runs once per browser after the logo intro (`localStorage` key
+`tj-tour`), can be skipped with Skip or Esc, and replays from "Tour" on the company bar.
 
 ## Brand
 

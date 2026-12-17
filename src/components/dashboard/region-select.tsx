@@ -46,7 +46,7 @@ export function RegionSelect({ api, preview }: { api: SessionApi; preview?: bool
   const shown = open || own.length > 0;
 
   return (
-    <div className="rounded-card border border-line bg-card text-sm">
+    <div data-tour="region" className="rounded-card border border-line bg-card text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
         <label htmlFor="region" className="flex items-center gap-2 font-semibold text-ink">
           <Globe2 className="h-4 w-4 text-accent-ink" /> Where the staff work

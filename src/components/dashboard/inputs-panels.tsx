@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt, timeAgo } from "@/lib/utils";
 import { PeoplePanel } from "./people-panel";
+import { startTour } from "./guided-tour";
 import { DEPARTMENTS, DISCOVERY_FIELDS, SOURCE_LABEL } from "@/lib/fields";
 import { outputsForDept } from "@/lib/calculator";
 import { ValueField, formatValue, conflictsFor } from "./value-field";
@@ -37,7 +38,10 @@ export function CompanyBar({
   const { company } = api.data;
   const hq = [company.hq_city, company.hq_country].filter(Boolean).join(", ");
   return (
-    <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-card px-4 py-2.5">
+    <section
+      data-tour="company"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-card px-4 py-2.5"
+    >
       <CompanyLogo name={company.name} domain={company.domain} logoUrl={company.logo_url} />
       <div className="min-w-0">
         <p className="truncate text-sm font-bold text-ink">
@@ -78,6 +82,13 @@ export function CompanyBar({
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
         )}
+        <button
+          type="button"
+          onClick={startTour}
+          className="ml-1 text-xs font-semibold text-accent-ink hover:underline"
+        >
+          Tour
+        </button>
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={onCall}>
@@ -89,7 +100,7 @@ export function CompanyBar({
         <Button variant="outline" size="sm" onClick={onSave} disabled={api.saving}>
           <Save className="h-4 w-4" /> Save
         </Button>
-        <Button variant="cta" size="md" onClick={onShare} disabled={api.saving} className="text-[15px]">
+        <Button data-tour="cxo" variant="cta" size="md" onClick={onShare} disabled={api.saving} className="text-[15px]">
           Open CXO summary <ArrowRight className="h-4 w-4" />
         </Button>
       </div>
