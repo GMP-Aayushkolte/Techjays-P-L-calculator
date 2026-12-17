@@ -73,10 +73,22 @@ describe("salary regions", () => {
     expect(b.known).toBe(40);
     expect(b.unknown).toBe(5);
     expect(b.rate).toBeCloseTo((30 * 6 + 10 * 46.89) / 40, 2);
-    expect(blendRate({ India: 4 }, MIN_TEAM_PEOPLE)).toBeNull();
+    expect(blendRate({ India: 1 }, MIN_TEAM_PEOPLE)?.rate).toBe(6);
+    expect(blendRate({ Atlantis: 3 }, MIN_TEAM_PEOPLE)).toBeNull();
+    for (const [c, rate] of [
+      ["Russia", 8],
+      ["South Africa", 10],
+      ["Malaysia", 6],
+      ["Kenya", 3],
+    ] as const)
+      expect(regionForCountry(c)?.rate).toBe(rate);
 
     const mix = {
-      countries: { dept_admin: { India: 30, "United States": 10 }, dept_it: { India: 2 } },
+      countries: {
+        dept_admin: { India: 30, "United States": 10 },
+        dept_it: { Kenya: 2 },
+        dept_finance: { Atlantis: 3 },
+      },
       companyCountries: {},
     };
     const auto = withPeopleRates(DEFAULT_SETTINGS, {}, mix);
@@ -85,10 +97,14 @@ describe("salary regions", () => {
     const it = r.rows.find((x) => x.dept === "dept_it")!;
     expect(admin.rateFrom).toBe("people");
     expect(admin.rate).toBeCloseTo(b.rate, 2);
-    // IT has too few people with a country: it uses the company rate, blended from everyone (42 people).
+    const fin = r.rows.find((x) => x.dept === "dept_finance")!;
+    // Two people in Kenya set IT's rate; Finance has no country with a rate, so it uses the company rate,
+    // blended from everyone with one (30 India + 10 US + 2 Kenya).
+    expect(it.rateFrom).toBe("people");
+    expect(it.rate).toBe(3);
     expect(r.rateFrom).toBe("people");
-    expect(it.rate).toBe(r.costPerHour);
-    expect(r.costPerHour).toBeCloseTo((32 * 6 + 10 * 46.89) / 42, 2);
+    expect(fin.rate).toBe(r.costPerHour);
+    expect(r.costPerHour).toBeCloseTo((30 * 6 + 10 * 46.89 + 2 * 3) / 42, 2);
 
     // The AE's choices win: a region for the company, "same as company" (-1) and a region for a team.
     const set = withPeopleRates(DEFAULT_SETTINGS, { cost_per_hour: 32, [deptRateKey("dept_admin")]: -1 }, mix);

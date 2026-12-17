@@ -264,6 +264,7 @@ export function CxoDeck({
                 <th className="py-3 pl-5 pr-3 font-medium">Area</th>
                 <th className="px-3 py-3 text-right font-medium">Team</th>
                 <th className="px-3 py-3 text-right font-medium">Time on task</th>
+                <th className="px-3 py-3 text-right font-medium">Rate / hour</th>
                 <th className="px-3 py-3 text-right font-medium">Cost today</th>
                 <th className="px-3 py-3 text-right font-semibold text-deck-ink">Saved by AI</th>
                 <th className="py-3 pl-3 pr-5 text-right font-medium">Share saved</th>
@@ -291,6 +292,7 @@ export function CxoDeck({
                         ? `${intl(row.estimates ?? 0)} × ${intl(row.minutes ?? 0)} min`
                         : pctText(row.share)}
                     </td>
+                    <td className="px-3 py-2.5 text-right text-deck-ink">${row.rate.toFixed(2)}</td>
                     <td className="px-3 py-2.5 text-right text-deck-ink/80">{money(now)}</td>
                     <td className="px-3 py-2.5 text-right font-bold text-deck-ink">{money(row.counted)}</td>
                     <td className="py-2.5 pl-3 pr-5">
@@ -309,7 +311,7 @@ export function CxoDeck({
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-deck-ink/70 bg-deck-sky/50">
-                <td className="py-3 pl-5 pr-3 font-bold text-deck-ink" colSpan={3}>
+                <td className="py-3 pl-5 pr-3 font-bold text-deck-ink" colSpan={4}>
                   Every area, a year
                 </td>
                 <td className="px-3 py-3 text-right font-semibold text-deck-ink">{money(costNow)}</td>

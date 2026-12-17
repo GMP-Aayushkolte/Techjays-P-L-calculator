@@ -48,6 +48,16 @@ export const REGIONS: Region[] = [
   },
   { key: "in", label: "India", rate: 6, source: "Office and IT staff pay + benefits", estimate: true },
   { key: "ph", label: "Philippines", rate: 4, source: "Office and BPO staff pay + benefits", estimate: true },
+  { key: "ru", label: "Russia", rate: 8, source: "Rosstat office pay + employer social contributions", estimate: true },
+  {
+    key: "za",
+    label: "South Africa",
+    rate: 10,
+    source: "Stats SA formal-sector earnings + employer costs",
+    estimate: true,
+  },
+  { key: "my", label: "Malaysia", rate: 6, source: "DOSM salaries + EPF and SOCSO", estimate: true },
+  { key: "ke", label: "Kenya", rate: 3, source: "KNBS formal-sector earnings + employer costs", estimate: true },
 ];
 
 /** The region whose rate is in use, or null for a rate typed by hand. */
@@ -134,6 +144,11 @@ const COUNTRY_REGION: Record<string, string> = {
   ),
   india: "in",
   philippines: "ph",
+  russia: "ru",
+  "russian federation": "ru",
+  "south africa": "za",
+  malaysia: "my",
+  kenya: "ke",
 };
 
 /** The region a country falls in (country name as a data provider gives it), or null when it has no region here. */
@@ -151,9 +166,9 @@ interface Blend {
   parts: { region: Region; n: number }[];
 }
 
-/** Fewest people with a known country before their locations set a team's rate, or the company's. */
-export const MIN_TEAM_PEOPLE = 5;
-const MIN_COMPANY_PEOPLE = 10;
+/** Every employee with a known country counts: one is enough to set a team's rate, or the company's. */
+export const MIN_TEAM_PEOPLE = 1;
+const MIN_COMPANY_PEOPLE = 1;
 
 /** Blends { country: people } into one rate, or null when fewer than `min` people have a country with a region. */
 export function blendRate(countries: Record<string, number> | undefined, min = 1): Blend | null {
@@ -182,11 +197,7 @@ export interface CountryMix {
 
 /** The whole company's blend: MoltSets' company counts when there are enough, else every team's people added up. */
 export function companyBlend(mix: CountryMix): Blend | null {
-  const molt = blendRate(mix.companyCountries, MIN_COMPANY_PEOPLE);
-  if (molt) return molt;
-  const all: Record<string, number> = {};
-  for (const c of Object.values(mix.countries)) for (const [k, n] of Object.entries(c)) all[k] = (all[k] ?? 0) + n;
-  return blendRate(all, MIN_COMPANY_PEOPLE);
+  return blendRate(companyCountries(mix), MIN_COMPANY_PEOPLE);
 }
 
 /**
@@ -208,6 +219,14 @@ export function withPeopleRates<T extends object>(
     }
   }
   return { ...settings, ...out, ...overrides };
+}
+
+/** Every employee's country added up for the whole company: MoltSets' company counts if any, else every team's. */
+export function companyCountries(mix: CountryMix): Record<string, number> {
+  if (Object.keys(mix.companyCountries).length) return mix.companyCountries;
+  const all: Record<string, number> = {};
+  for (const c of Object.values(mix.countries)) for (const [k, n] of Object.entries(c)) all[k] = (all[k] ?? 0) + n;
+  return all;
 }
 
 /** "India 241 · United States 28 · 12 elsewhere" for a blend. */

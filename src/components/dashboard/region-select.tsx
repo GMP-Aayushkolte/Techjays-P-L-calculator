@@ -3,7 +3,16 @@ import { useMemo, useState } from "react";
 import { ChevronDown, Globe2, Users } from "lucide-react";
 import { companyRate, deptRate, deptRateKey } from "@/lib/calculator";
 import { DEPARTMENTS } from "@/lib/fields";
-import { MIN_TEAM_PEOPLE, REGIONS, blendRate, blendText, companyBlend, regionForRate } from "@/lib/regions";
+import {
+  MIN_TEAM_PEOPLE,
+  REGIONS,
+  blendRate,
+  blendText,
+  companyBlend,
+  companyCountries,
+  regionForCountry,
+  regionForRate,
+} from "@/lib/regions";
 import { cn } from "@/lib/utils";
 import type { SessionApi } from "./use-session";
 
@@ -36,6 +45,12 @@ export function RegionSelect({ api }: { api: SessionApi }) {
   const own = teams.filter((d) => (overrides[deptRateKey(d.key)] ?? -1) >= 0).length;
   const [open, setOpen] = useState<boolean | null>(null);
   const shown = open ?? (fromPeople > 0 || own > 0);
+  const byCountry = api.mix
+    ? Object.entries(companyCountries(api.mix))
+        .filter(([, n]) => n > 0)
+        .map(([country, n]) => ({ country, n, region: regionForCountry(country) }))
+        .sort((a, b) => b.n - a.n)
+    : [];
 
   const companyValue = "cost_per_hour" in overrides ? (region?.key ?? "custom") : coBlend ? "people" : "us";
 
@@ -96,10 +111,11 @@ export function RegionSelect({ api }: { api: SessionApi }) {
       {shown && teams.length > 0 && (
         <div id="team-regions" className="border-t border-line px-4 py-3">
           <p className="mb-2.5 text-xs text-ink-muted">
-            Each team&apos;s cost per hour comes from where its employees work (at least {MIN_TEAM_PEOPLE} people with a
-            known country), else the company rate. Pick a region to change it; only that team&apos;s cost today and
-            savings change, hours saved stay the same.
+            Each team&apos;s cost per hour is the average of its employees&apos; country rates, weighted by how many
+            work in each country; a team with no known countries uses the company rate. Pick a region to change it; only
+            that team&apos;s cost today and savings change, hours saved stay the same.
           </p>
+          {byCountry.length > 0 && <CountryTable rows={byCountry} blendRate={coBlend?.rate ?? null} />}
           <ul className="grid gap-x-6 gap-y-2.5 md:grid-cols-2">
             {teams.map((d) => {
               const key = deptRateKey(d.key);
@@ -163,6 +179,66 @@ export function RegionSelect({ api }: { api: SessionApi }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** How many employees work in each country, and the hourly rate each country's people are costed at. */
+function CountryTable({
+  rows,
+  blendRate,
+}: {
+  rows: { country: string; n: number; region: ReturnType<typeof regionForCountry> }[];
+  blendRate: number | null;
+}) {
+  const total = rows.reduce((a, r) => a + r.n, 0);
+  const priced = rows.filter((r) => r.region).reduce((a, r) => a + r.n, 0);
+  return (
+    <div className="mb-3.5 overflow-hidden rounded-btn border border-line">
+      <table className="w-full text-xs">
+        <caption className="sr-only">Employees by country</caption>
+        <thead className="bg-bg/60 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+          <tr>
+            <th className="px-3 py-2 text-left font-medium">Country</th>
+            <th className="px-3 py-2 text-right font-medium">Employees</th>
+            <th className="px-3 py-2 text-right font-medium">Share</th>
+            <th className="px-3 py-2 text-right font-medium">Rate / hour</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.country} className="border-t border-line even:bg-tile/45">
+              <td className="px-3 py-1.5 font-medium text-ink">{r.country}</td>
+              <td className="px-3 py-1.5 text-right tnum text-ink">{r.n.toLocaleString("en-US")}</td>
+              <td className="px-3 py-1.5 text-right tnum text-ink-muted">{Math.round((r.n / total) * 100)}%</td>
+              <td className="px-3 py-1.5 text-right tnum">
+                {r.region ? (
+                  <span className="font-semibold text-ink">
+                    ${r.region.rate.toFixed(2)}
+                    {r.region.label !== r.country && (
+                      <span className="ml-1 font-normal text-ink-muted">({r.region.label})</span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-ink-muted">no rate yet, left out</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t-2 border-ink/80 bg-bg/60 font-semibold text-ink">
+            <td className="px-3 py-2">Total</td>
+            <td className="px-3 py-2 text-right tnum">{total.toLocaleString("en-US")}</td>
+            <td className="px-3 py-2 text-right tnum text-ink-muted">
+              {priced < total ? `${priced.toLocaleString("en-US")} priced` : ""}
+            </td>
+            <td className="px-3 py-2 text-right tnum">
+              {blendRate != null ? `$${blendRate.toFixed(2)} average` : "–"}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }

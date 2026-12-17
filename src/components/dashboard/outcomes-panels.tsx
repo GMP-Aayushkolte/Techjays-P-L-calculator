@@ -379,13 +379,14 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
         </span>
       </div>
       <div className="-mx-5 overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm">
+        <table className="w-full min-w-[940px] text-sm">
           <thead>
             <tr className="border-b border-line text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted">
               <th className="py-2 pl-5 pr-3">Area</th>
               <th className="px-2 py-2 text-center">Staff in team</th>
               <th className="px-2 py-2 text-center">Time on task</th>
               <th className="px-2 py-2 text-center">AI time cut</th>
+              <th className="px-3 py-2 text-right">Rate / h</th>
               <th className="px-3 py-2 text-right">Hours saved</th>
               <th className="px-3 py-2 text-right">People</th>
               <th className="py-2 pl-3 pr-5 text-right">Saved a year</th>
@@ -433,7 +434,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                   {row.basis === "missing" ? (
                     <>
                       <td className="px-2 py-2.5 text-center">{staff}</td>
-                      <td colSpan={5} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
+                      <td colSpan={6} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
                         {row.staffKnown
                           ? `No ${DEPT_NOUN[row.dept] ?? "staff"} found in the company data (0): enter a number if they have some.`
                           : `No ${DEPT_NOUN[row.dept] ?? "staff"} count yet: enter it to include this area.`}
@@ -487,6 +488,12 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                         />
                       </td>
                       <td className="px-3 py-2.5 text-right tnum text-ink">
+                        <Flash value={row.rate.toFixed(2)} className="px-1 -mx-1">
+                          ${row.rate.toFixed(2)}
+                        </Flash>
+                        <p className="text-[10px] leading-tight text-ink-muted">{RATE_FROM[row.rateFrom]}</p>
+                      </td>
+                      <td className="px-3 py-2.5 text-right tnum text-ink">
                         <Flash value={hours(row.hoursSaved)} className="px-1 -mx-1">
                           {hours(row.hoursSaved)}
                         </Flash>
@@ -516,7 +523,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ink/80 bg-bg/60">
-              <td className="py-3 pl-5 pr-3 font-heading font-bold text-ink" colSpan={4}>
+              <td className="py-3 pl-5 pr-3 font-heading font-bold text-ink" colSpan={5}>
                 Cost savings a year
               </td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalHours)}</td>
@@ -532,6 +539,18 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
       </div>
     </Step>
   );
+}
+
+/** Where a row's cost per hour came from, in a word or two. */
+const RATE_FROM: Record<OutputRow["rateFrom"], string> = {
+  default: "US average",
+  people: "employee locations",
+  set: "set by the AE",
+};
+
+/** " (employee locations)" after a row's rate, unless it is the plain US default. */
+function rateNote(row: OutputRow): string {
+  return row.rateFrom === "default" ? "" : ` (${RATE_FROM[row.rateFrom]})`;
 }
 
 /**
@@ -588,7 +607,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
                       ? row.staffKnown
                         ? `No ${DEPT_NOUN[row.dept] ?? "staff"} found: enter a number to include it`
                         : `No ${DEPT_NOUN[row.dept] ?? "staff"} count yet: enter one to include it`
-                      : `${DEPT_NOUN[row.dept]?.replace(/^./, (c) => c.toUpperCase())} · ${row.basis === "discovery" ? "estimates × minutes from the call" : SHARE_NOUN[row.id]}`}
+                      : `${DEPT_NOUN[row.dept]?.replace(/^./, (c) => c.toUpperCase())} · ${row.basis === "discovery" ? "estimates × minutes from the call" : SHARE_NOUN[row.id]} · $${row.rate.toFixed(2)}/h${rateNote(row)}`}
                   </p>
                 </div>
               </div>

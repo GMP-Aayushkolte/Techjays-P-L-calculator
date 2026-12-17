@@ -104,8 +104,10 @@ Any Node 20+ server works too: `npm run build && npm start`.
 - **Salary regions**: "Where the staff work" sets the company's cost per hour (`src/lib/regions.ts`). The US
   rate is the BLS figure; the others are labelled estimates to confirm.
 - **Rates from where the employees work** (`withPeopleRates` in `src/lib/regions.ts`): the staff count keeps each
-  person's country; each team with at least 5 people with a known country gets a rate blended from its people's
-  regions (weighted by headcount), and the company rate is blended from everyone (at least 10 people). These sit
+  person's country; each team's rate is the average of its employees' country rates, weighted by headcount (one
+  employee with a known country is enough), and the company rate is blended from everyone. Countries without a
+  rate in `REGIONS` are listed but left out of the average. "Where the staff work" shows employees and rate per
+  country, and every table (spend, Calculation, CXO summary) shows the rate each area uses. These sit
   under the AE's own choices as `people:<key>` settings and are not stored as overrides; saving a snapshot
   recomputes them on the server (`src/lib/country-mix.ts`), so the CXO summary matches the dashboard.
 - **A team in another region**: the AE can pick a region for any team (`rate:<dept key>`), or "Same as company"
