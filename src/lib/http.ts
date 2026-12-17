@@ -4,6 +4,9 @@ import { createAdminClient } from "./supabase/admin";
 import { getAppUser, type AppUser } from "./app-user";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+const UUID = /^[0-9a-f-]{36}$/i;
+export const isUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
+
 export const json = (body: unknown, status = 200) => NextResponse.json(body, { status });
 
 /** Server Supabase client + the shared guest user, or a 500 response if the server isn't configured. */

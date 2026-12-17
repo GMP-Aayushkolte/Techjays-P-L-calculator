@@ -1,4 +1,4 @@
-import { requireUser, json } from "@/lib/http";
+import { isUuid, json, requireUser } from "@/lib/http";
 import { cleanDomain } from "@/lib/input-kind";
 
 // POST { name, domain? }: start a calculator by hand when no source found the company.
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     companyId = data.id;
   }
 
-  const lookupId = body.lookup_id && /^[0-9a-f-]{36}$/i.test(body.lookup_id) ? body.lookup_id : null;
+  const lookupId = isUuid(body.lookup_id) ? body.lookup_id : null;
   const { data: sessionId, error } = await supabase.rpc("create_prefilled_session", {
     p_company: companyId,
     p_lookup: lookupId,

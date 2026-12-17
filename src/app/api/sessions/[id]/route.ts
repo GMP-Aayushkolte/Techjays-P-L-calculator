@@ -1,15 +1,14 @@
-import { requireUser, json } from "@/lib/http";
+import { isUuid, json, requireUser } from "@/lib/http";
 import { cleanOverrides, fillFromSources, loadSession } from "@/lib/session-data";
 import { ALL_INPUT_KEYS } from "@/lib/fields";
 import { COUNTED_AREAS, calculate, resolveSettings, USE_CASES, type Inputs } from "@/lib/calculator";
 
 type Ctx = { params: Promise<{ id: string }> };
-const UUID = /^[0-9a-f-]{36}$/i;
 
 // GET: everything the dashboard shows for one session.
 export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
-  if (!UUID.test(id)) return json({ error: "Bad session id." }, 400);
+  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
   const auth = await requireUser();
   if (auth.error) return auth.error;
   // Clay can answer after the dashboard opens: fill its values into empty fields too.
@@ -24,7 +23,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 //   { action: "meta",  pitch?, scenario?, price?, project_name?, areas? }
 export async function PATCH(req: Request, { params }: Ctx) {
   const { id } = await params;
-  if (!UUID.test(id)) return json({ error: "Bad session id." }, 400);
+  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
   const auth = await requireUser();
   if (auth.error) return auth.error;
   const { supabase, user } = auth;
@@ -99,7 +98,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 // always matches the database, not whatever the browser had.
 export async function POST(req: Request, { params }: Ctx) {
   const { id } = await params;
-  if (!UUID.test(id)) return json({ error: "Bad session id." }, 400);
+  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
   const auth = await requireUser();
   if (auth.error) return auth.error;
   const { supabase } = auth;

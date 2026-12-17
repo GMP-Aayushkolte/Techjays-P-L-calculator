@@ -33,21 +33,25 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
   useEffect(() => {
     let stop = false;
     let tries = 0;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const pending = pendingKey ? pendingKey.split(",") : [];
     async function load() {
-      const res = await fetch(`/api/sessions/${sessionId}/summary`, { cache: "no-store" });
-      if (stop) return;
-      if (!res.ok) {
-        setErr("Could not load the results.");
+      let d: LookupSummary;
+      try {
+        const res = await fetch(`/api/sessions/${sessionId}/summary`, { cache: "no-store" });
+        if (!res.ok) throw new Error(String(res.status));
+        d = (await res.json()) as LookupSummary;
+      } catch {
+        if (!stop) setErr("Could not load the results.");
         return;
       }
-      const d = (await res.json()) as LookupSummary;
+      if (stop) return;
       setData(d);
       // Clay answers after the dashboard opens: poll for up to 45 seconds.
       const still = pending.filter((p) => d.sources.find((s) => s.source === p)?.state === "none");
       if (still.length && tries++ < 9) {
         setWaiting(still);
-        setTimeout(load, 5000);
+        retry = setTimeout(load, 5000);
       } else {
         // Gave up waiting: show the source's real state instead of "Arriving…".
         setWaiting([]);
@@ -56,6 +60,7 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
     load();
     return () => {
       stop = true;
+      clearTimeout(retry);
     };
   }, [sessionId, pendingKey]);
 

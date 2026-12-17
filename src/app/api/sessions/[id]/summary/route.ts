@@ -1,6 +1,5 @@
-import { requireUser, json } from "@/lib/http";
+import { isUuid, json, requireUser } from "@/lib/http";
 
-const UUID = /^[0-9a-f-]{36}$/i;
 type Ctx = { params: Promise<{ id: string }> };
 
 export interface LookupSummary {
@@ -49,7 +48,7 @@ export interface LookupSummary {
 // Only explicit columns: raw provider payloads (which can include revenue) never leave the server.
 export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
-  if (!UUID.test(id)) return json({ error: "Bad session id." }, 400);
+  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
   const auth = await requireUser();
   if (auth.error) return auth.error;
   const db = auth.supabase;
@@ -94,6 +93,8 @@ export async function GET(_req: Request, { params }: Ctx) {
       ? db.from("lookups").select("resolved_person_id").eq("id", session.lookup_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
+
+  if (!company.data) return json({ error: "Company not found." }, 404);
 
   const personId = (lookup.data as { resolved_person_id: string | null } | null)?.resolved_person_id;
   const personRow = personId ? (await db.from("people").select("*").eq("id", personId).maybeSingle()).data : null;

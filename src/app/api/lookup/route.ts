@@ -35,6 +35,7 @@ export async function POST(req: Request) {
     headers[process.env.N8N_WEBHOOK_SECRET_HEADER || "x-techjays-secret"] = process.env.N8N_WEBHOOK_SECRET;
 
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`${base.replace(/\/$/, "")}/webhook/techjays-lookup`, {
       method: "POST",
@@ -48,6 +49,7 @@ export async function POST(req: Request) {
       signal: AbortSignal.timeout(110_000),
       cache: "no-store",
     });
+    text = await res.text();
   } catch {
     return json(
       {
@@ -60,7 +62,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const text = await res.text();
   let data: Record<string, unknown> | null = null;
   try {
     data = JSON.parse(text);

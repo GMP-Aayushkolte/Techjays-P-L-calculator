@@ -1,7 +1,6 @@
-import { requireUser, json } from "@/lib/http";
+import { isUuid, json, requireUser } from "@/lib/http";
 import { DEPARTMENTS } from "@/lib/fields";
 
-const UUID = /^[0-9a-f-]{36}$/i;
 type Ctx = { params: Promise<{ id: string }> };
 const DEPT_KEYS = new Set<string>([...DEPARTMENTS.map((d) => d.key), "dept_other"]);
 
@@ -31,7 +30,7 @@ export interface PeoplePage {
  */
 export async function GET(req: Request, { params }: Ctx) {
   const { id } = await params;
-  if (!UUID.test(id)) return json({ error: "Bad session id." }, 400);
+  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
   const auth = await requireUser();
   if (auth.error) return auth.error;
   const db = auth.supabase;
@@ -83,7 +82,7 @@ export async function GET(req: Request, { params }: Ctx) {
   const byDept: Record<string, number> = {};
   for (const p of all) byDept[p.dept] = (byDept[p.dept] ?? 0) + 1;
   const hits = all.filter(
-    (p) => (!dept || p.dept === dept) && (!q || p.name.toLowerCase().includes(q) || p.title.includes(q)),
+    (p) => (!dept || p.dept === dept) && (!q || p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)),
   );
   const body: PeoplePage = {
     total: all.length,
