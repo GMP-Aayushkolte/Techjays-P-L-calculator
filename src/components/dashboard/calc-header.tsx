@@ -33,7 +33,7 @@ export function CalcHeader({ api }: { api: SessionApi }) {
   const hq = [c.hq_city, c.hq_country].filter(Boolean).join(", ");
   return (
     <div>
-      <p className="section-label">ROI business case</p>
+      <p className="section-label">AI reimagination case</p>
       <h1 className="mt-1.5 font-heading text-3xl font-bold tracking-tight text-ink">{c.name}</h1>
       <p className="mt-1 text-sm text-ink-muted">
         {[c.industry, hq].filter(Boolean).join(" · ")}

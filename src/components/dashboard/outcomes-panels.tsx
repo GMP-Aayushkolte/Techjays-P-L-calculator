@@ -336,7 +336,7 @@ export type StaffTone = Record<string, Tone>;
 /** Step 1: every hours-saving area in one aligned table, still editable number by number. */
 function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: StaffTone; scenario: string }) {
   const e = useEdits();
-  const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
+  const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours").sort((a, b) => b.counted - a.counted);
   const scale = r.scenarioFactor || 1;
   const live = rows.filter((x) => x.basis !== "missing");
   const totalHours = live.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
@@ -403,7 +403,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
               return (
                 <tr
                   key={row.id}
-                  className="border-b border-line align-middle transition-colors last:border-0 hover:bg-bg/60"
+                  className="border-b border-line align-middle transition-colors last:border-0 even:bg-tile/45 hover:bg-bg/60"
                 >
                   <td className="py-2.5 pl-5 pr-3">
                     <div className="flex items-center gap-2.5">
@@ -534,8 +534,8 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
  */
 export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffTone: StaffTone; onOpen: () => void }) {
   const e = useEdits();
-  const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours");
   const costOf = (row: OutputRow) => costToday(row, r);
+  const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours").sort((a, b) => costOf(b) - costOf(a));
   const total = rows.reduce((a, x) => a + costOf(x), 0);
   const max = Math.max(1, ...rows.map(costOf));
   const counted = rows.filter((x) => x.basis !== "missing").length;
@@ -570,7 +570,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
             />
           );
           return (
-            <li key={row.id} className={cn(grid, "px-5 py-3 transition-colors hover:bg-bg/60")}>
+            <li key={row.id} className={cn(grid, "px-5 py-3 transition-colors even:bg-tile/45 hover:bg-bg/60")}>
               <div className="col-span-3 flex min-w-0 items-center gap-3 sm:col-span-1">
                 <span className="w-9 shrink-0 rounded bg-tile px-1.5 py-0.5 text-center text-[10px] font-bold text-ink-muted">
                   {row.id}

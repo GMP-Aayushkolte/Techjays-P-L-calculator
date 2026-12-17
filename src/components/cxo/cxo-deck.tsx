@@ -1,4 +1,5 @@
 import { Manrope } from "next/font/google";
+import Image from "next/image";
 import {
   BarChart3,
   Briefcase,
@@ -138,7 +139,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
       <section className="avoid-break grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center rounded-[28px] bg-white p-8 shadow-[0_10px_40px_rgb(60_70_160/0.08)] md:p-12">
           <p {...build(0)} className="animate-build text-sm font-semibold text-deck-blue">
-            Business case · Prepared for {company}
+            AI reimagination case · Prepared for {company}
           </p>
           {/* The story builds line by line: the cost today, what AI saves, then the time it gives back. */}
           <h1 className="mt-5 text-[2.1rem] font-bold leading-[1.12] tracking-[-0.02em] text-deck-ink md:text-[2.75rem]">
@@ -159,7 +160,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
           </p>
         </div>
         <div className="relative overflow-hidden rounded-[28px] bg-deck-purple p-6 md:p-8">
-          <Ring className="-right-16 -top-16 h-64 w-64" />
+          <GlassRing className="-right-20 -top-24 w-[300px] rotate-12 md:w-[340px]" />
           <div className="relative flex h-full flex-col justify-center gap-3">
             <CoverFact
               i={5}
@@ -229,7 +230,8 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
           />
         </div>
 
-        <h3 className="mt-10 text-xl font-bold text-deck-blue">What each area costs today, and what AI saves</h3>
+        <h3 className="mt-10 text-xl font-bold text-deck-blue">What you&apos;re spending at the moment</h3>
+        <p className="mt-1 text-sm text-deck-ink/70">Per area, a year: the cost of the work today and what AI saves.</p>
         <div className="mt-4 overflow-x-auto rounded-[22px] border border-deck-line bg-white">
           <table className="w-full min-w-[640px] text-sm tnum">
             <thead>
@@ -246,7 +248,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
               {areas.map(({ row, now }) => {
                 const Icon = AREA_ICON[row.id] ?? Sparkles;
                 return (
-                  <tr key={row.id} className="avoid-break border-b border-deck-line last:border-0">
+                  <tr key={row.id} className="avoid-break border-b border-deck-line last:border-0 even:bg-deck-sky/40">
                     <td className="py-2.5 pl-5 pr-3">
                       <span className="flex items-center gap-3">
                         <Icon className="h-5 w-5 shrink-0 text-deck-blue" strokeWidth={1.7} />
@@ -343,7 +345,7 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
           </div>
         </div>
         <div className="relative overflow-hidden bg-deck-purple p-6 md:rounded-tl-[44px] md:p-8">
-          <Ring className="-right-10 -top-20 h-72 w-72" />
+          <GlassRing className="-bottom-44 -right-32 w-[300px] -rotate-12 md:w-[340px]" />
           <div className="relative">
             <div
               className="mx-auto hidden max-w-[80%] items-center sm:grid print:grid"
@@ -438,19 +440,6 @@ function SlideTitle({ title, kicker }: { title: string; kicker?: string }) {
   );
 }
 
-/** The glass ring of the deck's cover, drawn in CSS. */
-function Ring({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "pointer-events-none absolute animate-[spin_48s_linear_infinite] rounded-full opacity-80 motion-reduce:animate-none print:animate-none [background:conic-gradient(from_200deg,#6872FF,#191A42,#6872FF,#E3A03C,#6872FF)] [mask:radial-gradient(closest-side,transparent_62%,#000_64%,#000_98%,transparent)]",
-        className,
-      )}
-    />
-  );
-}
-
 function CoverFact({
   icon: Icon,
   label,
@@ -509,5 +498,19 @@ function NextStep({ icon: Icon, title, children }: { icon: LucideIcon; title: st
       <strong className="mt-3 text-base font-bold leading-tight text-deck-ink">{title}</strong>
       <span className="mt-1.5 text-xs leading-snug text-deck-ink/70">{children}</span>
     </li>
+  );
+}
+
+/** The Techjays glass ring from the brand deck, half off the edge of a dark panel and behind its cards. */
+function GlassRing({ className }: { className?: string }) {
+  return (
+    <Image
+      src="/brand/techjays-glass-ring.webp"
+      alt=""
+      width={640}
+      height={633}
+      aria-hidden
+      className={cn("pointer-events-none absolute select-none opacity-95", className)}
+    />
   );
 }

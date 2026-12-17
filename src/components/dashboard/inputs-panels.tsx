@@ -78,7 +78,7 @@ export function CompanyBar({
         )}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
-        <Button variant="primary" size="sm" onClick={onCall}>
+        <Button variant="outline" size="sm" onClick={onCall}>
           <PencilLine className="h-4 w-4" /> Call inputs
         </Button>
         <Button variant="ghost" size="sm" onClick={onHistory} aria-label="Edit history">
@@ -87,9 +87,9 @@ export function CompanyBar({
         <Button variant="outline" size="sm" onClick={onSave} disabled={api.saving}>
           <Save className="h-4 w-4" /> Save
         </Button>
-        <button className="link-arrow text-sm" onClick={onShare} disabled={api.saving}>
-          CXO summary <ArrowRight className="h-4 w-4" />
-        </button>
+        <Button variant="cta" size="md" onClick={onShare} disabled={api.saving} className="text-[15px]">
+          Open CXO summary <ArrowRight className="h-4 w-4" />
+        </Button>
       </div>
     </section>
   );

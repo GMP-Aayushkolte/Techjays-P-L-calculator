@@ -61,9 +61,8 @@ interface Fields {
   email: string;
   linkedin: string;
   website: string;
-  name: string;
 }
-const EMPTY: Fields = { email: "", linkedin: "", website: "", name: "" };
+const EMPTY: Fields = { email: "", linkedin: "", website: "" };
 
 // Order is also the search priority: the most precise identifier wins.
 const FIELD_DEFS = [
@@ -91,14 +90,6 @@ const FIELD_DEFS = [
     hint: "Enter a website such as company.com.",
     valid: (v: string) => detectInput(v).kind === "domain",
   },
-  {
-    key: "name",
-    label: "Company name",
-    icon: Building2,
-    placeholder: "Company name",
-    hint: "",
-    valid: (v: string) => v.length > 1,
-  },
 ] as const;
 
 function pickPrimary(f: Fields): { key: keyof Fields; value: string } | null {
@@ -116,7 +107,7 @@ function fieldsFromQuery(q: string): Fields {
   if (k === "email") return { ...EMPTY, email: q };
   if (k === "linkedin_person" || k === "linkedin_company") return { ...EMPTY, linkedin: q };
   if (k === "domain") return { ...EMPTY, website: q };
-  return { ...EMPTY, name: q };
+  return EMPTY;
 }
 
 const TABS = [
@@ -207,7 +198,7 @@ export function SearchPanel({
             if (primary && !busy) lookup(primary.value);
           }}
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FIELD_DEFS.map((d) => {
               const v = fields[d.key].trim();
               const bad = v && !d.valid(v);
@@ -255,8 +246,7 @@ export function SearchPanel({
               </Button>
             )}
             <p className="text-xs text-ink-muted">
-              Several fields filled? The most precise one is used: work email, then LinkedIn, then website, then company
-              name.
+              Several fields filled? The most precise one is used: work email, then LinkedIn, then website.
             </p>
           </div>
         </form>

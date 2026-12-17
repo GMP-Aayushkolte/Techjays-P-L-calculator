@@ -7,6 +7,7 @@ import { CalcSteps, CostPerEmployeeStep, Legend } from "@/components/dashboard/o
 import { inputTone, type Tone } from "@/components/dashboard/tones";
 import { TechjaysLockup } from "@/components/brand/logos";
 import { PrintButton } from "@/components/cxo/print-button";
+import { DisclaimerBand } from "@/components/layout/disclaimer-band";
 import { CxoDeck, deckFont } from "@/components/cxo/cxo-deck";
 import { cn } from "@/lib/utils";
 
@@ -130,13 +131,13 @@ function Shell({ company, date, children }: { company: string; date: string; chi
       </header>
       <main className="mx-auto w-full max-w-[1240px] flex-1 space-y-6 px-5 py-6 md:px-8 md:py-8">{children}</main>
       <footer>
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-deck-ink/60 md:px-8">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-deck-ink/60 md:px-8">
           <span>Prepared by Techjays for {company} · Confidential</span>
-          <p className="max-w-2xl font-semibold text-deck-ink/70 md:text-right">
-            Disclaimer: These are estimates based on past projects. Final numbers will follow once the full scope is
-            defined.
-          </p>
+          <Link href="/privacy" className="no-print underline-offset-2 hover:underline">
+            Privacy notice
+          </Link>
         </div>
+        <DisclaimerBand />
       </footer>
     </div>
   );
