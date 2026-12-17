@@ -205,9 +205,14 @@ export function runCascade(root: HTMLElement | null) {
           { duration: 450, delay, easing: OUT, fill: "backwards" },
         );
       if (j === cells.length - 1 && cells.length === 4) {
-        (td as HTMLElement).animate(
-          [{ backgroundColor: "rgba(104,114,255,0.16)" }, { backgroundColor: "rgba(104,114,255,0)" }],
-          { duration: 650, delay: delay + 100, easing: "ease-in", fill: "backwards" },
+        // The result pill lights up briefly as its figure arrives, then settles to its resting tint.
+        td.querySelector("[data-saved-pill]")?.animate(
+          [
+            { boxShadow: "0 0 0 0 rgba(104,114,255,0)" },
+            { boxShadow: "0 0 0 2px rgba(104,114,255,0.35), 0 6px 18px rgba(104,114,255,0.22)", offset: 0.25 },
+            { boxShadow: "0 0 0 0 rgba(104,114,255,0)" },
+          ],
+          { duration: 900, delay: delay + 60, easing: "ease-out" },
         );
         const fig = td.querySelector("p > span") ?? td.querySelector("p");
         if (fig) countUp(fig, delay);

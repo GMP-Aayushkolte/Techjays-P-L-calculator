@@ -505,16 +505,23 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                         </Flash>
                       </td>
                       <td className="py-2.5 pl-3 pr-5 text-right">
-                        <p className="font-heading text-base font-bold tnum text-ink">
-                          <Flash value={k(row.counted)} className="px-1 -mx-1">
-                            {k(row.counted)}
-                          </Flash>
-                        </p>
-                        {/* Share of the biggest area: glides to its new length after every edit. */}
-                        <Bar value={row.counted / maxCounted} trackClassName="ml-auto mt-1 h-1 w-24" />
-                        {row.capFactor < 1 && (
-                          <p className="text-[11px] text-orange-600">capped from {k(row.savedPerYear)}</p>
-                        )}
+                        {/* The result sits in a soft indigo-to-amber pill, so the figure reads as the row's answer. */}
+                        <div
+                          data-saved-pill
+                          className="ml-auto w-fit min-w-[8.5rem] rounded-xl bg-[linear-gradient(100deg,rgb(104_114_255/0.05),rgb(104_114_255/0.14)_45%,rgb(227_160_60/0.14))] px-3 pb-2 pt-1.5"
+                        >
+                          <p className="font-heading text-base font-bold tnum text-ink">
+                            <Flash value={k(row.counted)} className="px-1 -mx-1">
+                              {k(row.counted)}
+                            </Flash>
+                            <span className="ml-1 font-sans text-[10px] font-medium text-ink-muted">/ yr</span>
+                          </p>
+                          {/* Share of the biggest area: glides to its new length after every edit. */}
+                          <Bar value={row.counted / maxCounted} trackClassName="mt-1 h-1 w-full" />
+                          {row.capFactor < 1 && (
+                            <p className="text-[11px] text-orange-600">capped from {k(row.savedPerYear)}</p>
+                          )}
+                        </div>
                       </td>
                     </>
                   )}
