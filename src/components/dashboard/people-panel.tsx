@@ -131,12 +131,12 @@ export function PeoplePanel({
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Search by name or job title</span>
+            <span className="sr-only">Search by name, job title or country</span>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search name or job title"
+              placeholder="Search name, job title or country"
               className="h-9 w-full rounded-btn border border-line bg-bg pl-8 pr-8 text-sm text-ink outline-none transition focus:border-accent/60 focus:ring-2 focus:ring-accent/20"
             />
             {q && (
@@ -215,6 +215,12 @@ export function PeoplePanel({
                     {p.title ? titleCase(p.title) : "No job title"}
                     <span className="mx-1">·</span>
                     {DEPT_LABEL[p.dept] ?? "Other"}
+                    {p.country && (
+                      <>
+                        <span className="mx-1">·</span>
+                        <span className="text-ink">{p.country}</span>
+                      </>
+                    )}
                   </p>
                 </div>
                 <span
@@ -305,6 +311,7 @@ function samplePage(q: string, dept: string, offset: number): PeoplePage {
       dept: d,
       url: i % 2 === 0 ? `https://www.linkedin.com/in/${f.toLowerCase()}-${l.toLowerCase()}-${i}` : null,
       src: ["a", "am", "m", "mc"][i % 4],
+      country: [null, "United States", "India", "United States", "Philippines", null, "Canada"][i % 7],
     };
   });
   const byDept: Record<string, number> = {};
@@ -312,7 +319,10 @@ function samplePage(q: string, dept: string, offset: number): PeoplePage {
   const hits = all.filter(
     (p) =>
       (!dept || p.dept === dept) &&
-      (!q || p.name.toLowerCase().includes(q.toLowerCase()) || p.title.includes(q.toLowerCase())),
+      (!q ||
+        p.name.toLowerCase().includes(q.toLowerCase()) ||
+        p.title.includes(q.toLowerCase()) ||
+        !!p.country?.toLowerCase().includes(q.toLowerCase())),
   );
   return {
     total: all.length,

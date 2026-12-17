@@ -13,6 +13,8 @@ export interface Person {
   url: string | null;
   /** Sources that listed this person: a = Apollo, m = MoltSets, c = Clay. */
   src: string;
+  /** Country the person works in, when a source gave one. */
+  country: string | null;
 }
 export interface PeoplePage {
   total: number;
@@ -77,6 +79,7 @@ export async function GET(req: Request, { params }: Ctx) {
       dept: typeof e[6] === "string" && DEPT_KEYS.has(e[6]) ? e[6] : "dept_other",
       url: link,
       src: typeof e[3] === "string" ? e[3] : "",
+      country: typeof e[7] === "string" && e[7].trim() ? e[7].trim().slice(0, 60) : null,
     });
   }
   // People with a LinkedIn profile and a full name first, then by name.
@@ -90,7 +93,12 @@ export async function GET(req: Request, { params }: Ctx) {
   const byDept: Record<string, number> = {};
   for (const p of all) byDept[p.dept] = (byDept[p.dept] ?? 0) + 1;
   const hits = all.filter(
-    (p) => (!dept || p.dept === dept) && (!q || p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)),
+    (p) =>
+      (!dept || p.dept === dept) &&
+      (!q ||
+        p.name.toLowerCase().includes(q) ||
+        p.title.toLowerCase().includes(q) ||
+        !!p.country?.toLowerCase().includes(q)),
   );
   const body: PeoplePage = {
     total: all.length,
