@@ -9,8 +9,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-accent text-on-accent font-semibold shadow-[0_6px_18px_rgb(0_0_0/0.18)] hover:-translate-y-px hover:bg-accent/90 hover:shadow-[0_10px_24px_rgb(0_0_0/0.22)] motion-reduce:hover:translate-y-0",
-        outline: "border border-line bg-card text-ink hover:-translate-y-px hover:border-accent/50 hover:text-accent-ink motion-reduce:hover:translate-y-0",
+        primary:
+          "bg-accent text-on-accent font-semibold shadow-[0_6px_18px_rgb(0_0_0/0.18)] hover:-translate-y-px hover:bg-accent/90 hover:shadow-[0_10px_24px_rgb(0_0_0/0.22)] motion-reduce:hover:translate-y-0",
+        outline:
+          "border border-line bg-card text-ink hover:-translate-y-px hover:border-accent/50 hover:text-accent-ink motion-reduce:hover:translate-y-0",
         ghost: "text-ink-muted hover:bg-line/60 hover:text-ink",
         // Quiet secondary action in the header.
         band: "border border-line bg-card/70 font-semibold text-ink hover:-translate-y-px hover:border-accent/50 hover:text-accent-ink motion-reduce:hover:translate-y-0",
@@ -26,8 +28,10 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, Var
   asChild?: boolean;
 }
 
-export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, asChild, ...props }, ref) => {
-  const Comp = asChild ? Slot : "button";
-  return <Comp ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
-});
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, asChild, ...props }, ref) => {
+    const Comp = asChild ? Slot : "button";
+    return <Comp ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  },
+);
 Button.displayName = "Button";

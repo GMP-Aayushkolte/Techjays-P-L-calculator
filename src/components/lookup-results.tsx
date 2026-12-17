@@ -11,7 +11,8 @@ import type { LookupSummary } from "@/app/api/sessions/[id]/summary/route";
 // Departments first in a fixed order, then everything else alphabetically.
 const ORDER = ["total_employees", "locations", "growth_6m_pct", "growth_12m_pct", "growth_24m_pct"];
 const sortFacts = (a: string, b: string) => {
-  const ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
+  const ia = ORDER.indexOf(a),
+    ib = ORDER.indexOf(b);
   if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
   return (FIELD_LABEL[a] ?? a).localeCompare(FIELD_LABEL[b] ?? b);
 };
@@ -79,11 +80,18 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
               {c.name.slice(0, 1).toUpperCase()}
             </span>
             <div className="min-w-0">
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent-ink">Company found</p>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent-ink">
+                Company found
+              </p>
               <h2 className="mt-1 truncate font-heading text-2xl font-bold md:text-3xl">{c.name}</h2>
               <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/75">
                 {c.domain && (
-                  <a href={`https://${c.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-white">
+                  <a
+                    href={`https://${c.domain}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 hover:text-white"
+                  >
                     <Globe className="h-4 w-4" /> {c.domain}
                   </a>
                 )}
@@ -98,14 +106,23 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
                   </span>
                 )}
                 {c.linkedin_url && (
-                  <a href={c.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-white">
+                  <a
+                    href={c.linkedin_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 hover:text-white"
+                  >
                     <Link2 className="h-4 w-4" /> LinkedIn
                   </a>
                 )}
               </div>
             </div>
           </div>
-          <Button asChild size="lg" className={cn("transition-transform active:scale-[0.98]", opening && "pointer-events-none opacity-90")}>
+          <Button
+            asChild
+            size="lg"
+            className={cn("transition-transform active:scale-[0.98]", opening && "pointer-events-none opacity-90")}
+          >
             <Link
               href={`/sessions/${data.session_id}${waiting.length ? `?pending=${waiting.join(",")}` : ""}`}
               onClick={() => setOpening(true)}
@@ -113,7 +130,8 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
             >
               {opening ? (
                 <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black" /> Opening…
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />{" "}
+                  Opening…
                 </>
               ) : (
                 <>
@@ -132,7 +150,12 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
             {data.person.title && <span className="text-white/75">{data.person.title}</span>}
             {data.person.email && <span className="text-white/75">{data.person.email}</span>}
             {data.person.linkedin_url && (
-              <a href={data.person.linkedin_url} target="_blank" rel="noreferrer" className="text-white/75 hover:text-white">
+              <a
+                href={data.person.linkedin_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-white/75 hover:text-white"
+              >
                 LinkedIn profile
               </a>
             )}
@@ -153,7 +176,11 @@ function CardHead({ title, note }: { title: string; note?: string }) {
   return (
     <div>
       <p className="font-heading text-lg font-bold text-ink">{title}</p>
-      {note && <p suppressHydrationWarning className="mt-0.5 text-xs text-ink-muted">{note}</p>}
+      {note && (
+        <p suppressHydrationWarning className="mt-0.5 text-xs text-ink-muted">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
@@ -182,7 +209,11 @@ function Tags({ items }: { items: string[] }) {
 /** The key figures, merged across sources: one best value per field. */
 function InfoCard({ data, waiting }: { data: LookupSummary; waiting: string[] }) {
   const facts = [...data.info].sort((a, b) => sortFacts(a.field_key, b.field_key));
-  const fetched = data.sources.map((s) => s.fetched_at).filter((t): t is string => !!t).sort().pop();
+  const fetched = data.sources
+    .map((s) => s.fetched_at)
+    .filter((t): t is string => !!t)
+    .sort()
+    .pop();
   return (
     <div className="card">
       <CardHead title="Info" note={fetched ? `Updated ${timeAgo(fetched)}` : undefined} />
@@ -267,7 +298,8 @@ function AboutProspect({ data }: { data: LookupSummary }) {
       <CardHead title="About the prospect" note={p?.full_name ?? undefined} />
       {!p ? (
         <p className="mt-4 text-sm text-ink-muted">
-          No contact for this lookup. Search with a work email or LinkedIn link to get the person as well as the company.
+          No contact for this lookup. Search with a work email or LinkedIn link to get the person as well as the
+          company.
         </p>
       ) : (
         <>
@@ -275,7 +307,9 @@ function AboutProspect({ data }: { data: LookupSummary }) {
           <dl className="mt-3 divide-y divide-line text-sm">
             {p.full_name && <Row label="Name">{p.full_name}</Row>}
             {p.title && <Row label="Title">{p.title}</Row>}
-            {p.seniority && <Row label="Seniority">{p.seniority.replace(/_/g, " ").replace(/^\w/, (m) => m.toUpperCase())}</Row>}
+            {p.seniority && (
+              <Row label="Seniority">{p.seniority.replace(/_/g, " ").replace(/^\w/, (m) => m.toUpperCase())}</Row>
+            )}
             {p.departments.length > 0 && (
               <Row label="Department">
                 {p.departments.map((d) => d.replace(/^master_/, "").replace(/_/g, " ")).join(", ")}

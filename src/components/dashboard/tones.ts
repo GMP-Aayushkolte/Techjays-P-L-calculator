@@ -10,4 +10,3 @@ export function inputTone(origin: string | null | undefined, value: number | nul
   if (origin === "manual") return "ae";
   return "assumption";
 }
-

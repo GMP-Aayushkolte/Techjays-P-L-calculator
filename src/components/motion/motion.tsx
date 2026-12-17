@@ -53,7 +53,15 @@ export function CountUp({ value, format }: { value: number | null; format: (v: n
 }
 
 /** A soft highlight behind a value each time it changes (never on first render). */
-export function Flash({ value, children, className }: { value: string | number; children: ReactNode; className?: string }) {
+export function Flash({
+  value,
+  children,
+  className,
+}: {
+  value: string | number;
+  children: ReactNode;
+  className?: string;
+}) {
   const prev = useRef(value);
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -121,10 +129,15 @@ export function StepProgress({ steps, every = 900 }: { steps: string[]; every?: 
       {steps.map((s, i) => {
         const state = i < done ? "done" : i === done ? "now" : "next";
         return (
-          <li key={s} className={`flex items-center gap-3 text-sm transition-colors duration-300 ${state === "next" ? "text-ink-muted/60" : "text-ink"}`}>
+          <li
+            key={s}
+            className={`flex items-center gap-3 text-sm transition-colors duration-300 ${state === "next" ? "text-ink-muted/60" : "text-ink"}`}
+          >
             <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
               {state === "done" ? (
-                <span className="animate-pop flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-on-accent">✓</span>
+                <span className="animate-pop flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-on-accent">
+                  ✓
+                </span>
               ) : state === "now" ? (
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" />
               ) : (

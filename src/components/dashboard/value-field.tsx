@@ -32,7 +32,11 @@ function badgeFor(input: SessionInput | undefined, draft: number | null | undefi
 /** Other sources' values for a field, for the conflict hover. */
 export function conflictsFor(field: string, facts: Fact[], chosen: number | null | undefined, chosenSource?: DbSource) {
   return facts.filter(
-    (f) => f.field_key === field && f.value_num != null && (f.source !== chosenSource || f.value_num !== chosen) && f.value_num !== chosen,
+    (f) =>
+      f.field_key === field &&
+      f.value_num != null &&
+      (f.source !== chosenSource || f.value_num !== chosen) &&
+      f.value_num !== chosen,
   );
 }
 
@@ -64,7 +68,7 @@ export function ValueField({
 }) {
   const input = api.data.inputs.find((i) => i.field_key === field);
   const draft = api.drafts[field];
-  const value = draft !== undefined ? draft : input?.value_num ?? null;
+  const value = draft !== undefined ? draft : (input?.value_num ?? null);
   const [text, setText] = useState(formatValue(value, unit));
   const [focused, setFocused] = useState(false);
   const [note, setNote] = useState(input?.note ?? "");
@@ -89,7 +93,12 @@ export function ValueField({
   const kind = badgeFor(input, draft);
   const empty = value == null;
   const best = api.data.best.find((b) => b.field_key === field);
-  const conflicts = conflictsFor(field, api.data.facts, value, kind === "manual" ? undefined : (input?.origin as DbSource));
+  const conflicts = conflictsFor(
+    field,
+    api.data.facts,
+    value,
+    kind === "manual" ? undefined : (input?.origin as DbSource),
+  );
   const isManual = kind === "manual";
   const hasSource = input?.source_value != null || best?.value_num != null;
 
@@ -97,12 +106,15 @@ export function ValueField({
     <div className="space-y-1">
       {isManual && hasSource && (
         <p>
-          Edited by AE. Source value: <strong className="tnum">{formatValue(input?.source_value ?? best?.value_num, unit)}</strong>
+          Edited by AE. Source value:{" "}
+          <strong className="tnum">{formatValue(input?.source_value ?? best?.value_num, unit)}</strong>
           {best && ` (${SOURCE_LABEL[best.source]})`}
         </p>
       )}
       {isManual && !hasSource && <p>Entered by the AE. No source had a value.</p>}
-      {!isManual && input?.source_fetched_at && <p suppressHydrationWarning>Fetched {new Date(input.source_fetched_at).toLocaleDateString()}</p>}
+      {!isManual && input?.source_fetched_at && (
+        <p suppressHydrationWarning>Fetched {new Date(input.source_fetched_at).toLocaleDateString()}</p>
+      )}
       {conflicts.length > 0 && (
         <p>
           Other sources:{" "}
@@ -124,16 +136,16 @@ export function ValueField({
       <div className="flex items-center gap-2">
         {label && <span className="flex-1 text-sm text-ink">{label}</span>}
         {!dense && (
-        <Tip content={hasHover ? hover : null}>
-          <span className="inline-flex min-w-[78px] items-center justify-end gap-1.5">
-            <SourceBadge kind={kind} />
-            {conflicts.length > 0 && !isManual && (
-              <span className="text-[11px] text-ink-muted tnum">
-                {SOURCE_LABEL[conflicts[0].source]}: {formatValue(conflicts[0].value_num, unit)}
-              </span>
-            )}
-          </span>
-        </Tip>
+          <Tip content={hasHover ? hover : null}>
+            <span className="inline-flex min-w-[78px] items-center justify-end gap-1.5">
+              <SourceBadge kind={kind} />
+              {conflicts.length > 0 && !isManual && (
+                <span className="text-[11px] text-ink-muted tnum">
+                  {SOURCE_LABEL[conflicts[0].source]}: {formatValue(conflicts[0].value_num, unit)}
+                </span>
+              )}
+            </span>
+          </Tip>
         )}
         <input
           ref={box}
@@ -143,7 +155,7 @@ export function ValueField({
           aria-describedby={invalid ? `${field}-error` : undefined}
           onAnimationEnd={(e) => e.currentTarget.classList.remove("animate-shake")}
           value={text}
-          placeholder={empty ? (dense ? "–" : placeholder ?? "Enter value") : undefined}
+          placeholder={empty ? (dense ? "–" : (placeholder ?? "Enter value")) : undefined}
           onFocus={(e) => {
             setFocused(true);
             setText(value == null ? "" : String(value));
@@ -166,12 +178,22 @@ export function ValueField({
             if (draft !== undefined) await api.commit(field, n);
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          title={dense ? (empty ? "Empty: enter a value" : isManual ? "Entered by the AE" : `From ${SOURCE_LABEL[input?.origin as DbSource] ?? "a source"}`) : undefined}
+          title={
+            dense
+              ? empty
+                ? "Empty: enter a value"
+                : isManual
+                  ? "Entered by the AE"
+                  : `From ${SOURCE_LABEL[input?.origin as DbSource] ?? "a source"}`
+              : undefined
+          }
           className={cn(
             "num rounded-btn border bg-card text-ink outline-none transition-[border-color,box-shadow,transform,background-color] duration-200 ease-brand hover:border-accent/60 focus:-translate-y-px focus:border-accent focus:shadow-[0_0_0_4px_rgb(var(--accent)/0.16),0_6px_16px_rgb(36_64_216/0.12)] motion-reduce:focus:translate-y-0",
             dense ? "h-7 w-20 px-2 text-sm font-semibold" : "h-9 w-28 px-2.5 text-sm",
             empty ? "border-dashed border-ink-muted/50 placeholder:text-ink-muted/70" : "border-line",
-            dense && !empty && (isManual ? "border-dashed border-accent text-accent-ink" : "border-accent/70 bg-tile text-accent-ink"),
+            dense &&
+              !empty &&
+              (isManual ? "border-dashed border-accent text-accent-ink" : "border-accent/70 bg-tile text-accent-ink"),
             invalid && "border-bad bg-bad/5 focus:border-bad focus:shadow-[0_0_0_4px_rgb(var(--bad)/0.15)]",
           )}
         />
@@ -190,7 +212,12 @@ export function ValueField({
           )}
           {isManual && hasSource && (
             <Tip content="Reset to source">
-              <button type="button" onClick={() => api.reset(field)} className="rounded p-1 text-ink-muted hover:bg-bg hover:text-ink" aria-label="Reset to source">
+              <button
+                type="button"
+                onClick={() => api.reset(field)}
+                className="rounded p-1 text-ink-muted hover:bg-bg hover:text-ink"
+                aria-label="Reset to source"
+              >
                 <RotateCcw className="h-4 w-4" />
               </button>
             </Tip>

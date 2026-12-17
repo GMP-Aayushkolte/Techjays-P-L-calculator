@@ -51,8 +51,10 @@ export default {
       },
       transitionTimingFunction: { brand: "cubic-bezier(0.22, 1, 0.36, 1)" },
       backgroundImage: {
-        "deck-page": "radial-gradient(1200px 600px at 100% 0%, #EEF0FF 0%, transparent 60%), radial-gradient(900px 600px at 0% 100%, #F7EEFF 0%, transparent 60%), linear-gradient(#FAFBFF, #FAFBFF)",
-        "deck-slide": "radial-gradient(800px 400px at 100% 0%, #EFF1FF 0%, transparent 70%), radial-gradient(700px 400px at 0% 100%, #FBF1FF 0%, transparent 70%), linear-gradient(#FFFFFF, #FFFFFF)",
+        "deck-page":
+          "radial-gradient(1200px 600px at 100% 0%, #EEF0FF 0%, transparent 60%), radial-gradient(900px 600px at 0% 100%, #F7EEFF 0%, transparent 60%), linear-gradient(#FAFBFF, #FAFBFF)",
+        "deck-slide":
+          "radial-gradient(800px 400px at 100% 0%, #EFF1FF 0%, transparent 70%), radial-gradient(700px 400px at 0% 100%, #FBF1FF 0%, transparent 70%), linear-gradient(#FFFFFF, #FFFFFF)",
         "deck-purple": "linear-gradient(160deg, #23245A 0%, #191A42 100%)",
       },
     },

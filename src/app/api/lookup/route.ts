@@ -10,10 +10,17 @@ export async function POST(req: Request) {
   if (auth.error) return auth.error;
   const { supabase, user } = auth;
 
-  const body = (await req.json().catch(() => ({}))) as { input?: string; choose_domain?: string; force_refresh?: boolean };
-  const input = String(body.input ?? "").trim().slice(0, 500);
+  const body = (await req.json().catch(() => ({}))) as {
+    input?: string;
+    choose_domain?: string;
+    force_refresh?: boolean;
+  };
+  const input = String(body.input ?? "")
+    .trim()
+    .slice(0, 500);
   const chooseDomain = body.choose_domain ? String(body.choose_domain).trim().slice(0, 253) : undefined;
-  if (!input && !chooseDomain) return json({ status: "error", message: "Enter a work email, LinkedIn URL, website or company name." }, 400);
+  if (!input && !chooseDomain)
+    return json({ status: "error", message: "Enter a work email, LinkedIn URL, website or company name." }, 400);
 
   const detected = detectInput(chooseDomain ?? input);
   if (!chooseDomain && detected.kind === "unknown") {
@@ -24,20 +31,31 @@ export async function POST(req: Request) {
   if (!base) return json({ status: "error", message: "N8N_URL is not set on the server." }, 500);
 
   const headers: Record<string, string> = { "content-type": "application/json" };
-  if (process.env.N8N_WEBHOOK_SECRET) headers[process.env.N8N_WEBHOOK_SECRET_HEADER || "x-techjays-secret"] = process.env.N8N_WEBHOOK_SECRET;
+  if (process.env.N8N_WEBHOOK_SECRET)
+    headers[process.env.N8N_WEBHOOK_SECRET_HEADER || "x-techjays-secret"] = process.env.N8N_WEBHOOK_SECRET;
 
   let res: Response;
   try {
     res = await fetch(`${base.replace(/\/$/, "")}/webhook/techjays-lookup`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ input: input || chooseDomain, user_id: user.id, choose_domain: chooseDomain, force_refresh: !!body.force_refresh }),
+      body: JSON.stringify({
+        input: input || chooseDomain,
+        user_id: user.id,
+        choose_domain: chooseDomain,
+        force_refresh: !!body.force_refresh,
+      }),
       signal: AbortSignal.timeout(110_000),
       cache: "no-store",
     });
   } catch {
     return json(
-      { status: "error", kind: "unreachable", message: "The enrichment service did not answer. Try again in a minute.", cached: await cachedSession(supabase, detected.domain) },
+      {
+        status: "error",
+        kind: "unreachable",
+        message: "The enrichment service did not answer. Try again in a minute.",
+        cached: await cachedSession(supabase, detected.domain),
+      },
       502,
     );
   }
@@ -70,7 +88,8 @@ export async function POST(req: Request) {
       502,
     );
   }
-  const limited = res.status === 429 || res.status === 402 || /rate.?limit|too many requests|credit|quota|429/.test(lower);
+  const limited =
+    res.status === 429 || res.status === 402 || /rate.?limit|too many requests|credit|quota|429/.test(lower);
   return json(
     {
       status: "error",

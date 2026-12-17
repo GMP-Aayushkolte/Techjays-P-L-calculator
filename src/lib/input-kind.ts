@@ -3,12 +3,27 @@
 type InputKind = "email" | "linkedin_person" | "linkedin_company" | "domain" | "company_name" | "unknown";
 
 const FREE_EMAIL_DOMAINS = [
-  "gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
-  "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "rediffmail.com",
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "icloud.com",
+  "me.com",
+  "aol.com",
+  "proton.me",
+  "protonmail.com",
+  "rediffmail.com",
 ];
 
 export const cleanDomain = (s: string) =>
-  s.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0];
+  s
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .split(/[/?#]/)[0];
 
 export function detectInput(raw: string): { kind: InputKind; domain: string | null; freeEmail: boolean } {
   const v = raw.trim();
@@ -18,8 +33,8 @@ export function detectInput(raw: string): { kind: InputKind; domain: string | nu
   }
   if (/linkedin\.com\/in\//i.test(v)) return { kind: "linkedin_person", domain: null, freeEmail: false };
   if (/linkedin\.com\/company\//i.test(v)) return { kind: "linkedin_company", domain: null, freeEmail: false };
-  if (/^[^\s]+\.[a-z]{2,}(\/.*)?$/i.test(v.replace(/^https?:\/\//i, ""))) return { kind: "domain", domain: cleanDomain(v), freeEmail: false };
+  if (/^[^\s]+\.[a-z]{2,}(\/.*)?$/i.test(v.replace(/^https?:\/\//i, "")))
+    return { kind: "domain", domain: cleanDomain(v), freeEmail: false };
   if (v.length > 1) return { kind: "company_name", domain: null, freeEmail: false };
   return { kind: "unknown", domain: null, freeEmail: false };
 }
-

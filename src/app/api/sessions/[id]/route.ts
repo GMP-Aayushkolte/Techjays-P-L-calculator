@@ -36,9 +36,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
     if (body.action === "edit") {
       const value = body.value === null || body.value === "" ? null : Number(body.value);
-      if (value !== null && (!Number.isFinite(value) || value < 0)) return json({ error: "Enter a number of 0 or more." }, 400);
+      if (value !== null && (!Number.isFinite(value) || value < 0))
+        return json({ error: "Enter a number of 0 or more." }, 400);
       const note = body.note ? String(body.note).slice(0, 500) : null;
-      const { error } = await supabase.rpc("edit_input", { p_session: id, p_field: field, p_value: value, p_user: user.id, p_note: note });
+      const { error } = await supabase.rpc("edit_input", {
+        p_session: id,
+        p_field: field,
+        p_value: value,
+        p_user: user.id,
+        p_note: note,
+      });
       if (error) return json({ error: error.message }, 400);
     } else {
       const { error } = await supabase.rpc("reset_input", { p_session: id, p_field: field, p_user: user.id });
@@ -56,12 +63,14 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
     if (body.project_name !== undefined) patch.project_name = String(body.project_name).trim().slice(0, 120) || null;
     if (body.areas !== undefined) {
-      if (!Array.isArray(body.areas) || body.areas.some((a) => !USE_CASES.some((u) => u.id === a))) return json({ error: "Unknown area." }, 400);
+      if (!Array.isArray(body.areas) || body.areas.some((a) => !USE_CASES.some((u) => u.id === a)))
+        return json({ error: "Unknown area." }, 400);
       patch.areas = body.areas;
     }
     if (body.overrides !== undefined) {
       const clean = cleanOverrides(body.overrides);
-      if (Object.keys(clean).length !== Object.keys((body.overrides as object) ?? {}).length) return json({ error: "Enter a number of 0 or more." }, 400);
+      if (Object.keys(clean).length !== Object.keys((body.overrides as object) ?? {}).length)
+        return json({ error: "Enter a number of 0 or more." }, 400);
       patch.overrides = clean;
     }
     if (body.price !== undefined) {
@@ -71,7 +80,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
     const { error } = await supabase.from("calculator_sessions").update(patch).eq("id", id);
     if (error && /project_name|areas|overrides/.test(error.message)) {
-      return json({ error: "This change can't be saved yet: run supabase/calculator-v2.sql in the Supabase SQL editor once." }, 400);
+      return json(
+        { error: "This change can't be saved yet: run supabase/calculator-v2.sql in the Supabase SQL editor once." },
+        400,
+      );
     }
     if (error) return json({ error: error.message }, 400);
   } else {

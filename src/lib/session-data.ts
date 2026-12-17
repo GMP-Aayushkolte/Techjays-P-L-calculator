@@ -104,7 +104,9 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
   for (const extra of [", project_name, areas, overrides", ", project_name, areas", ""]) {
     const res = await supabase.from("calculator_sessions").select(`${cols}${extra}`).eq("id", id).maybeSingle();
     if (res.error) continue;
-    session = res.data ? { project_name: null, areas: null, overrides: {}, ...(res.data as unknown as Record<string, unknown>) } : null;
+    session = res.data
+      ? { project_name: null, areas: null, overrides: {}, ...(res.data as unknown as Record<string, unknown>) }
+      : null;
     break;
   }
   if (!session) return null;
@@ -126,17 +128,25 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
       .select("field_key, value_num, source, fetched_at")
       .eq("company_id", companyId)
       .eq("is_current", true),
-    supabase.from("v_company_best_facts").select("field_key, value_num, source, fetched_at").eq("company_id", companyId),
+    supabase
+      .from("v_company_best_facts")
+      .select("field_key, value_num, source, fetched_at")
+      .eq("company_id", companyId),
     supabase
       .from("source_snapshots")
       .select("source, state, fetched_at, expires_at")
       .eq("company_id", companyId)
       .order("fetched_at", { ascending: false })
       .limit(30),
-    supabase.from("calculator_settings").select("key, value, unit, source_note, is_assumption, updated_at").order("key"),
+    supabase
+      .from("calculator_settings")
+      .select("key, value, unit, source_note, is_assumption, updated_at")
+      .order("key"),
     supabase
       .from("input_edits")
-      .select("id, field_key, old_value, new_value, old_origin, note, edited_at, editor:app_users!input_edits_edited_by_fkey(full_name, email)")
+      .select(
+        "id, field_key, old_value, new_value, old_origin, note, edited_at, editor:app_users!input_edits_edited_by_fkey(full_name, email)",
+      )
       .eq("session_id", id)
       .order("edited_at", { ascending: false })
       .limit(200),
@@ -157,7 +167,11 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
   return {
     session: { ...(session as unknown as SessionRow), price_usd: num(session.price_usd) },
     company: company.data as CompanyRow,
-    inputs: (inputs.data ?? []).map((r) => ({ ...r, value_num: num(r.value_num), source_value: num(r.source_value) })) as SessionInput[],
+    inputs: (inputs.data ?? []).map((r) => ({
+      ...r,
+      value_num: num(r.value_num),
+      source_value: num(r.source_value),
+    })) as SessionInput[],
     facts: (facts.data ?? []).map((r) => ({ ...r, value_num: num(r.value_num) })) as Fact[],
     best: (best.data ?? []).map((r) => ({ ...r, value_num: num(r.value_num) })) as Fact[],
     sources,
@@ -166,7 +180,7 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
       ...r,
       old_value: num(r.old_value),
       new_value: num(r.new_value),
-      editor: Array.isArray(r.editor) ? r.editor[0] ?? null : r.editor,
+      editor: Array.isArray(r.editor) ? (r.editor[0] ?? null) : r.editor,
     })) as EditRow[],
     lookupCreatedAt,
   };
@@ -179,7 +193,11 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
  * Returns true when anything was filled.
  */
 export async function fillFromSources(supabase: SupabaseClient, sessionId: string, userId: string): Promise<boolean> {
-  const { data: session } = await supabase.from("calculator_sessions").select("company_id").eq("id", sessionId).maybeSingle();
+  const { data: session } = await supabase
+    .from("calculator_sessions")
+    .select("company_id")
+    .eq("id", sessionId)
+    .maybeSingle();
   if (!session) return false;
   const [inputs, best] = await Promise.all([
     supabase.from("v_session_inputs").select("field_key, value_num, origin").eq("session_id", sessionId),
@@ -194,7 +212,9 @@ export async function fillFromSources(supabase: SupabaseClient, sessionId: strin
       return !r || r.value_num == null;
     });
   if (!missing.length) return false;
-  await Promise.all(missing.map((k) => supabase.rpc("reset_input", { p_session: sessionId, p_field: k, p_user: userId })));
+  await Promise.all(
+    missing.map((k) => supabase.rpc("reset_input", { p_session: sessionId, p_field: k, p_user: userId })),
+  );
   return true;
 }
 

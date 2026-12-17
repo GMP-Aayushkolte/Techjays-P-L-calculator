@@ -67,10 +67,38 @@ const EMPTY: Fields = { email: "", linkedin: "", website: "", name: "" };
 
 // Order is also the search priority: the most precise identifier wins.
 const FIELD_DEFS = [
-  { key: "email", label: "Work email", icon: Mail, placeholder: "name@company.com", hint: "Enter a full email address.", valid: (v: string) => detectInput(v).kind === "email" },
-  { key: "linkedin", label: "LinkedIn URL", icon: Link2, placeholder: "linkedin.com/in/… or linkedin.com/company/…", hint: "Paste a LinkedIn profile or company page link.", valid: (v: string) => /linkedin\.com\/(in|company)\//i.test(v) },
-  { key: "website", label: "Company website", icon: Globe, placeholder: "company.com", hint: "Enter a website such as company.com.", valid: (v: string) => detectInput(v).kind === "domain" },
-  { key: "name", label: "Company name", icon: Building2, placeholder: "Company name", hint: "", valid: (v: string) => v.length > 1 },
+  {
+    key: "email",
+    label: "Work email",
+    icon: Mail,
+    placeholder: "name@company.com",
+    hint: "Enter a full email address.",
+    valid: (v: string) => detectInput(v).kind === "email",
+  },
+  {
+    key: "linkedin",
+    label: "LinkedIn URL",
+    icon: Link2,
+    placeholder: "linkedin.com/in/… or linkedin.com/company/…",
+    hint: "Paste a LinkedIn profile or company page link.",
+    valid: (v: string) => /linkedin\.com\/(in|company)\//i.test(v),
+  },
+  {
+    key: "website",
+    label: "Company website",
+    icon: Globe,
+    placeholder: "company.com",
+    hint: "Enter a website such as company.com.",
+    valid: (v: string) => detectInput(v).kind === "domain",
+  },
+  {
+    key: "name",
+    label: "Company name",
+    icon: Building2,
+    placeholder: "Company name",
+    hint: "",
+    valid: (v: string) => v.length > 1,
+  },
 ] as const;
 
 function pickPrimary(f: Fields): { key: keyof Fields; value: string } | null {
@@ -145,20 +173,32 @@ export function SearchPanel({
   const f = filter.trim().toLowerCase();
   const active = TABS.find((t) => t.key === tab)!;
   const shown = group(
-    recent.filter((r) => active.match(r) && (!f || [r.raw_input, r.company?.name, r.company?.domain].some((v) => v?.toLowerCase().includes(f)))),
+    recent.filter(
+      (r) =>
+        active.match(r) &&
+        (!f || [r.raw_input, r.company?.name, r.company?.domain].some((v) => v?.toLowerCase().includes(f))),
+    ),
   );
   // 30 a page: a fixed-length list with page buttons instead of one long scroll.
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
   const at = Math.min(page, pages - 1);
   const pageRows = shown.slice(at * PER_PAGE, at * PER_PAGE + PER_PAGE);
-  const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) => setFields((x) => ({ ...x, [k]: e.target.value }));
+  const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setFields((x) => ({ ...x, [k]: e.target.value }));
 
   return (
     <div className="space-y-6">
       <section className="card animate-rise">
         <p className="section-label">Prospect lookup</p>
-        <h1 style={{ animationDelay: "80ms" }} className="animate-rise mt-2 font-heading text-3xl font-bold tracking-tight text-ink md:text-4xl">Who are you talking to?</h1>
-        <p style={{ animationDelay: "140ms" }} className="animate-rise mt-2 text-sm text-ink-muted">Fill in any one field. We find the rest, and the results appear below.</p>
+        <h1
+          style={{ animationDelay: "80ms" }}
+          className="animate-rise mt-2 font-heading text-3xl font-bold tracking-tight text-ink md:text-4xl"
+        >
+          Who are you talking to?
+        </h1>
+        <p style={{ animationDelay: "140ms" }} className="animate-rise mt-2 text-sm text-ink-muted">
+          Fill in any one field. We find the rest, and the results appear below.
+        </p>
         <form
           style={{ animationDelay: "200ms" }}
           className="animate-rise mt-5"
@@ -176,7 +216,9 @@ export function SearchPanel({
                   <span className="flex items-center gap-2 text-sm font-semibold text-ink">
                     <d.icon className="h-4 w-4 text-ink-muted" /> {d.label}
                     {primary?.key === d.key && (
-                      <span className="rounded-full bg-accent/20 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-accent-ink">Used for search</span>
+                      <span className="rounded-full bg-accent/20 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-accent-ink">
+                        Used for search
+                      </span>
                     )}
                   </span>
                   <input
@@ -200,32 +242,59 @@ export function SearchPanel({
               <Search className="h-4 w-4" /> {busy ? "Searching…" : "Search"}
             </Button>
             {Object.values(fields).some((v) => v.trim()) && (
-              <Button type="button" variant="ghost" onClick={() => { setFields(EMPTY); setResult(null); }} disabled={busy}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setFields(EMPTY);
+                  setResult(null);
+                }}
+                disabled={busy}
+              >
                 Clear
               </Button>
             )}
             <p className="text-xs text-ink-muted">
-              Several fields filled? The most precise one is used: work email, then LinkedIn, then website, then company name.
+              Several fields filled? The most precise one is used: work email, then LinkedIn, then website, then company
+              name.
             </p>
           </div>
         </form>
       </section>
 
       {/* Working → results → next step hand over with a short cross-fade and slide. */}
-      <ViewSwap id={busy ? "busy" : result ? `${result.status}-${"session_id" in result ? result.session_id : ""}` : "idle"}>
+      <ViewSwap
+        id={busy ? "busy" : result ? `${result.status}-${"session_id" in result ? result.session_id : ""}` : "idle"}
+      >
         {busy && <LookupProgress />}
-        {!busy && result?.status === "done" && <LookupResults sessionId={result.session_id} pending={result.pending_sources ?? []} />}
-        {!busy && result && result.status !== "done" && <ResultView result={result} lastInput={lastInput} onChoose={(d) => lookup(lastInput, d)} />}
+        {!busy && result?.status === "done" && (
+          <LookupResults sessionId={result.session_id} pending={result.pending_sources ?? []} />
+        )}
+        {!busy && result && result.status !== "done" && (
+          <ResultView result={result} lastInput={lastInput} onChoose={(d) => lookup(lastInput, d)} />
+        )}
       </ViewSwap>
 
       {tiles}
 
-      <section id="recent-lookups" style={{ animationDelay: "650ms" }} className="card animate-rise scroll-mt-24 p-0 md:p-0">
+      <section
+        id="recent-lookups"
+        style={{ animationDelay: "650ms" }}
+        className="card animate-rise scroll-mt-24 p-0 md:p-0"
+      >
         <div className="space-y-4 p-5 md:p-6">
           <p className="section-label">Recent lookups</p>
           <div className="flex flex-wrap gap-2">
             {TABS.map((t) => (
-              <button key={t.key} onClick={() => { setTab(t.key); setPage(0); }} className={cn("pill", tab === t.key && "pill-active")} aria-pressed={tab === t.key}>
+              <button
+                key={t.key}
+                onClick={() => {
+                  setTab(t.key);
+                  setPage(0);
+                }}
+                className={cn("pill", tab === t.key && "pill-active")}
+                aria-pressed={tab === t.key}
+              >
                 {t.label} <span className="tnum opacity-70">{group(recent.filter(t.match)).length}</span>
               </button>
             ))}
@@ -242,7 +311,9 @@ export function SearchPanel({
         </div>
         {shown.length === 0 ? (
           <p className="border-t border-line p-6 text-sm text-ink-muted">
-            {recent.length === 0 ? "No lookups yet. Search for a prospect to get started." : "Nothing matches this view."}
+            {recent.length === 0
+              ? "No lookups yet. Search for a prospect to get started."
+              : "Nothing matches this view."}
           </p>
         ) : (
           <>
@@ -251,10 +322,15 @@ export function SearchPanel({
                 <RecentRow key={r.id} r={r} count={count} onPick={(c) => lookup(r.raw_input, c.domain)} />
               ))}
             </ul>
-            <Pager page={at} pages={pages} total={shown.length} onPage={(n) => {
-              setPage(n);
-              document.getElementById("recent-lookups")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }} />
+            <Pager
+              page={at}
+              pages={pages}
+              total={shown.length}
+              onPage={(n) => {
+                setPage(n);
+                document.getElementById("recent-lookups")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            />
           </>
         )}
       </section>
@@ -282,9 +358,10 @@ function inputKey(raw: string) {
 function group(list: RecentLookup[]): { r: RecentLookup; count: number }[] {
   const out = new Map<string, { r: RecentLookup; count: number }>();
   for (const r of list) {
-    const key = r.resolved_company_id && (r.status === "done" || r.status === "partial")
-      ? `c:${r.resolved_company_id}`
-      : `i:${r.status}:${inputKey(r.raw_input)}`;
+    const key =
+      r.resolved_company_id && (r.status === "done" || r.status === "partial")
+        ? `c:${r.resolved_company_id}`
+        : `i:${r.status}:${inputKey(r.raw_input)}`;
     const g = out.get(key);
     if (g) g.count++;
     else out.set(key, { r, count: 1 });
@@ -293,19 +370,40 @@ function group(list: RecentLookup[]): { r: RecentLookup; count: number }[] {
 }
 
 /** "1–30 of 84" with Previous / page numbers / Next; page numbers collapse around the current page. */
-function Pager({ page, pages, total, onPage }: { page: number; pages: number; total: number; onPage: (n: number) => void }) {
+function Pager({
+  page,
+  pages,
+  total,
+  onPage,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  onPage: (n: number) => void;
+}) {
   if (total <= PER_PAGE) return null;
   const from = page * PER_PAGE + 1;
   const to = Math.min(total, from + PER_PAGE - 1);
-  const nums = Array.from({ length: pages }, (_, i) => i).filter((i) => i === 0 || i === pages - 1 || Math.abs(i - page) <= 1);
-  const btn = "inline-flex h-8 min-w-8 items-center justify-center rounded-btn border px-2.5 text-xs font-semibold transition disabled:pointer-events-none disabled:opacity-40";
+  const nums = Array.from({ length: pages }, (_, i) => i).filter(
+    (i) => i === 0 || i === pages - 1 || Math.abs(i - page) <= 1,
+  );
+  const btn =
+    "inline-flex h-8 min-w-8 items-center justify-center rounded-btn border px-2.5 text-xs font-semibold transition disabled:pointer-events-none disabled:opacity-40";
   return (
-    <nav aria-label="Recent lookups pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 md:px-6">
+    <nav
+      aria-label="Recent lookups pages"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 md:px-6"
+    >
       <p className="text-xs text-ink-muted tnum">
         {from}–{to} of {total}
       </p>
       <div className="flex items-center gap-1">
-        <button type="button" className={cn(btn, "border-line bg-card text-ink hover:border-accent/50")} disabled={page === 0} onClick={() => onPage(page - 1)}>
+        <button
+          type="button"
+          className={cn(btn, "border-line bg-card text-ink hover:border-accent/50")}
+          disabled={page === 0}
+          onClick={() => onPage(page - 1)}
+        >
           Previous
         </button>
         {nums.map((n, i) => (
@@ -314,14 +412,24 @@ function Pager({ page, pages, total, onPage }: { page: number; pages: number; to
             <button
               type="button"
               aria-current={n === page ? "page" : undefined}
-              className={cn(btn, n === page ? "border-accent bg-accent text-on-accent" : "border-line bg-card text-ink hover:border-accent/50")}
+              className={cn(
+                btn,
+                n === page
+                  ? "border-accent bg-accent text-on-accent"
+                  : "border-line bg-card text-ink hover:border-accent/50",
+              )}
               onClick={() => onPage(n)}
             >
               {n + 1}
             </button>
           </span>
         ))}
-        <button type="button" className={cn(btn, "border-line bg-card text-ink hover:border-accent/50")} disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>
+        <button
+          type="button"
+          className={cn(btn, "border-line bg-card text-ink hover:border-accent/50")}
+          disabled={page >= pages - 1}
+          onClick={() => onPage(page + 1)}
+        >
           Next
         </button>
       </div>
@@ -340,13 +448,26 @@ function LookupProgress() {
       <WorkingBar />
       <StepProgress
         every={2500}
-        steps={["Finding the company", "Pulling headcount and departments", "Checking growth and locations", "Preparing the calculator"]}
+        steps={[
+          "Finding the company",
+          "Pulling headcount and departments",
+          "Checking growth and locations",
+          "Preparing the calculator",
+        ]}
       />
     </div>
   );
 }
 
-function ResultView({ result, lastInput, onChoose }: { result: LookupResponse; lastInput: string; onChoose: (domain: string) => void }) {
+function ResultView({
+  result,
+  lastInput,
+  onChoose,
+}: {
+  result: LookupResponse;
+  lastInput: string;
+  onChoose: (domain: string) => void;
+}) {
   if (result.status === "needs_choice") {
     return (
       <section>
@@ -361,7 +482,9 @@ function ResultView({ result, lastInput, onChoose }: { result: LookupResponse; l
         <div className="flex gap-3">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" />
           <div className="flex-1">
-            <p className="font-medium text-ink">{result.free_email ? "That's a personal email address." : "No company found."}</p>
+            <p className="font-medium text-ink">
+              {result.free_email ? "That's a personal email address." : "No company found."}
+            </p>
             <p className="mt-1 text-sm text-ink-muted">
               {result.free_email
                 ? "Gmail, Outlook and similar addresses don't tell us the employer. Enter the company's website instead."
@@ -458,8 +581,19 @@ function ManualEntry({ defaultName, lookupId }: { defaultName: string; lookupId?
         }
       }}
     >
-      <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Company name" className="h-10 rounded-btn border border-line bg-card px-3 text-sm outline-none focus:border-accent" />
-      <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Website (optional)" className="h-10 rounded-btn border border-line bg-card px-3 text-sm outline-none focus:border-accent" />
+      <input
+        required
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Company name"
+        className="h-10 rounded-btn border border-line bg-card px-3 text-sm outline-none focus:border-accent"
+      />
+      <input
+        value={domain}
+        onChange={(e) => setDomain(e.target.value)}
+        placeholder="Website (optional)"
+        className="h-10 rounded-btn border border-line bg-card px-3 text-sm outline-none focus:border-accent"
+      />
       <Button type="submit" disabled={busy}>
         Enter numbers by hand
       </Button>
@@ -485,11 +619,19 @@ function RecentRow({ r, count = 1, onPick }: { r: RecentLookup; count?: number; 
         </p>
       </div>
       {count > 1 && (
-        <span className="shrink-0 rounded-full bg-tile px-2.5 py-1 text-[11px] font-semibold tnum text-ink-muted" title={`Looked up ${count} times; the row opens the latest`}>
+        <span
+          className="shrink-0 rounded-full bg-tile px-2.5 py-1 text-[11px] font-semibold tnum text-ink-muted"
+          title={`Looked up ${count} times; the row opens the latest`}
+        >
           {count} lookups
         </span>
       )}
-      <span className={cn("rounded-full px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.1em]", STATUS_STYLE[r.status] ?? STATUS_STYLE.pending)}>
+      <span
+        className={cn(
+          "rounded-full px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.1em]",
+          STATUS_STYLE[r.status] ?? STATUS_STYLE.pending,
+        )}
+      >
         {STATUS_LABEL[r.status] ?? r.status}
       </span>
     </div>
@@ -512,7 +654,10 @@ function RecentRow({ r, count = 1, onPick }: { r: RecentLookup; count?: number; 
         </button>
         {open && (
           <div className="border-t border-line bg-bg p-4">
-            <CandidateGrid candidates={r.candidates} onChoose={(d) => onPick(r.candidates!.find((c) => c.domain === d)!)} />
+            <CandidateGrid
+              candidates={r.candidates}
+              onChoose={(d) => onPick(r.candidates!.find((c) => c.domain === d)!)}
+            />
           </div>
         )}
       </li>

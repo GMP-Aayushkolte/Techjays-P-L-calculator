@@ -35,7 +35,11 @@ import { Bar, Reveal } from "@/components/motion/reveal";
 import { cn, fmt } from "@/lib/utils";
 
 // Body copy in the brand's Satoshi substitute (Manrope); headings keep the page's Outfit (see .deck in globals.css).
-export const deckFont = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-deck" });
+export const deckFont = Manrope({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-deck",
+});
 
 // ---------- Formatting ---------------------------------------------------------
 
@@ -133,16 +137,25 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
       {/* Slide 1, the cover: what the work costs today, what AI saves, and the time it gives back */}
       <section className="avoid-break grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center rounded-[28px] bg-white p-8 shadow-[0_10px_40px_rgb(60_70_160/0.08)] md:p-12">
-          <p {...build(0)} className="animate-build text-sm font-semibold text-deck-blue">Business case · Prepared for {company}</p>
+          <p {...build(0)} className="animate-build text-sm font-semibold text-deck-blue">
+            Business case · Prepared for {company}
+          </p>
           {/* The story builds line by line: the cost today, what AI saves, then the time it gives back. */}
           <h1 className="mt-5 text-[2.1rem] font-bold leading-[1.12] tracking-[-0.02em] text-deck-ink md:text-[2.75rem]">
-            <span {...build(1)} className="animate-build block">{money(costNow)} a year on this work today.</span>
-            <span {...build(2)} className="animate-build block">AI saves {money(saved)} of it.</span>
-            <span {...build(3)} className="animate-build block text-deck-navy">{roundHours(hoursBack)} hours given back every year.</span>
+            <span {...build(1)} className="animate-build block">
+              {money(costNow)} a year on this work today.
+            </span>
+            <span {...build(2)} className="animate-build block">
+              AI saves {money(saved)} of it.
+            </span>
+            <span {...build(3)} className="animate-build block text-deck-navy">
+              {roundHours(hoursBack)} hours given back every year.
+            </span>
           </h1>
           <p {...build(4)} className="animate-build mt-7 max-w-2xl text-lg leading-relaxed text-deck-ink/80 md:text-xl">
-            Techjays AI takes repetitive work off {company}&apos;s teams: {pctText(savedShare)} of the cost of the time they spend on these tasks
-            today, at public pay rates and with only the savings Techjays has already proven elsewhere.
+            Techjays AI takes repetitive work off {company}&apos;s teams: {pctText(savedShare)} of the cost of the time
+            they spend on these tasks today, at public pay rates and with only the savings Techjays has already proven
+            elsewhere.
           </p>
         </div>
         <div className="relative overflow-hidden rounded-[28px] bg-deck-purple p-6 md:p-8">
@@ -152,10 +165,24 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
               i={5}
               icon={Users}
               label="Time given back"
-              value={people >= 1 ? `About ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people` : `${roundHours(hoursBack)} hours a year`}
-              note={people >= 1 ? `${roundHours(hoursBack)} hours a year, freed for higher-value work` : "Across the areas in scope"}
+              value={
+                people >= 1
+                  ? `About ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people`
+                  : `${roundHours(hoursBack)} hours a year`
+              }
+              note={
+                people >= 1
+                  ? `${roundHours(hoursBack)} hours a year, freed for higher-value work`
+                  : "Across the areas in scope"
+              }
             />
-            <CoverFact i={6} icon={Rocket} label="Time to value" value={`Live in ${r.monthsToLive} months`} note={`Savings start in month ${r.monthsToLive + 1}`} />
+            <CoverFact
+              i={6}
+              icon={Rocket}
+              label="Time to value"
+              value={`Live in ${r.monthsToLive} months`}
+              note={`Savings start in month ${r.monthsToLive + 1}`}
+            />
             <CoverFact
               i={7}
               icon={LineChart}
@@ -177,12 +204,22 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
             label="Cost of this work today, a year"
             sub={`Staff time on these tasks across ${intl(areas.length)} areas, at $${r.costPerHour.toFixed(2)} an hour`}
           />
-          <Stat icon={Wallet} hot value={money(saved)} label="Saved by AI, a year" sub={`${pctText(savedShare)} of today's cost · ${roundHours(hoursBack)} hours given back`} />
+          <Stat
+            icon={Wallet}
+            hot
+            value={money(saved)}
+            label="Saved by AI, a year"
+            sub={`${pctText(savedShare)} of today's cost · ${roundHours(hoursBack)} hours given back`}
+          />
           <Stat
             icon={Clock}
             value={roundHours(hoursBack)}
             label="Hours given back, a year"
-            sub={people >= 1 ? `The work of about ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people` : "Across the areas in scope"}
+            sub={
+              people >= 1
+                ? `The work of about ${intl(people >= 100 ? Math.round(people / 10) * 10 : people)} full-time people`
+                : "Across the areas in scope"
+            }
           />
           <Stat
             icon={CalendarCheck}
@@ -219,16 +256,24 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
                         </span>
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-right text-deck-ink">{row.basis === "discovery" ? "from the call" : intl(row.staff)}</td>
                     <td className="px-3 py-2.5 text-right text-deck-ink">
-                      {row.basis === "discovery" ? `${intl(row.estimates ?? 0)} × ${intl(row.minutes ?? 0)} min` : pctText(row.share)}
+                      {row.basis === "discovery" ? "from the call" : intl(row.staff)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-deck-ink">
+                      {row.basis === "discovery"
+                        ? `${intl(row.estimates ?? 0)} × ${intl(row.minutes ?? 0)} min`
+                        : pctText(row.share)}
                     </td>
                     <td className="px-3 py-2.5 text-right text-deck-ink/80">{money(now)}</td>
                     <td className="px-3 py-2.5 text-right font-bold text-deck-ink">{money(row.counted)}</td>
                     <td className="py-2.5 pl-3 pr-5">
                       <span className="flex items-center justify-end gap-2">
                         <span className="text-xs text-deck-ink/70">{now > 0 ? pctText(row.counted / now) : "–"}</span>
-                        <Bar value={now > 0 ? Math.min(1, row.counted / now) : 0} className="bg-deck-blue" trackClassName="h-1.5 w-16 bg-deck-lilac" />
+                        <Bar
+                          value={now > 0 ? Math.min(1, row.counted / now) : 0}
+                          className="bg-deck-blue"
+                          trackClassName="h-1.5 w-16 bg-deck-lilac"
+                        />
                       </span>
                     </td>
                   </tr>
@@ -248,8 +293,9 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
           </table>
         </div>
         <p className="mt-2 text-xs text-deck-ink/60">
-          Cost today = team × work hours × time on task × ${r.costPerHour.toFixed(2)} an hour. Saved by AI keeps only {safetyPct}% of the time
-          Techjays has cut for other clients, and no team frees more than {Math.round(settings.cap_dept_share * 100)}% of its time.
+          Cost today = team × work hours × time on task × ${r.costPerHour.toFixed(2)} an hour. Saved by AI keeps only{" "}
+          {safetyPct}% of the time Techjays has cut for other clients, and no team frees more than{" "}
+          {Math.round(settings.cap_dept_share * 100)}% of its time.
         </p>
       </Slide>
 
@@ -263,7 +309,9 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
           <div className="grid gap-3 md:grid-cols-2 print:grid-cols-2">
             {trust.map((t) => (
               <div key={t.title} className="flex items-start gap-4 rounded-[20px] bg-white p-4">
-                <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white", t.tone)}>
+                <span
+                  className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white", t.tone)}
+                >
                   <t.icon className="h-5 w-5" strokeWidth={1.8} />
                 </span>
                 <span>
@@ -277,7 +325,10 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
       </Slide>
 
       {/* Slide 6: where to start, from the calculator's two biggest areas */}
-      <Reveal as="section" className="print-break avoid-break grid gap-4 overflow-hidden rounded-[28px] bg-deck-slide lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] print:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+      <Reveal
+        as="section"
+        className="print-break avoid-break grid gap-4 overflow-hidden rounded-[28px] bg-deck-slide lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] print:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"
+      >
         <div className="flex flex-col justify-center p-8 md:p-10">
           <div>
             <h2 className="text-[2rem] font-bold leading-[1.1] tracking-[-0.02em] text-deck-ink md:text-[2.6rem]">
@@ -285,8 +336,9 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
               <span className="block text-deck-bright">value first at {company}?</span>
             </h2>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-deck-ink/80">
-              Start with {firstTwo.map((x) => nameOf(x.id).replace(/^./, (c) => c.toLowerCase())).join(", then ")}: the two biggest{" "}
-              {firstTwo.every((x) => x.kind === "hours") ? "cost savings" : "areas"}, worth {money(firstTwo.reduce((a, x) => a + x.counted, 0))} a year.
+              Start with {firstTwo.map((x) => nameOf(x.id).replace(/^./, (c) => c.toLowerCase())).join(", then ")}: the
+              two biggest {firstTwo.every((x) => x.kind === "hours") ? "cost savings" : "areas"}, worth{" "}
+              {money(firstTwo.reduce((a, x) => a + x.counted, 0))} a year.
             </p>
           </div>
         </div>
@@ -299,18 +351,32 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
             >
               {Array.from({ length: firstTwo.length + 1 }, (_, i) => (
                 <div key={i} className="relative flex justify-center">
-                  {i < firstTwo.length && <span className="absolute left-1/2 top-1/2 h-px w-full bg-white/80" aria-hidden />}
+                  {i < firstTwo.length && (
+                    <span className="absolute left-1/2 top-1/2 h-px w-full bg-white/80" aria-hidden />
+                  )}
                   <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#6872FF]">
                     <Check className="h-5 w-5" strokeWidth={2.5} />
                   </span>
                 </div>
               ))}
             </div>
-            <ol className={cn("mt-5 grid gap-3", firstTwo.length === 1 ? "sm:grid-cols-2 print:grid-cols-2" : "sm:grid-cols-3 print:grid-cols-3")}>
+            <ol
+              className={cn(
+                "mt-5 grid gap-3",
+                firstTwo.length === 1 ? "sm:grid-cols-2 print:grid-cols-2" : "sm:grid-cols-3 print:grid-cols-3",
+              )}
+            >
               {firstTwo.map((x, i) => (
-                <NextStep key={x.id} icon={AREA_ICON[x.id] ?? Sparkles} title={`${i === 0 ? "Start" : "Then"}: ${nameOf(x.id)}`}>
+                <NextStep
+                  key={x.id}
+                  icon={AREA_ICON[x.id] ?? Sparkles}
+                  title={`${i === 0 ? "Start" : "Then"}: ${nameOf(x.id)}`}
+                >
                   {money(x.counted)} a year
-                  {x.kind === "hours" ? `, ${intl(x.hoursSaved * x.capFactor)} hours given back` : " in profit on new revenue"}.
+                  {x.kind === "hours"
+                    ? `, ${intl(x.hoursSaved * x.capFactor)} hours given back`
+                    : " in profit on new revenue"}
+                  .
                 </NextStep>
               ))}
               <NextStep icon={Rocket} title={`Live in ${r.monthsToLive} months`}>
@@ -318,7 +384,8 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
               </NextStep>
             </ol>
             <p className="mt-6 text-center text-2xl font-bold text-white md:text-3xl">
-              {money(firstTwo.reduce((a, x) => a + x.counted, 0))} a year from the first {firstTwo.length === 1 ? "area" : "two areas"}
+              {money(firstTwo.reduce((a, x) => a + x.counted, 0))} a year from the first{" "}
+              {firstTwo.length === 1 ? "area" : "two areas"}
             </p>
           </div>
         </div>
@@ -384,9 +451,24 @@ function Ring({ className }: { className?: string }) {
   );
 }
 
-function CoverFact({ icon: Icon, label, value, note, i }: { icon: LucideIcon; label: string; value: string; note: string; i: number }) {
+function CoverFact({
+  icon: Icon,
+  label,
+  value,
+  note,
+  i,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  note: string;
+  i: number;
+}) {
   return (
-    <div {...build(i)} className="animate-build flex items-start gap-4 rounded-[20px] bg-white p-4 shadow-[0_8px_24px_rgb(80_40_140/0.18)] transition-transform duration-300 ease-brand hover:-translate-y-0.5">
+    <div
+      {...build(i)}
+      className="animate-build flex items-start gap-4 rounded-[20px] bg-white p-4 shadow-[0_8px_24px_rgb(80_40_140/0.18)] transition-transform duration-300 ease-brand hover:-translate-y-0.5"
+    >
       <Icon className="mt-0.5 h-7 w-7 shrink-0 text-deck-navy" strokeWidth={1.8} />
       <div>
         <p className="text-xs font-semibold text-deck-ink/60">{label}</p>
@@ -397,7 +479,19 @@ function CoverFact({ icon: Icon, label, value, note, i }: { icon: LucideIcon; la
   );
 }
 
-function Stat({ icon: Icon, value, label, sub, hot }: { icon: LucideIcon; value: string; label: string; sub: string; hot?: boolean }) {
+function Stat({
+  icon: Icon,
+  value,
+  label,
+  sub,
+  hot,
+}: {
+  icon: LucideIcon;
+  value: string;
+  label: string;
+  sub: string;
+  hot?: boolean;
+}) {
   return (
     <div className={cn("rounded-[20px] p-5", hot ? "bg-deck-blue text-white" : "bg-deck-sky text-deck-ink")}>
       <Icon className={cn("h-8 w-8", hot ? "text-white" : "text-deck-blue")} strokeWidth={1.7} />

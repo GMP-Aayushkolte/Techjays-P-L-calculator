@@ -38,10 +38,10 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 
 Import `n8n/techjays-prospect-calculator-n8n.json`. It is the existing workflow with two changes:
 
-| Node | Change | Why |
-|---|---|---|
+| Node                     | Change                                | Why                                                                                                                                                                                                   |
+| ------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Lookup Request (webhook) | Authentication set to **Header Auth** | Only this app can call it. Create a Header Auth credential with name `x-techjays-secret` (or whatever `N8N_WEBHOOK_SECRET_HEADER` says) and value = `N8N_WEBHOOK_SECRET`, then attach it to the node. |
-| Apollo Data Fresh? | Also checks `body.force_refresh` | The dashboard's **Refresh data** button skips the cache. |
+| Apollo Data Fresh?       | Also checks `body.force_refresh`      | The dashboard's **Refresh data** button skips the cache.                                                                                                                                              |
 
 ### Staff per department (after the calculator opens)
 
@@ -57,13 +57,13 @@ Still to fill in from the original workflow: the Clay table webhook URL and call
 
 Copy `.env.example` to `.env.local` (locally) or set these in your host:
 
-| Variable | Where it's used | Notes |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | server | Supabase → Settings → API |
-| `SUPABASE_SECRET_KEY` | server only | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
-| `N8N_URL` | server only | e.g. `https://n8n.example.com` (no trailing path) |
-| `N8N_WEBHOOK_SECRET` | server only | Same value as the n8n Header Auth credential |
-| `N8N_WEBHOOK_SECRET_HEADER` | server only | Defaults to `x-techjays-secret` |
+| Variable                    | Where it's used | Notes                                                                                                                              |
+| --------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`  | server          | Supabase → Settings → API                                                                                                          |
+| `SUPABASE_SECRET_KEY`       | server only     | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
+| `N8N_URL`                   | server only     | e.g. `https://n8n.example.com` (no trailing path)                                                                                  |
+| `N8N_WEBHOOK_SECRET`        | server only     | Same value as the n8n Header Auth credential                                                                                       |
+| `N8N_WEBHOOK_SECRET_HEADER` | server only     | Defaults to `x-techjays-secret`                                                                                                    |
 
 **The app is public.** Anyone with the URL can run lookups (each one can spend Apollo and n8n credits) and see every company and saved result. Keep the URL private, or put the site behind your host's password protection.
 

@@ -10,16 +10,10 @@ import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "@/components/source-badge";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
 
-const num = (v: number | null) =>
-  v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
 import type { SessionData } from "@/lib/session-data";
 import { useSession } from "./use-session";
-import {
-  CompanyBar,
-  DiscoveryPanel,
-  FirmographicsPanel,
-  StaffTable,
-} from "./inputs-panels";
+import { CompanyBar, DiscoveryPanel, FirmographicsPanel, StaffTable } from "./inputs-panels";
 import {
   EditContext,
   type Editor,
@@ -80,8 +74,7 @@ export function Dashboard({
   const changed = Object.keys(api.meta.overrides).length;
   const staffTone: Record<string, Tone> = Object.fromEntries(
     DEPARTMENTS.map(({ key }) => {
-      if (api.drafts[key] !== undefined)
-        return [key, api.drafts[key] == null ? "missing" : "ae"];
+      if (api.drafts[key] !== undefined) return [key, api.drafts[key] == null ? "missing" : "ae"];
       const i = api.data.inputs.find((x) => x.field_key === key);
       return [key, inputTone(i?.origin, i?.value_num)];
     }),
@@ -104,9 +97,7 @@ export function Dashboard({
     const data = await res.json().catch(() => ({}));
     setRefreshing(false);
     if (data.status === "done") {
-      const q = data.pending_sources?.length
-        ? `?pending=${data.pending_sources.join(",")}`
-        : "";
+      const q = data.pending_sources?.length ? `?pending=${data.pending_sources.join(",")}` : "";
       if (data.session_id === api.data.session.id) {
         const fresh = await fetch(`/api/sessions/${api.data.session.id}`, {
           cache: "no-store",
@@ -116,9 +107,7 @@ export function Dashboard({
         router.refresh();
       } else router.push(`/sessions/${data.session_id}${q}`);
     } else {
-      setNotice(
-        data.message ?? "Refresh failed. The data on screen is still usable.",
-      );
+      setNotice(data.message ?? "Refresh failed. The data on screen is still usable.");
     }
   }
 
@@ -148,7 +137,11 @@ export function Dashboard({
       {changed > 0 && (
         <>
           {" "}
-          <button type="button" className="font-semibold text-accent-ink hover:underline" onClick={() => api.updateMeta({ overrides: {} })}>
+          <button
+            type="button"
+            className="font-semibold text-accent-ink hover:underline"
+            onClick={() => api.updateMeta({ overrides: {} })}
+          >
             Undo {changed} changed {changed === 1 ? "value" : "values"}
           </button>
         </>
@@ -169,10 +162,7 @@ export function Dashboard({
           onShare={() => save("share")}
         />
         {(api.error || notice) && (
-          <p
-            role="status"
-            className={cn("animate-rise", api.error ? "text-sm text-bad" : "text-sm text-ink")}
-          >
+          <p role="status" className={cn("animate-rise", api.error ? "text-sm text-bad" : "text-sm text-ink")}>
             {api.error ?? notice}
           </p>
         )}
@@ -190,7 +180,13 @@ export function Dashboard({
       <EditContext.Provider value={editor}>
         {view === "calculation" ? (
           <div className="animate-rise">
-            <CalculationView api={api} staffTone={staffTone} onBack={() => go("overview")} onShare={() => save("share")} undo={undo} />
+            <CalculationView
+              api={api}
+              staffTone={staffTone}
+              onBack={() => go("overview")}
+              onShare={() => save("share")}
+              undo={undo}
+            />
           </div>
         ) : (
           <>
@@ -203,7 +199,10 @@ export function Dashboard({
             </Reveal>
 
             <Reveal as="section" className="space-y-3">
-              <SectionTitle title="Inputs and sources" note="Where the staff numbers come from. Every source is in the Calculation view." />
+              <SectionTitle
+                title="Inputs and sources"
+                note="Where the staff numbers come from. Every source is in the Calculation view."
+              />
               <StaffTable api={api} />
             </Reveal>
 
@@ -212,7 +211,6 @@ export function Dashboard({
               <Legend />
               <ReturnOverview r={api.result} staffTone={staffTone} onOpen={() => go("calculation")} />
             </Reveal>
-
           </>
         )}
       </EditContext.Provider>
@@ -240,27 +238,17 @@ export function Dashboard({
         ) : (
           <ol className="space-y-4">
             {api.data.edits.map((e) => (
-              <li
-                key={e.id}
-                className="border-b border-line pb-4 last:border-0"
-              >
-                <p className="font-medium text-ink">
-                  {FIELD_LABEL[e.field_key] ?? e.field_key}
-                </p>
+              <li key={e.id} className="border-b border-line pb-4 last:border-0">
+                <p className="font-medium text-ink">{FIELD_LABEL[e.field_key] ?? e.field_key}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-sm tnum">
-                  <span className="text-ink-muted line-through decoration-ink-muted/50">
-                    {num(e.old_value)}
-                  </span>
+                  <span className="text-ink-muted line-through decoration-ink-muted/50">{num(e.old_value)}</span>
                   {e.old_origin && <SourceBadge kind={e.old_origin} />}
                   <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
-                  <span className="font-semibold text-ink">
-                    {num(e.new_value)}
-                  </span>
+                  <span className="font-semibold text-ink">{num(e.new_value)}</span>
                 </p>
                 {e.note && <p className="mt-1 text-sm text-ink">“{e.note}”</p>}
                 <p className="mt-1 text-xs text-ink-muted">
-                  {e.editor?.full_name || e.editor?.email || "Unknown"} ·{" "}
-                  {new Date(e.edited_at).toLocaleString()}
+                  {e.editor?.full_name || e.editor?.email || "Unknown"} · {new Date(e.edited_at).toLocaleString()}
                 </p>
               </li>
             ))}

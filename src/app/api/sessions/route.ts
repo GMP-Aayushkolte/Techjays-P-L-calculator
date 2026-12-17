@@ -8,7 +8,9 @@ export async function POST(req: Request) {
   if (auth.error) return auth.error;
   const { supabase, user } = auth;
   const body = (await req.json().catch(() => ({}))) as { name?: string; domain?: string; lookup_id?: string };
-  const name = String(body.name ?? "").trim().slice(0, 200);
+  const name = String(body.name ?? "")
+    .trim()
+    .slice(0, 200);
   const domain = body.domain ? cleanDomain(String(body.domain)).slice(0, 253) : null;
   if (!name && !domain) return json({ error: "Enter the company name." }, 400);
 

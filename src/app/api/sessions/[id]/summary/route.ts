@@ -54,17 +54,45 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (auth.error) return auth.error;
   const db = auth.supabase;
 
-  const { data: session } = await db.from("calculator_sessions").select("id, company_id, lookup_id").eq("id", id).maybeSingle();
+  const { data: session } = await db
+    .from("calculator_sessions")
+    .select("id, company_id, lookup_id")
+    .eq("id", id)
+    .maybeSingle();
   if (!session) return json({ error: "Session not found." }, 404);
 
   const [company, facts, best, snaps, apolloSnap, lookup] = await Promise.all([
-    db.from("companies").select("name, domain, linkedin_url, industry, hq_city, hq_country, last_enriched_at").eq("id", session.company_id).single(),
-    db.from("company_facts").select("field_key, value_num, source").eq("company_id", session.company_id).eq("is_current", true),
+    db
+      .from("companies")
+      .select("name, domain, linkedin_url, industry, hq_city, hq_country, last_enriched_at")
+      .eq("id", session.company_id)
+      .single(),
+    db
+      .from("company_facts")
+      .select("field_key, value_num, source")
+      .eq("company_id", session.company_id)
+      .eq("is_current", true),
     db.from("v_company_best_facts").select("field_key, value_num, source").eq("company_id", session.company_id),
-    db.from("source_snapshots").select("source, state, fetched_at").eq("company_id", session.company_id).order("fetched_at", { ascending: false }).limit(30),
+    db
+      .from("source_snapshots")
+      .select("source, state, fetched_at")
+      .eq("company_id", session.company_id)
+      .order("fetched_at", { ascending: false })
+      .limit(30),
     // The raw Apollo payload is read here only to pick descriptive fields; it is never sent to the browser.
-    db.from("source_snapshots").select("*").eq("company_id", session.company_id).eq("source", "apollo").neq("endpoint", "people/departments").eq("state", "ok").order("fetched_at", { ascending: false }).limit(1).maybeSingle(),
-    session.lookup_id ? db.from("lookups").select("resolved_person_id").eq("id", session.lookup_id).maybeSingle() : Promise.resolve({ data: null }),
+    db
+      .from("source_snapshots")
+      .select("*")
+      .eq("company_id", session.company_id)
+      .eq("source", "apollo")
+      .neq("endpoint", "people/departments")
+      .eq("state", "ok")
+      .order("fetched_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    session.lookup_id
+      ? db.from("lookups").select("resolved_person_id").eq("id", session.lookup_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   const personId = (lookup.data as { resolved_person_id: string | null } | null)?.resolved_person_id;
@@ -80,7 +108,10 @@ export async function GET(_req: Request, { params }: Ctx) {
       fetched_at: snap?.fetched_at ?? null,
       facts: (facts.data ?? [])
         .filter((f) => f.source === src)
-        .map((f) => ({ field_key: f.field_key as string, value_num: f.value_num == null ? null : Number(f.value_num) })),
+        .map((f) => ({
+          field_key: f.field_key as string,
+          value_num: f.value_num == null ? null : Number(f.value_num),
+        })),
     };
   });
 
@@ -90,7 +121,14 @@ export async function GET(_req: Request, { params }: Ctx) {
     source: f.source as string,
   }));
 
-  const body: LookupSummary = { session_id: id, company: company.data as LookupSummary["company"], person, info, about, sources };
+  const body: LookupSummary = {
+    session_id: id,
+    company: company.data as LookupSummary["company"],
+    person,
+    info,
+    about,
+    sources,
+  };
   return json(body);
 }
 
@@ -106,7 +144,8 @@ function findPayload(row: Row | null, key: string): Row {
 }
 
 function pickAbout(o: Row): LookupSummary["about"] {
-  const addr = str(o.raw_address) ?? ([o.street_address, o.city, o.state, o.country].map(str).filter(Boolean).join(", ") || null);
+  const addr =
+    str(o.raw_address) ?? ([o.street_address, o.city, o.state, o.country].map(str).filter(Boolean).join(", ") || null);
   const tech = Array.isArray(o.current_technologies)
     ? (o.current_technologies as Row[]).map((t) => str(t?.name)).filter((t): t is string => !!t)
     : Array.isArray(o.technology_names)
@@ -122,14 +161,21 @@ function pickAbout(o: Row): LookupSummary["about"] {
     .map(([label, url]): { label: string; url: string | null } => ({ label, url: str(url) }))
     .filter((s): s is { label: string; url: string } => !!s.url && /^https?:\/\//.test(s.url));
   const year = Number(o.founded_year);
-  const phone = isObj(o.primary_phone) ? str(o.primary_phone.sanitized_number) ?? str(o.primary_phone.number) : str(o.phone);
+  const phone = isObj(o.primary_phone)
+    ? (str(o.primary_phone.sanitized_number) ?? str(o.primary_phone.number))
+    : str(o.phone);
   return {
     description: str(o.short_description) ?? str(o.seo_description),
     founded_year: Number.isFinite(year) && year > 1700 ? year : null,
     website: str(o.website_url),
     phone,
     address: addr,
-    keywords: Array.isArray(o.keywords) ? (o.keywords as unknown[]).map(str).filter((k): k is string => !!k).slice(0, 10) : [],
+    keywords: Array.isArray(o.keywords)
+      ? (o.keywords as unknown[])
+          .map(str)
+          .filter((k): k is string => !!k)
+          .slice(0, 10)
+      : [],
     technologies: tech.slice(0, 10),
     socials,
   };
@@ -137,7 +183,8 @@ function pickAbout(o: Row): LookupSummary["about"] {
 
 function pickPerson(r: Row): NonNullable<LookupSummary["person"]> {
   // Extra Apollo fields may sit in a jsonb column (e.g. raw); read them from there if present.
-  const extra: Row = Object.values(r).find((v) => isObj(v) && ("headline" in v || "city" in v || "departments" in v)) as Row ?? {};
+  const extra: Row =
+    (Object.values(r).find((v) => isObj(v) && ("headline" in v || "city" in v || "departments" in v)) as Row) ?? {};
   const get = (k: string) => str(r[k]) ?? str(extra[k]);
   const location = [get("city"), get("state"), get("country")].filter(Boolean).join(", ") || null;
   const deps = (r.departments ?? extra.departments) as unknown;

@@ -21,8 +21,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const recent: RecentLookup[] = (recentRes.data ?? []).map((r) => ({
     ...r,
-    company: Array.isArray(r.company) ? r.company[0] ?? null : r.company,
-    user: Array.isArray(r.user) ? r.user[0] ?? null : r.user,
+    company: Array.isArray(r.company) ? (r.company[0] ?? null) : r.company,
+    user: Array.isArray(r.user) ? (r.user[0] ?? null) : r.user,
   })) as RecentLookup[];
 
   const all = allRes.data ?? [];
@@ -38,11 +38,5 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     companies: companiesRes.count ?? 0,
   };
 
-  return (
-    <SearchPanel
-      initialQuery={q ?? ""}
-      recent={recent}
-      tiles={<StatTiles s={stats} />}
-    />
-  );
+  return <SearchPanel initialQuery={q ?? ""} recent={recent} tiles={<StatTiles s={stats} />} />;
 }

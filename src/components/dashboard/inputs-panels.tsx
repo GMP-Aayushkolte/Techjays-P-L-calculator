@@ -41,14 +41,23 @@ export function CompanyBar({
         <p className="truncate text-sm font-bold text-ink">
           {company.name}
           {company.domain && (
-            <a href={`https://${company.domain}`} target="_blank" rel="noreferrer" className="ml-2 font-normal text-accent-ink hover:underline">
+            <a
+              href={`https://${company.domain}`}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 font-normal text-accent-ink hover:underline"
+            >
               {company.domain}
             </a>
           )}
         </p>
         <p className="truncate text-xs text-ink-muted">
           {/* "updated 3 min ago" can read differently on the server and in the browser. */}
-          <span suppressHydrationWarning>{[company.industry, hq && `HQ ${hq}`, `updated ${timeAgo(api.data.session.updated_at)}`].filter(Boolean).join(" · ")}</span>
+          <span suppressHydrationWarning>
+            {[company.industry, hq && `HQ ${hq}`, `updated ${timeAgo(api.data.session.updated_at)}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
           {api.saving && " · saving…"}
         </p>
       </div>
@@ -59,7 +68,11 @@ export function CompanyBar({
           </span>
         )}
         {company.domain && (
-          <button onClick={onRefresh} disabled={refreshing} className="ml-1 text-xs font-semibold text-accent-ink hover:underline disabled:opacity-50">
+          <button
+            onClick={onRefresh}
+            disabled={refreshing}
+            className="ml-1 text-xs font-semibold text-accent-ink hover:underline disabled:opacity-50"
+          >
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
         )}
@@ -120,11 +133,28 @@ export function FirmographicsPanel({ api }: { api: SessionApi }) {
               return (
                 <div key={k}>
                   <p className="text-xs text-ink-muted">{label}</p>
-                  <Tip content={others.length ? others.map((o) => `${SOURCE_LABEL[o.source]}: ${formatValue(o.value_num, "pct")}`).join(" · ") : null}>
-                    <p className="mt-0.5 font-heading text-lg font-bold text-ink tnum">{v == null ? "–" : fmt.pct(v, 2)}</p>
+                  <Tip
+                    content={
+                      others.length
+                        ? others.map((o) => `${SOURCE_LABEL[o.source]}: ${formatValue(o.value_num, "pct")}`).join(" · ")
+                        : null
+                    }
+                  >
+                    <p className="mt-0.5 font-heading text-lg font-bold text-ink tnum">
+                      {v == null ? "–" : fmt.pct(v, 2)}
+                    </p>
                   </Tip>
                   {k === "growth_12m_pct" ? (
-                    <SourceBadge kind={api.drafts[k] !== undefined ? "manual" : api.data.inputs.find((i) => i.field_key === k)?.value_num == null ? "default" : api.data.inputs.find((i) => i.field_key === k)!.origin} className="mt-1" />
+                    <SourceBadge
+                      kind={
+                        api.drafts[k] !== undefined
+                          ? "manual"
+                          : api.data.inputs.find((i) => i.field_key === k)?.value_num == null
+                            ? "default"
+                            : api.data.inputs.find((i) => i.field_key === k)!.origin
+                      }
+                      className="mt-1"
+                    />
                   ) : (
                     <SourceBadge kind={f?.source ?? "default"} className="mt-1" />
                   )}
@@ -135,7 +165,8 @@ export function FirmographicsPanel({ api }: { api: SessionApi }) {
           <GrowthTrend points={[annualise(g24?.value_num, 24), annualise(g12, 12), annualise(g6?.value_num, 6)]} />
         </div>
         <p className="mt-2 text-xs text-ink-muted">
-          Headcount growth over each window. The trend line shows them per year, oldest to newest. The 12-month figure sets hires planned.
+          Headcount growth over each window. The trend line shows them per year, oldest to newest. The 12-month figure
+          sets hires planned.
         </p>
       </div>
     </section>
@@ -165,16 +196,37 @@ function annualise(pct: number | null | undefined, months: number): number | nul
 function GrowthTrend({ points }: { points: (number | null)[] }) {
   const vals = points.filter((p): p is number => p != null);
   if (vals.length < 2) return null;
-  const w = 96, h = 36, pad = 4;
-  const min = Math.min(0, ...vals), max = Math.max(...vals, 0.01);
+  const w = 96,
+    h = 36,
+    pad = 4;
+  const min = Math.min(0, ...vals),
+    max = Math.max(...vals, 0.01);
   const xs = points.map((_, i) => pad + (i * (w - 2 * pad)) / (points.length - 1));
   const y = (v: number) => h - pad - ((v - min) / (max - min || 1)) * (h - 2 * pad);
-  const pts = points.map((p, i) => (p == null ? null : `${xs[i]},${y(p)}`)).filter(Boolean).join(" ");
+  const pts = points
+    .map((p, i) => (p == null ? null : `${xs[i]},${y(p)}`))
+    .filter(Boolean)
+    .join(" ");
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label="Growth trend: 24, 12 and 6 months" className="shrink-0">
+    <svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      aria-label="Growth trend: 24, 12 and 6 months"
+      className="shrink-0"
+    >
       <line x1={pad} x2={w - pad} y1={y(0)} y2={y(0)} stroke="rgb(var(--line))" />
-      <polyline points={pts} fill="none" stroke="rgb(var(--ink))" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      {points.map((p, i) => (p == null ? null : <circle key={i} cx={xs[i]} cy={y(p)} r={2.5} fill="rgb(var(--ink))" />))}
+      <polyline
+        points={pts}
+        fill="none"
+        stroke="rgb(var(--ink))"
+        strokeWidth={2}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      {points.map((p, i) =>
+        p == null ? null : <circle key={i} cx={xs[i]} cy={y(p)} r={2.5} fill="rgb(var(--ink))" />,
+      )}
     </svg>
   );
 }
@@ -191,9 +243,14 @@ export function StaffTable({ api }: { api: SessionApi }) {
   // The calculator's staff as used: aligned so the departments never add up to more than total employees.
   const used = api.result.staff;
   const usedOf = (k: string) => used.values[k] ?? null;
-  const extra = OTHER_DEPARTMENTS.map((d) => ({ ...d, found: api.inputs[d.key] ?? factOf(d.key), staff: usedOf(d.key) ?? factOf(d.key) }))
-    .filter((d) => d.staff != null);
-  const total = Object.values(used.values).reduce<number>((a, v) => a + (v ?? 0), 0) + (used.values.dept_other == null ? extra.reduce((a, d) => a + (d.staff ?? 0), 0) : 0);
+  const extra = OTHER_DEPARTMENTS.map((d) => ({
+    ...d,
+    found: api.inputs[d.key] ?? factOf(d.key),
+    staff: usedOf(d.key) ?? factOf(d.key),
+  })).filter((d) => d.staff != null);
+  const total =
+    Object.values(used.values).reduce<number>((a, v) => a + (v ?? 0), 0) +
+    (used.values.dept_other == null ? extra.reduce((a, d) => a + (d.staff ?? 0), 0) : 0);
   const employees = api.inputs.total_employees;
   const steps = stepNumbers(api.result);
   const [peopleDept, setPeopleDept] = useState("");
@@ -201,7 +258,8 @@ export function StaffTable({ api }: { api: SessionApi }) {
   const footer = employees ? (
     used.scaled ? (
       <>
-        Matches {fmt.int(employees)} {employees === 1 ? "employee" : "employees"}: {fmt.int(used.found)} {used.found === 1 ? "person" : "people"} found, scaled to the company total
+        Matches {fmt.int(employees)} {employees === 1 ? "employee" : "employees"}: {fmt.int(used.found)}{" "}
+        {used.found === 1 ? "person" : "people"} found, scaled to the company total
       </>
     ) : total === employees ? (
       "Matches total employees"
@@ -220,7 +278,10 @@ export function StaffTable({ api }: { api: SessionApi }) {
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 px-5 pb-3 pt-4">
         <div>
           <h3 className="font-heading text-[17px] font-bold leading-tight text-ink">Staff per department</h3>
-          <p className="mt-0.5 text-xs text-ink-muted">Apollo, MoltSets and Clay profiles, each person counted once, sorted by job title. Click a department to see its people.</p>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Apollo, MoltSets and Clay profiles, each person counted once, sorted by job title. Click a department to see
+            its people.
+          </p>
         </div>
         <p className="text-right">
           <span className="font-heading text-2xl font-bold tnum text-ink">{fmt.int(total)}</span>
@@ -237,21 +298,34 @@ export function StaffTable({ api }: { api: SessionApi }) {
               const differs = used.scaled && api.inputs[d.key] != null && usedOf(d.key) !== api.inputs[d.key];
               const on = peopleDept === d.key;
               return (
-                <li key={d.key} className={cn("flex items-center gap-3 px-5 py-2 transition-colors", on ? "bg-tile/70" : "hover:bg-bg/60")}>
+                <li
+                  key={d.key}
+                  className={cn(
+                    "flex items-center gap-3 px-5 py-2 transition-colors",
+                    on ? "bg-tile/70" : "hover:bg-bg/60",
+                  )}
+                >
                   <div className="min-w-0 flex-1">
                     <button
                       type="button"
                       onClick={() => setPeopleDept(on ? "" : d.key)}
                       aria-pressed={on}
                       title={on ? "Show everyone" : `List the people in ${d.label}`}
-                      className={cn("truncate text-left text-[13px] font-medium underline-offset-2 hover:underline", on ? "text-accent-ink" : "text-ink")}
+                      className={cn(
+                        "truncate text-left text-[13px] font-medium underline-offset-2 hover:underline",
+                        on ? "text-accent-ink" : "text-ink",
+                      )}
                     >
                       {d.label}
                     </button>
                     {ids.length > 0 && (
                       <p className="mt-0.5 flex flex-wrap gap-1">
                         {ids.map((id) => (
-                          <span key={id} title={areaName(id)} className="rounded bg-tile px-1.5 py-px text-[10px] font-semibold text-ink-muted">
+                          <span
+                            key={id}
+                            title={areaName(id)}
+                            className="rounded bg-tile px-1.5 py-px text-[10px] font-semibold text-ink-muted"
+                          >
                             {id} {areaName(id)}
                           </span>
                         ))}
@@ -260,7 +334,11 @@ export function StaffTable({ api }: { api: SessionApi }) {
                   </div>
                   <div className="w-[104px] shrink-0">
                     <ValueField api={api} field={d.key} unit="count" compact dense />
-                    {differs && <span className="mt-0.5 block pr-1 text-right text-[10px] text-ink-muted">uses {fmt.int(usedOf(d.key) ?? 0)}</span>}
+                    {differs && (
+                      <span className="mt-0.5 block pr-1 text-right text-[10px] text-ink-muted">
+                        uses {fmt.int(usedOf(d.key) ?? 0)}
+                      </span>
+                    )}
                   </div>
                 </li>
               );
@@ -274,11 +352,16 @@ export function StaffTable({ api }: { api: SessionApi }) {
                       type="button"
                       onClick={() => setPeopleDept(on ? "" : d.key)}
                       aria-pressed={on}
-                      className={cn("text-left text-[13px] font-medium underline-offset-2 hover:underline", on ? "text-accent-ink" : "text-ink")}
+                      className={cn(
+                        "text-left text-[13px] font-medium underline-offset-2 hover:underline",
+                        on ? "text-accent-ink" : "text-ink",
+                      )}
                     >
                       {d.label}
                     </button>
-                    <p className="text-[11px] text-ink-muted">{d.note ? `${d.note} · ` : ""}shown only, not used in the calculation</p>
+                    <p className="text-[11px] text-ink-muted">
+                      {d.note ? `${d.note} · ` : ""}shown only, not used in the calculation
+                    </p>
                   </div>
                   <p className="w-[104px] shrink-0 pr-3 text-right text-[13px] font-semibold tnum text-ink">
                     {fmt.int(d.staff ?? 0)}
@@ -295,21 +378,22 @@ export function StaffTable({ api }: { api: SessionApi }) {
             takes exactly the height of the department list and scrolls inside, so neither half leaves a gap. */}
         <div className="relative min-w-0 border-t border-line lg:border-t-0">
           <div className="lg:absolute lg:inset-0">
-          <PeoplePanel
-            sessionId={api.data.session.id}
-            company={api.data.company.name}
-            dept={peopleDept}
-            onDept={setPeopleDept}
-            refreshKey={api.staffStamp}
-            counting={api.staffPending}
-            preview={api.data.session.id === "00000000-0000-0000-0000-000000000000"}
-          />
+            <PeoplePanel
+              sessionId={api.data.session.id}
+              company={api.data.company.name}
+              dept={peopleDept}
+              onDept={setPeopleDept}
+              refreshKey={api.staffStamp}
+              counting={api.staffPending}
+              preview={api.data.session.id === "00000000-0000-0000-0000-000000000000"}
+            />
           </div>
         </div>
       </div>
       <p className="border-t border-line px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
-        Each person is counted once (same LinkedIn profile, or same name and job title). Profiles include some former staff, so looked-up counts above
-        total employees are scaled down to match it; numbers you type are kept. Click any number to change it.
+        Each person is counted once (same LinkedIn profile, or same name and job title). Profiles include some former
+        staff, so looked-up counts above total employees are scaled down to match it; numbers you type are kept. Click
+        any number to change it.
       </p>
     </section>
   );
@@ -330,4 +414,3 @@ export function DiscoveryPanel({ api }: { api: SessionApi }) {
     </section>
   );
 }
-

@@ -13,7 +13,10 @@ const PAGE = 50;
 const SOURCE: Record<string, string> = { a: "Apollo", m: "MoltSets", c: "Clay" };
 
 const titleCase = (s: string) =>
-  s.replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\b(Of|And|The|For|To|In|At)\b/g, (m) => m.toLowerCase()).replace(/^./, (c) => c.toUpperCase());
+  s
+    .replace(/\b([a-z])/g, (m) => m.toUpperCase())
+    .replace(/\b(Of|And|The|For|To|In|At)\b/g, (m) => m.toLowerCase())
+    .replace(/^./, (c) => c.toUpperCase());
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -81,9 +84,12 @@ export function PeoplePanel({
     try {
       const data = preview
         ? samplePage(query, dept, offset)
-        : await fetch(`/api/sessions/${sessionId}/people?${new URLSearchParams({ q: query, dept, offset: String(offset), limit: String(PAGE) })}`, {
-            cache: "no-store",
-          }).then((r) => {
+        : await fetch(
+            `/api/sessions/${sessionId}/people?${new URLSearchParams({ q: query, dept, offset: String(offset), limit: String(PAGE) })}`,
+            {
+              cache: "no-store",
+            },
+          ).then((r) => {
             if (!r.ok) throw new Error(String(r.status));
             return r.json() as Promise<PeoplePage>;
           });
@@ -134,7 +140,12 @@ export function PeoplePanel({
               className="h-9 w-full rounded-btn border border-line bg-bg pl-8 pr-8 text-sm text-ink outline-none transition focus:border-accent/60 focus:ring-2 focus:ring-accent/20"
             />
             {q && (
-              <button type="button" onClick={() => setQ("")} aria-label="Clear the search" className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink">
+              <button
+                type="button"
+                onClick={() => setQ("")}
+                aria-label="Clear the search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+              >
                 <X className="h-4 w-4" />
               </button>
             )}
@@ -168,22 +179,36 @@ export function PeoplePanel({
             {counting ? (
               <>
                 <p className="font-semibold text-ink">Counting the people at {company}…</p>
-                <p className="mt-1">Apollo, MoltSets and OpenAI take 1 to 5 minutes. The list and the staff numbers fill in here on their own.</p>
+                <p className="mt-1">
+                  Apollo, MoltSets and OpenAI take 1 to 5 minutes. The list and the staff numbers fill in here on their
+                  own.
+                </p>
               </>
             ) : (
               <>
                 <p className="font-semibold text-ink">No names yet for {company}</p>
-                <p className="mt-1">No people were found, or the last count is older than the people list. Click Refresh at the top to count again.</p>
+                <p className="mt-1">
+                  No people were found, or the last count is older than the people list. Click Refresh at the top to
+                  count again.
+                </p>
               </>
             )}
           </div>
         ) : page && page.matched === 0 && !loading ? (
-          <p className="p-5 text-sm text-ink-muted">Nobody matches{query ? ` “${query}”` : ""}{dept ? ` in ${DEPT_LABEL[dept]}` : ""}.</p>
+          <p className="p-5 text-sm text-ink-muted">
+            Nobody matches{query ? ` “${query}”` : ""}
+            {dept ? ` in ${DEPT_LABEL[dept]}` : ""}.
+          </p>
         ) : (
           <ul className="divide-y divide-line">
             {items.map((p, i) => (
-              <li key={`${p.name}-${p.title}-${i}`} className="flex items-center gap-3 px-5 py-2 transition-colors hover:bg-bg/60">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tile text-[11px] font-bold text-ink-muted">{initials(p.name)}</span>
+              <li
+                key={`${p.name}-${p.title}-${i}`}
+                className="flex items-center gap-3 px-5 py-2 transition-colors hover:bg-bg/60"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tile text-[11px] font-bold text-ink-muted">
+                  {initials(p.name)}
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-semibold leading-tight text-ink">{p.name}</p>
                   <p className="truncate text-[11px] leading-tight text-ink-muted">
@@ -192,8 +217,14 @@ export function PeoplePanel({
                     {DEPT_LABEL[p.dept] ?? "Other"}
                   </p>
                 </div>
-                <span className="hidden shrink-0 text-[10px] text-ink-muted sm:inline" title="Sources that list this person">
-                  {[...p.src].map((s) => SOURCE[s]).filter(Boolean).join(" · ")}
+                <span
+                  className="hidden shrink-0 text-[10px] text-ink-muted sm:inline"
+                  title="Sources that list this person"
+                >
+                  {[...p.src]
+                    .map((s) => SOURCE[s])
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
                 {p.url ? (
                   <a
@@ -249,10 +280,19 @@ function samplePage(q: string, dept: string, offset: number): PeoplePage {
   const first = ["Jane", "Omar", "Priya", "Lucas", "Mei", "Tom", "Ana", "Sam", "Nia", "Raj", "Elena", "Kofi"];
   const last = ["Smith", "Garcia", "Patel", "Brown", "Chen", "Okafor", "Silva", "Nguyen", "Kim", "Rossi"];
   const roles: [string, string][] = [
-    ["sales manager", "dept_sales"], ["estimator", "dept_estimating"], ["project coordinator", "dept_admin"], ["accountant", "dept_finance"],
-    ["customer service representative", "dept_customer_service"], ["hr generalist", "dept_hr"], ["operations manager", "dept_operations"],
-    ["mechanical engineer", "dept_engineering"], ["it support specialist", "dept_it"], ["marketing manager", "dept_marketing"],
-    ["legal counsel", "dept_legal"], ["vice president of operations", "dept_management"], ["", "dept_other"],
+    ["sales manager", "dept_sales"],
+    ["estimator", "dept_estimating"],
+    ["project coordinator", "dept_admin"],
+    ["accountant", "dept_finance"],
+    ["customer service representative", "dept_customer_service"],
+    ["hr generalist", "dept_hr"],
+    ["operations manager", "dept_operations"],
+    ["mechanical engineer", "dept_engineering"],
+    ["it support specialist", "dept_it"],
+    ["marketing manager", "dept_marketing"],
+    ["legal counsel", "dept_legal"],
+    ["vice president of operations", "dept_management"],
+    ["", "dept_other"],
   ];
   const all: Person[] = Array.from({ length: 180 }, (_, i) => {
     const [title, d] = roles[i % roles.length];
@@ -269,6 +309,17 @@ function samplePage(q: string, dept: string, offset: number): PeoplePage {
   });
   const byDept: Record<string, number> = {};
   for (const p of all) byDept[p.dept] = (byDept[p.dept] ?? 0) + 1;
-  const hits = all.filter((p) => (!dept || p.dept === dept) && (!q || p.name.toLowerCase().includes(q.toLowerCase()) || p.title.includes(q.toLowerCase())));
-  return { total: all.length, matched: hits.length, withLinkedIn: all.filter((p) => p.url).length, byDept, people: hits.slice(offset, offset + PAGE), fetchedAt: null };
+  const hits = all.filter(
+    (p) =>
+      (!dept || p.dept === dept) &&
+      (!q || p.name.toLowerCase().includes(q.toLowerCase()) || p.title.includes(q.toLowerCase())),
+  );
+  return {
+    total: all.length,
+    matched: hits.length,
+    withLinkedIn: all.filter((p) => p.url).length,
+    byDept,
+    people: hits.slice(offset, offset + PAGE),
+    fetchedAt: null,
+  };
 }

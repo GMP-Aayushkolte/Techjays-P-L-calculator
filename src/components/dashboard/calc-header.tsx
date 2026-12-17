@@ -75,8 +75,26 @@ export function FactTiles({ api }: { api: SessionApi }) {
   const input = (field: string) => (v: number | null) => (v == null ? api.reset(field) : api.commit(field, v));
   const growth = api.inputs.growth_12m_pct;
   const tiles: Fact[] = [
-    { key: "total_employees", value: fmt.int(api.inputs.total_employees), raw: api.inputs.total_employees, label: "Total employees", tone: tone("total_employees"), note: SOURCE_TEXT[tone("total_employees")], kind: "int", save: input("total_employees") },
-    { key: "locations", value: fmt.int(api.inputs.locations), raw: api.inputs.locations, label: "Locations", tone: tone("locations"), note: SOURCE_TEXT[tone("locations")], kind: "int", save: input("locations") },
+    {
+      key: "total_employees",
+      value: fmt.int(api.inputs.total_employees),
+      raw: api.inputs.total_employees,
+      label: "Total employees",
+      tone: tone("total_employees"),
+      note: SOURCE_TEXT[tone("total_employees")],
+      kind: "int",
+      save: input("total_employees"),
+    },
+    {
+      key: "locations",
+      value: fmt.int(api.inputs.locations),
+      raw: api.inputs.locations,
+      label: "Locations",
+      tone: tone("locations"),
+      note: SOURCE_TEXT[tone("locations")],
+      kind: "int",
+      save: input("locations"),
+    },
     {
       key: "growth_12m_pct",
       value: growth == null ? "–" : `${fmt.one(growth)}%`,
@@ -141,7 +159,10 @@ function FactTile({ t }: { t: Fact }) {
     >
       <p className="flex items-center justify-between font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted">
         {t.label}
-        <Pencil className={cn("h-3.5 w-3.5 transition-opacity", editing ? "opacity-0" : "opacity-0 group-hover:opacity-60")} aria-hidden />
+        <Pencil
+          className={cn("h-3.5 w-3.5 transition-opacity", editing ? "opacity-0" : "opacity-0 group-hover:opacity-60")}
+          aria-hidden
+        />
       </p>
       {editing ? (
         <div className="mt-1 flex items-center gap-1 font-heading text-2xl font-bold text-ink">

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { alignStaff, calculate, COUNTED_AREAS, costToday, DEFAULT_SETTINGS, resolveSettings, suggestedPrice, type Inputs } from "./calculator";
+import {
+  alignStaff,
+  calculate,
+  COUNTED_AREAS,
+  costToday,
+  DEFAULT_SETTINGS,
+  resolveSettings,
+  suggestedPrice,
+  type Inputs,
+} from "./calculator";
 
 const s = { ...DEFAULT_SETTINGS };
 
@@ -86,7 +95,10 @@ describe("discovery inputs replace assumptions", () => {
     expect(r.usedSettings).not.toContain("share_estimating");
   });
   it("win rates and job value replace sales per person and bid share", () => {
-    const r = calculate({ ...base, inputs: { ...gprs, estimates_per_year: 2400, win_rate_pct: 18, target_win_rate_pct: 23, avg_job_value: 45_000 } });
+    const r = calculate({
+      ...base,
+      inputs: { ...gprs, estimates_per_year: 2400, win_rate_pct: 18, target_win_rate_pct: 23, avg_job_value: 45_000 },
+    });
     const b2 = row(r, "B2");
     expect(b2.basis).toBe("discovery");
     expect(b2.newRevenue).toBeCloseTo(2400 * 45_000 * 0.05, 4);
@@ -109,7 +121,10 @@ describe("edge cases", () => {
     expect(r.rows.every((x) => x.basis === "missing")).toBe(true);
   });
   it("database settings override defaults", () => {
-    const st = resolveSettings([{ key: "cost_per_hour", value: "50" }, { key: "unknown", value: 1 }]);
+    const st = resolveSettings([
+      { key: "cost_per_hour", value: "50" },
+      { key: "unknown", value: 1 },
+    ]);
     expect(st.cost_per_hour).toBe(50);
     expect(st.work_hours_year).toBe(2080);
   });
@@ -144,7 +159,7 @@ describe("full cost and 3 years", () => {
   it("year-1 cost = price + team time + running cost for the months live", () => {
     expect(r.internalCost).toBeCloseTo(200 * 46.89, 6); // $9,378
     expect(r.runningCostYear).toBe(40_000); // 20% of $200k
-    expect(r.year1Cost).toBeCloseTo(200_000 + 9_378 + 40_000 * 9 / 12, 6); // $239,378
+    expect(r.year1Cost).toBeCloseTo(200_000 + 9_378 + (40_000 * 9) / 12, 6); // $239,378
     expect(r.year1Profit).toBeCloseTo(r.year1Value - r.year1Cost, 6);
     expect(r.roiYear1!).toBeCloseTo(r.year1Profit / r.year1Cost, 6);
   });
@@ -179,8 +194,17 @@ describe("suggested price", () => {
 describe("staff never add up to more than total employees", () => {
   // Looped: 11 employees, 13 people found across the departments.
   const looped: Inputs = {
-    total_employees: 11, dept_it: 1, dept_admin: 1, dept_other: 4, dept_management: 3, dept_operations: 1,
-    dept_engineering: 2, dept_customer_service: 1, dept_sales: 0, dept_finance: 0, dept_hr: 0,
+    total_employees: 11,
+    dept_it: 1,
+    dept_admin: 1,
+    dept_other: 4,
+    dept_management: 3,
+    dept_operations: 1,
+    dept_engineering: 2,
+    dept_customer_service: 1,
+    dept_sales: 0,
+    dept_finance: 0,
+    dept_hr: 0,
   };
   it("scales looked-up counts down to the total, in whole people", () => {
     const a = alignStaff(looped);
@@ -199,7 +223,14 @@ describe("staff never add up to more than total employees", () => {
     expect(sum).toBe(11);
   });
   it("flags when the AE's own numbers alone exceed the total", () => {
-    const r = calculate({ inputs: { total_employees: 10, dept_admin: 12 }, origins: { dept_admin: "manual" }, settings: s, areas: ["B3"], scenario: "base", price: 200_000 });
+    const r = calculate({
+      inputs: { total_employees: 10, dept_admin: 12 },
+      origins: { dept_admin: "manual" },
+      settings: s,
+      areas: ["B3"],
+      scenario: "base",
+      price: 200_000,
+    });
     expect(r.staff.manualOver).toBe(true);
     expect(r.flags.some((f) => f.includes("entered by hand"))).toBe(true);
   });
@@ -209,7 +240,13 @@ describe("staff never add up to more than total employees", () => {
     expect(a.values.dept_operations).toBe(686);
   });
   it("the calculation uses the aligned staff", () => {
-    const r = calculate({ inputs: { total_employees: 100, dept_admin: 150, dept_other: 50 }, settings: s, areas: ["B3"], scenario: "base", price: 200_000 });
+    const r = calculate({
+      inputs: { total_employees: 100, dept_admin: 150, dept_other: 50 },
+      settings: s,
+      areas: ["B3"],
+      scenario: "base",
+      price: 200_000,
+    });
     expect(r.rows.find((x) => x.id === "B3")!.staff).toBe(75);
     expect(r.staff.values.dept_other).toBe(25);
   });
@@ -220,10 +257,18 @@ describe("CXO summary numbers match the calculator", () => {
     expect(COUNTED_AREAS).not.toContain("B2");
   });
   it("cost today is staff × time on task × hours × rate, and AI saves part of it", () => {
-    const r = calculate({ inputs: gprs, settings: DEFAULT_SETTINGS, areas: COUNTED_AREAS, scenario: "base", price: 200_000 });
+    const r = calculate({
+      inputs: gprs,
+      settings: DEFAULT_SETTINGS,
+      areas: COUNTED_AREAS,
+      scenario: "base",
+      price: 200_000,
+    });
     const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours" && x.basis !== "missing");
     const now = rows.reduce((a, x) => a + costToday(x, r), 0);
-    for (const x of rows) if (x.basis !== "discovery") expect(costToday(x, r)).toBeCloseTo(x.staff * x.share * r.hoursYear * r.costPerHour, 6);
+    for (const x of rows)
+      if (x.basis !== "discovery")
+        expect(costToday(x, r)).toBeCloseTo(x.staff * x.share * r.hoursYear * r.costPerHour, 6);
     expect(r.costSavings).toBeGreaterThan(0);
     expect(r.costSavings).toBeLessThan(now);
     expect(r.annualValue).toBeCloseTo(r.costSavings, 6);

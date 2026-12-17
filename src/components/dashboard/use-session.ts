@@ -75,7 +75,14 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     clearDraft(field);
   };
   const updateMeta = async (
-    patch: Partial<{ pitch: PitchKey; scenario: Scenario; price: number; projectName: string; areas: string[]; overrides: Record<string, number> }>,
+    patch: Partial<{
+      pitch: PitchKey;
+      scenario: Scenario;
+      price: number;
+      projectName: string;
+      areas: string[];
+      overrides: Record<string, number>;
+    }>,
   ) => {
     setMeta((m) => ({ ...m, ...patch }));
     const { projectName, ...rest } = patch;
@@ -97,7 +104,10 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     return o;
   }, [data.inputs, drafts]);
 
-  const settings = useMemo(() => ({ ...resolveSettings(data.settings), ...meta.overrides }), [data.settings, meta.overrides]);
+  const settings = useMemo(
+    () => ({ ...resolveSettings(data.settings), ...meta.overrides }),
+    [data.settings, meta.overrides],
+  );
 
   /** Change one setting for this calculator only; null goes back to the default. */
   const setSetting = (key: string, value: number | null) => {
@@ -141,7 +151,8 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     .reduce((m, f) => (f.fetched_at && f.fetched_at > m ? f.fetched_at : m), "");
   const staffArrived = !!staffStamp && new Date(staffStamp).getTime() >= lookupAt - 1000;
   const [staffTimedOut, setStaffTimedOut] = useState(false);
-  const staffPending = !offline && lookupAt > 0 && Date.now() - lookupAt < STAFF_WAIT_MS && !staffArrived && !staffTimedOut;
+  const staffPending =
+    !offline && lookupAt > 0 && Date.now() - lookupAt < STAFF_WAIT_MS && !staffArrived && !staffTimedOut;
 
   useEffect(() => {
     if (!staffPending) return;
@@ -232,8 +243,19 @@ function applyLocally(d: SessionData, body: Record<string, unknown>): SessionDat
     const best = d.best.find((b) => b.field_key === field);
     const value = body.action === "edit" ? (body.value as number | null) : (best?.value_num ?? null);
     const origin = body.action === "edit" ? "manual" : (best?.source ?? "default");
-    const row = { field_key: field, value_num: value, origin, note: null, updated_at: now, source_fetched_at: null, source_value: best?.value_num ?? null, differs_from_source: false } as SessionData["inputs"][number];
-    const inputs = d.inputs.some((i) => i.field_key === field) ? d.inputs.map((i) => (i.field_key === field ? { ...i, ...row } : i)) : [...d.inputs, row];
+    const row = {
+      field_key: field,
+      value_num: value,
+      origin,
+      note: null,
+      updated_at: now,
+      source_fetched_at: null,
+      source_value: best?.value_num ?? null,
+      differs_from_source: false,
+    } as SessionData["inputs"][number];
+    const inputs = d.inputs.some((i) => i.field_key === field)
+      ? d.inputs.map((i) => (i.field_key === field ? { ...i, ...row } : i))
+      : [...d.inputs, row];
     return { ...d, inputs };
   }
   const s = { ...d.session };

@@ -5,7 +5,15 @@ import { Button } from "@/components/ui/button";
 import { cn, fmt } from "@/lib/utils";
 import { CountUp, Flash, Pulse } from "@/components/motion/motion";
 import { Bar } from "@/components/motion/reveal";
-import { DEFAULT_SETTINGS, SETTING_KIND, USE_CASES, costToday, type CalcResult, type OutputRow, type SettingKey } from "@/lib/calculator";
+import {
+  DEFAULT_SETTINGS,
+  SETTING_KIND,
+  USE_CASES,
+  costToday,
+  type CalcResult,
+  type OutputRow,
+  type SettingKey,
+} from "@/lib/calculator";
 
 // ---------- Colour by source --------------------------------------------------
 
@@ -15,8 +23,10 @@ export { inputTone, type Tone };
 const TONE: Record<Tone, string> = {
   prospect: "border-accent bg-tile text-accent-ink",
   ae: "border-dashed border-accent bg-card text-accent-ink",
-  public: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100",
-  techjays: "border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-100",
+  public:
+    "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100",
+  techjays:
+    "border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-100",
   assumption: "border-dashed border-orange-400 bg-orange-50 text-orange-900 dark:bg-orange-950/40 dark:text-orange-100",
   result: "border-tj-navy bg-tj-navy text-white dark:border-white dark:bg-white dark:text-black",
   final: "border-accent bg-accent text-on-accent",
@@ -33,7 +43,6 @@ const LEGEND: { tone: Tone; label: string }[] = [
 ];
 
 const settingTone = (key: SettingKey): Tone => SETTING_KIND[key];
-
 
 export function Swatch({ tone }: { tone: Tone }) {
   return <span className={cn("inline-block h-3 w-3 shrink-0 rounded-[3px] border", TONE[tone])} aria-hidden />;
@@ -66,7 +75,12 @@ export interface Editor {
 }
 export const EditContext = createContext<Editor | null>(null);
 
-const toText = (e: ChipEdit) => (e.value == null ? "" : e.kind === "pct" ? String(Math.round(e.value * 100 * 100) / 100) : String(Math.round(e.value * 100) / 100));
+const toText = (e: ChipEdit) =>
+  e.value == null
+    ? ""
+    : e.kind === "pct"
+      ? String(Math.round(e.value * 100 * 100) / 100)
+      : String(Math.round(e.value * 100) / 100);
 
 function Chip({
   v,
@@ -167,7 +181,7 @@ function useEdits() {
     input: (field: string, value: number | null, kind: ChipEdit["kind"] = "num"): ChipEdit | undefined =>
       ed ? { value, kind, onSave: (v) => ed.setInput(field, v) } : undefined,
     /** Tone of a setting: dashed once the AE changed it for this calculator. */
-    tone: (key: SettingKey, base?: Tone): Tone => (ed?.overridden.has(key) ? "ae" : base ?? settingTone(key)),
+    tone: (key: SettingKey, base?: Tone): Tone => (ed?.overridden.has(key) ? "ae" : (base ?? settingTone(key))),
     ed,
   };
 }
@@ -196,7 +210,12 @@ function Step({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-card border border-line bg-card p-5 transition-shadow duration-300 hover:shadow-card", className)}>
+    <section
+      className={cn(
+        "rounded-card border border-line bg-card p-5 transition-shadow duration-300 hover:shadow-card",
+        className,
+      )}
+    >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {n != null && (
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-tj-navy text-xs font-bold text-white dark:bg-white dark:text-black">
@@ -257,7 +276,6 @@ const SHARE_NOUN: Record<string, string> = {
   B14: "time reviewing contracts",
   B15: "time on reports and briefings",
 };
-
 
 const PROOF: Record<string, string> = {
   B1: "Vortex, Specialty Pipes & Tubes, Cowboy Logistics",
@@ -326,18 +344,33 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
   const maxCounted = Math.max(1, ...live.map((x) => x.counted));
   const cell = "w-[84px]";
   return (
-    <Step title="Hours saved by AI, area by area" sub="Each row: staff × work hours × time on the task × AI time cut × safety cut. Click any coloured number to change it.">
+    <Step
+      title="Hours saved by AI, area by area"
+      sub="Each row: staff × work hours × time on the task × AI time cut × safety cut. Click any coloured number to change it."
+    >
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-xs text-ink-muted">
         <span className="mr-1 font-semibold text-ink">Same for every row</span>
-        <Chip v={`${fmt.int(r.hoursYear)} h`} label="work hours a year" tone={e.tone("work_hours_year")} edit={e.setting("work_hours_year", r.hoursYear, "num")} />
-        <Chip v={r.safety} label="safety cut" tone={e.tone("safety_cut", "assumption")} edit={e.setting("safety_cut", r.safety, "num")} />
+        <Chip
+          v={`${fmt.int(r.hoursYear)} h`}
+          label="work hours a year"
+          tone={e.tone("work_hours_year")}
+          edit={e.setting("work_hours_year", r.hoursYear, "num")}
+        />
+        <Chip
+          v={r.safety}
+          label="safety cut"
+          tone={e.tone("safety_cut", "assumption")}
+          edit={e.setting("safety_cut", r.safety, "num")}
+        />
         <Chip
           v={fmt.usd(r.costPerEmployee)}
           label="cost per employee"
           tone={e.tone("cost_per_hour")}
           edit={e.setting("cost_per_hour", r.costPerEmployee, "usd", r.hoursYear || 1)}
         />
-        <span className="ml-1">People = hours saved ÷ {fmt.int(r.hoursYear)} · Saved a year = people × {fmt.usd(r.costPerEmployee)}</span>
+        <span className="ml-1">
+          People = hours saved ÷ {fmt.int(r.hoursYear)} · Saved a year = people × {fmt.usd(r.costPerEmployee)}
+        </span>
       </div>
       <div className="-mx-5 overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
@@ -368,17 +401,26 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                 />
               );
               return (
-                <tr key={row.id} className="border-b border-line align-middle transition-colors last:border-0 hover:bg-bg/60">
+                <tr
+                  key={row.id}
+                  className="border-b border-line align-middle transition-colors last:border-0 hover:bg-bg/60"
+                >
                   <td className="py-2.5 pl-5 pr-3">
                     <div className="flex items-center gap-2.5">
-                      <span className="w-9 shrink-0 rounded bg-tile text-center px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">{row.id}</span>
+                      <span className="w-9 shrink-0 rounded bg-tile text-center px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">
+                        {row.id}
+                      </span>
                       <div>
                         <p className="font-semibold leading-tight text-ink">{areaName(row.id)}</p>
                         <p className="mt-0.5 text-[11px] leading-tight text-ink-muted">
                           {DEPT_NOUN[row.dept]?.replace(/^./, (c) => c.toUpperCase())}
-                          {row.basis === "discovery" ? " · estimates × minutes from the call" : ` · ${SHARE_NOUN[row.id]}`}
+                          {row.basis === "discovery"
+                            ? " · estimates × minutes from the call"
+                            : ` · ${SHARE_NOUN[row.id]}`}
                         </p>
-                        {PROOF[row.id] && <p className="text-[11px] leading-tight text-ink-muted">Proof: {PROOF[row.id]}</p>}
+                        {PROOF[row.id] && (
+                          <p className="text-[11px] leading-tight text-ink-muted">Proof: {PROOF[row.id]}</p>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -395,25 +437,65 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                     <>
                       <td className="px-2 py-2.5 text-center">
                         {row.basis === "discovery" ? (
-                          <Chip v={fmt.int(row.estimates)} label="estimates a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} className={cell} compact />
+                          <Chip
+                            v={fmt.int(row.estimates)}
+                            label="estimates a year"
+                            tone="ae"
+                            edit={e.input("estimates_per_year", row.estimates)}
+                            className={cell}
+                            compact
+                          />
                         ) : (
                           staff
                         )}
                       </td>
                       <td className="px-2 py-2.5 text-center">
                         {row.basis === "discovery" ? (
-                          <Chip v={`${fmt.int(row.minutes)} min`} label="per estimate" tone="ae" edit={e.input("minutes_per_estimate", row.minutes)} className={cell} compact />
+                          <Chip
+                            v={`${fmt.int(row.minutes)} min`}
+                            label="per estimate"
+                            tone="ae"
+                            edit={e.input("minutes_per_estimate", row.minutes)}
+                            className={cell}
+                            compact
+                          />
                         ) : (
-                          <Chip v={pct(row.share)} label={SHARE_NOUN[row.id]} tone={e.tone(share)} edit={e.setting(share, row.share, "pct")} className={cell} compact />
+                          <Chip
+                            v={pct(row.share)}
+                            label={SHARE_NOUN[row.id]}
+                            tone={e.tone(share)}
+                            edit={e.setting(share, row.share, "pct")}
+                            className={cell}
+                            compact
+                          />
                         )}
                       </td>
                       <td className="px-2 py-2.5 text-center">
-                        <Chip v={pct(row.ai)} label="time cut by AI" tone={aiTone} edit={e.setting(cut, row.ai, "pct", scale)} className={cell} compact />
+                        <Chip
+                          v={pct(row.ai)}
+                          label="time cut by AI"
+                          tone={aiTone}
+                          edit={e.setting(cut, row.ai, "pct", scale)}
+                          className={cell}
+                          compact
+                        />
                       </td>
-                      <td className="px-3 py-2.5 text-right tnum text-ink"><Flash value={hours(row.hoursSaved)} className="px-1 -mx-1">{hours(row.hoursSaved)}</Flash></td>
-                      <td className="px-3 py-2.5 text-right tnum text-ink"><Flash value={fmt.one(row.people)} className="px-1 -mx-1">{fmt.one(row.people)}</Flash></td>
+                      <td className="px-3 py-2.5 text-right tnum text-ink">
+                        <Flash value={hours(row.hoursSaved)} className="px-1 -mx-1">
+                          {hours(row.hoursSaved)}
+                        </Flash>
+                      </td>
+                      <td className="px-3 py-2.5 text-right tnum text-ink">
+                        <Flash value={fmt.one(row.people)} className="px-1 -mx-1">
+                          {fmt.one(row.people)}
+                        </Flash>
+                      </td>
                       <td className="py-2.5 pl-3 pr-5 text-right">
-                        <p className="font-heading text-base font-bold tnum text-ink"><Flash value={k(row.counted)} className="px-1 -mx-1">{k(row.counted)}</Flash></p>
+                        <p className="font-heading text-base font-bold tnum text-ink">
+                          <Flash value={k(row.counted)} className="px-1 -mx-1">
+                            {k(row.counted)}
+                          </Flash>
+                        </p>
                         {/* Share of the biggest area: glides to its new length after every edit. */}
                         <Bar value={row.counted / maxCounted} trackClassName="ml-auto mt-1 h-1 w-24" />
                         {row.capFactor < 1 && (
@@ -433,7 +515,11 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
               </td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalHours)}</td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{fmt.one(totalPeople)}</td>
-              <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-bold tnum text-accent-ink"><Pulse value={r.costSavings}><CountUp value={r.costSavings} format={(v) => (v == null ? "–" : k(v))} /></Pulse></td>
+              <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-bold tnum text-accent-ink">
+                <Pulse value={r.costSavings}>
+                  <CountUp value={r.costSavings} format={(v) => (v == null ? "–" : k(v))} />
+                </Pulse>
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -441,7 +527,6 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
     </Step>
   );
 }
-
 
 /**
  * The overview: each project with the team, the share of its time on the task, and what that time costs today.
@@ -454,10 +539,16 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
   const total = rows.reduce((a, x) => a + costOf(x), 0);
   const max = Math.max(1, ...rows.map(costOf));
   const counted = rows.filter((x) => x.basis !== "missing").length;
-  const grid = "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_minmax(120px,168px)] sm:gap-x-4";
+  const grid =
+    "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_minmax(120px,168px)] sm:gap-x-4";
   return (
     <section className="overflow-hidden rounded-card border border-line bg-card">
-      <div className={cn(grid, "hidden border-b border-line px-5 py-2.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted sm:grid")}>
+      <div
+        className={cn(
+          grid,
+          "hidden border-b border-line px-5 py-2.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted sm:grid",
+        )}
+      >
         <span>Project</span>
         <span className="text-center">Staff in team</span>
         <span className="text-center">Time on task</span>
@@ -481,7 +572,9 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
           return (
             <li key={row.id} className={cn(grid, "px-5 py-3 transition-colors hover:bg-bg/60")}>
               <div className="col-span-3 flex min-w-0 items-center gap-3 sm:col-span-1">
-                <span className="w-9 shrink-0 rounded bg-tile px-1.5 py-0.5 text-center text-[10px] font-bold text-ink-muted">{row.id}</span>
+                <span className="w-9 shrink-0 rounded bg-tile px-1.5 py-0.5 text-center text-[10px] font-bold text-ink-muted">
+                  {row.id}
+                </span>
                 <div className="min-w-0">
                   <p className="truncate font-semibold leading-tight text-ink">{areaName(row.id)}</p>
                   <p className="mt-0.5 truncate text-[11px] leading-tight text-ink-muted">
@@ -495,7 +588,14 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
               </div>
               <div className="flex justify-start sm:justify-center">
                 {row.basis === "discovery" ? (
-                  <Chip v={fmt.int(row.estimates)} label="estimates a year" tone="ae" edit={e.input("estimates_per_year", row.estimates)} className="w-[88px]" compact />
+                  <Chip
+                    v={fmt.int(row.estimates)}
+                    label="estimates a year"
+                    tone="ae"
+                    edit={e.input("estimates_per_year", row.estimates)}
+                    className="w-[88px]"
+                    compact
+                  />
                 ) : (
                   staff
                 )}
@@ -504,9 +604,23 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
                 {missing ? (
                   <span className="text-ink-muted">–</span>
                 ) : row.basis === "discovery" ? (
-                  <Chip v={`${fmt.int(row.minutes)} min`} label="per estimate" tone="ae" edit={e.input("minutes_per_estimate", row.minutes)} className="w-[88px]" compact />
+                  <Chip
+                    v={`${fmt.int(row.minutes)} min`}
+                    label="per estimate"
+                    tone="ae"
+                    edit={e.input("minutes_per_estimate", row.minutes)}
+                    className="w-[88px]"
+                    compact
+                  />
                 ) : (
-                  <Chip v={pct(row.share)} label={SHARE_NOUN[row.id]} tone={e.tone(share)} edit={e.setting(share, row.share, "pct")} className="w-[88px]" compact />
+                  <Chip
+                    v={pct(row.share)}
+                    label={SHARE_NOUN[row.id]}
+                    tone={e.tone(share)}
+                    edit={e.setting(share, row.share, "pct")}
+                    className="w-[88px]"
+                    compact
+                  />
                 )}
               </div>
               <div className="text-right">
@@ -515,7 +629,9 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
                 ) : (
                   <>
                     <p className="font-heading text-base font-bold tnum text-ink">
-                      <Flash value={k(cost)} className="-mx-1 px-1">{k(cost)}</Flash>
+                      <Flash value={k(cost)} className="-mx-1 px-1">
+                        {k(cost)}
+                      </Flash>
                       <span className="ml-1 text-[11px] font-semibold text-ink-muted">/ yr</span>
                     </p>
                     <Bar value={cost / max} trackClassName="ml-auto mt-1 h-1 w-full max-w-[140px]" />
@@ -534,7 +650,9 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
           </p>
         </div>
         <p className="ml-auto font-heading text-2xl font-bold tnum text-accent-ink">
-          <Pulse value={total}><CountUp value={total} format={(v) => (v == null ? "–" : k(v))} /></Pulse>
+          <Pulse value={total}>
+            <CountUp value={total} format={(v) => (v == null ? "–" : k(v))} />
+          </Pulse>
           <span className="ml-1 text-xs font-semibold text-ink-muted">a year</span>
         </p>
         <Button onClick={onOpen} className="group w-full sm:w-auto">
@@ -558,9 +676,19 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
   return (
     <Step n={n} title="How cost per employee is calculated">
       <Chain>
-        <Chip v={`$${r.costPerHour.toFixed(2)}`} label="employer cost per hour" tone={e.tone("cost_per_hour")} edit={e.setting("cost_per_hour", r.costPerHour, "usd")} />
+        <Chip
+          v={`$${r.costPerHour.toFixed(2)}`}
+          label="employer cost per hour"
+          tone={e.tone("cost_per_hour")}
+          edit={e.setting("cost_per_hour", r.costPerHour, "usd")}
+        />
         <Op>×</Op>
-        <Chip v={fmt.int(r.hoursYear)} label="hours a year (40 × 52)" tone={e.tone("work_hours_year")} edit={e.setting("work_hours_year", r.hoursYear, "num")} />
+        <Chip
+          v={fmt.int(r.hoursYear)}
+          label="hours a year (40 × 52)"
+          tone={e.tone("work_hours_year")}
+          edit={e.setting("work_hours_year", r.hoursYear, "num")}
+        />
         <Op>=</Op>
         <Chip v={fmt.usd(r.costPerEmployee)} label="per employee a year" tone="final" />
         {bls && (
@@ -576,9 +704,10 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
       </Chain>
       {bls ? (
         <p className="text-[11px] leading-snug text-ink-muted">
-          Source: US Bureau of Labor Statistics, June 2026. Average for all US private-sector workers, salary plus benefits (health insurance, paid
-          leave, retirement). It is a government fact, so the AE never needs the prospect&apos;s salaries. It is on the safe side: full-time workers
-          alone cost $54.00 an hour, about $112k a year.
+          Source: US Bureau of Labor Statistics, June 2026. Average for all US private-sector workers, salary plus
+          benefits (health insurance, paid leave, retirement). It is a government fact, so the AE never needs the
+          prospect&apos;s salaries. It is on the safe side: full-time workers alone cost $54.00 an hour, about $112k a
+          year.
         </p>
       ) : (
         <p className="text-xs text-ink-muted">Cost per hour was changed for this calculator.</p>
@@ -597,7 +726,11 @@ export function CredibilityPanel({ r }: { r: CalcResult }) {
   return (
     <details className="group rounded-btn border border-line bg-card text-sm open:pb-3">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs">
-        {warn ? <AlertTriangle className="h-4 w-4 shrink-0 text-orange-500" /> : <ShieldCheck className="h-4 w-4 shrink-0 text-ink-muted" />}
+        {warn ? (
+          <AlertTriangle className="h-4 w-4 shrink-0 text-orange-500" />
+        ) : (
+          <ShieldCheck className="h-4 w-4 shrink-0 text-ink-muted" />
+        )}
         <span className="font-semibold text-ink">{warn ? "Check before sharing" : "Credibility caps applied"}</span>
         <span className="text-ink-muted">
           {count} {count === 1 ? "note" : "notes"} for the AE only · not shown to the CXO
@@ -606,7 +739,9 @@ export function CredibilityPanel({ r }: { r: CalcResult }) {
       </summary>
       <ul className="space-y-1 px-9 text-xs leading-relaxed">
         {r.flags.map((f) => (
-          <li key={f} className="text-ink">{f}</li>
+          <li key={f} className="text-ink">
+            {f}
+          </li>
         ))}
         {r.caps.map((c) => (
           <li key={c.text} className="text-ink-muted">
@@ -617,4 +752,3 @@ export function CredibilityPanel({ r }: { r: CalcResult }) {
     </details>
   );
 }
-

@@ -46,14 +46,18 @@ export function TopBar({ last }: { last: LastLookup | null }) {
             <span className="block truncate font-heading text-lg font-bold leading-tight text-ink md:text-xl">
               Value<span className="text-accent-ink">Sight</span>
             </span>
-            <span className="block truncate text-xs text-ink-muted md:text-sm">Prospect lookup &amp; ROI calculator</span>
+            <span className="block truncate text-xs text-ink-muted md:text-sm">
+              Prospect lookup &amp; ROI calculator
+            </span>
           </span>
         </Link>
 
         <div className="ml-auto flex flex-wrap items-center gap-2 md:gap-2.5">
           <span className="hidden h-9 items-center gap-2 rounded-full border border-line bg-card/70 px-3.5 text-xs text-ink-muted md:inline-flex md:text-sm">
             <span className={cn("relative flex h-2 w-2")} aria-hidden>
-              {ok && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good/50 motion-reduce:hidden" />}
+              {ok && (
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good/50 motion-reduce:hidden" />
+              )}
               <span className={cn("relative inline-flex h-2 w-2 rounded-full", ok ? "bg-good" : "bg-bad")} />
             </span>
             <span suppressHydrationWarning>{statusText}</span>

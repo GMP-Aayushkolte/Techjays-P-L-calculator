@@ -32,7 +32,12 @@ function sample(): SessionData {
     dept_management: 40,
   };
   const fact = (k: string, v: number) => ({ field_key: k, value_num: v, source: "apollo" as const, fetched_at: now });
-  const facts = [...Object.entries(staff).map(([k, v]) => fact(k, v)), fact("dept_other", 900), fact("growth_6m_pct", 3.1), fact("growth_24m_pct", 11.4)];
+  const facts = [
+    ...Object.entries(staff).map(([k, v]) => fact(k, v)),
+    fact("dept_other", 900),
+    fact("growth_6m_pct", 3.1),
+    fact("growth_24m_pct", 11.4),
+  ];
   return {
     session: {
       id: "00000000-0000-0000-0000-000000000000",

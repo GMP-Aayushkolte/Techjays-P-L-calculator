@@ -76,11 +76,15 @@ export async function GET(req: Request, { params }: Ctx) {
   const rank = (p: Person) => (p.url ? 0 : 2) + (/ [A-Z]\.$/.test(p.name) ? 1 : 0);
   // Names that read as names (a capital, then letters) before handles like "A M" or "xyz".
   const odd = (p: Person) => (/^\p{Lu}\p{L}+/u.test(p.name) && /\s/.test(p.name) ? 0 : 4);
-  all.sort((a, b) => rank(a) + odd(a) - (rank(b) + odd(b)) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+  all.sort(
+    (a, b) => rank(a) + odd(a) - (rank(b) + odd(b)) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
+  );
 
   const byDept: Record<string, number> = {};
   for (const p of all) byDept[p.dept] = (byDept[p.dept] ?? 0) + 1;
-  const hits = all.filter((p) => (!dept || p.dept === dept) && (!q || p.name.toLowerCase().includes(q) || p.title.includes(q)));
+  const hits = all.filter(
+    (p) => (!dept || p.dept === dept) && (!q || p.name.toLowerCase().includes(q) || p.title.includes(q)),
+  );
   const body: PeoplePage = {
     total: all.length,
     matched: hits.length,

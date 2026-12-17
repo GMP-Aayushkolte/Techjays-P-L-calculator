@@ -158,21 +158,119 @@ interface UseCase {
 }
 
 export const USE_CASES: UseCase[] = [
-  { id: "B1", name: "Estimate turnaround", dept: "dept_estimating", cut: "cut_estimating", share: "share_estimating", pitches: ["C1", "C3"] },
+  {
+    id: "B1",
+    name: "Estimate turnaround",
+    dept: "dept_estimating",
+    cut: "cut_estimating",
+    share: "share_estimating",
+    pitches: ["C1", "C3"],
+  },
   { id: "B2", name: "Win-rate lift", dept: "dept_sales", upside: true, pitches: ["C1"] },
-  { id: "B3", name: "Proposals and documents", dept: "dept_admin", cut: "cut_documents", share: "share_proposals", pitches: ["C1", "C3"] },
-  { id: "B4", name: "Project coordination", dept: "dept_admin", cut: "cut_default", share: "share_coordination", pitches: ["C2", "C4"] },
-  { id: "B5", name: "Invoicing and AP / AR", dept: "dept_finance", cut: "cut_default", share: "share_invoicing", pitches: ["C2"] },
-  { id: "B6", name: "Management reporting", dept: "dept_finance", cut: "cut_reporting", share: "share_reporting", pitches: ["C2", "C4"] },
-  { id: "B7", name: "Customer service inbox", dept: "dept_customer_service", cut: "cut_default", share: "share_service_inbox", pitches: ["C2", "C3"] },
-  { id: "B8", name: "HR onboarding and admin", dept: "dept_hr", cut: "cut_default", share: "share_hr_admin", pitches: ["C2", "C3"] },
-  { id: "B9", name: "Field dispatch and scheduling", dept: "dept_operations", cut: "cut_default", share: "share_dispatch", pitches: ["C3", "C4"] },
-  { id: "B10", name: "Multi-site roll-up", dept: "dept_operations", cut: "cut_reporting", share: "share_site_rollup", pitches: ["C4"] },
-  { id: "B11", name: "Engineering documents and specs", dept: "dept_engineering", cut: "cut_default", share: "share_engineering_docs", pitches: ["C3"] },
-  { id: "B12", name: "IT helpdesk tickets", dept: "dept_it", cut: "cut_default", share: "share_it_helpdesk", pitches: ["C2"] },
-  { id: "B13", name: "Marketing content", dept: "dept_marketing", cut: "cut_documents", share: "share_marketing_content", pitches: ["C1"] },
-  { id: "B14", name: "Contract and compliance review", dept: "dept_legal", cut: "cut_default", share: "share_contract_review", pitches: ["C2"] },
-  { id: "B15", name: "Executive reporting", dept: "dept_management", cut: "cut_reporting", share: "share_exec_reporting", pitches: ["C4"] },
+  {
+    id: "B3",
+    name: "Proposals and documents",
+    dept: "dept_admin",
+    cut: "cut_documents",
+    share: "share_proposals",
+    pitches: ["C1", "C3"],
+  },
+  {
+    id: "B4",
+    name: "Project coordination",
+    dept: "dept_admin",
+    cut: "cut_default",
+    share: "share_coordination",
+    pitches: ["C2", "C4"],
+  },
+  {
+    id: "B5",
+    name: "Invoicing and AP / AR",
+    dept: "dept_finance",
+    cut: "cut_default",
+    share: "share_invoicing",
+    pitches: ["C2"],
+  },
+  {
+    id: "B6",
+    name: "Management reporting",
+    dept: "dept_finance",
+    cut: "cut_reporting",
+    share: "share_reporting",
+    pitches: ["C2", "C4"],
+  },
+  {
+    id: "B7",
+    name: "Customer service inbox",
+    dept: "dept_customer_service",
+    cut: "cut_default",
+    share: "share_service_inbox",
+    pitches: ["C2", "C3"],
+  },
+  {
+    id: "B8",
+    name: "HR onboarding and admin",
+    dept: "dept_hr",
+    cut: "cut_default",
+    share: "share_hr_admin",
+    pitches: ["C2", "C3"],
+  },
+  {
+    id: "B9",
+    name: "Field dispatch and scheduling",
+    dept: "dept_operations",
+    cut: "cut_default",
+    share: "share_dispatch",
+    pitches: ["C3", "C4"],
+  },
+  {
+    id: "B10",
+    name: "Multi-site roll-up",
+    dept: "dept_operations",
+    cut: "cut_reporting",
+    share: "share_site_rollup",
+    pitches: ["C4"],
+  },
+  {
+    id: "B11",
+    name: "Engineering documents and specs",
+    dept: "dept_engineering",
+    cut: "cut_default",
+    share: "share_engineering_docs",
+    pitches: ["C3"],
+  },
+  {
+    id: "B12",
+    name: "IT helpdesk tickets",
+    dept: "dept_it",
+    cut: "cut_default",
+    share: "share_it_helpdesk",
+    pitches: ["C2"],
+  },
+  {
+    id: "B13",
+    name: "Marketing content",
+    dept: "dept_marketing",
+    cut: "cut_documents",
+    share: "share_marketing_content",
+    pitches: ["C1"],
+  },
+  {
+    id: "B14",
+    name: "Contract and compliance review",
+    dept: "dept_legal",
+    cut: "cut_default",
+    share: "share_contract_review",
+    pitches: ["C2"],
+  },
+  {
+    id: "B15",
+    name: "Executive reporting",
+    dept: "dept_management",
+    cut: "cut_reporting",
+    share: "share_exec_reporting",
+    pitches: ["C4"],
+  },
 ];
 
 /** Every area: the calculator always counts all of them. */
@@ -184,7 +282,9 @@ export const COUNTED_AREAS = USE_CASES.filter((u) => !u.upside).map((u) => u.id)
 
 /** Hours a year a team spends on the task today, before AI: staff × time share, or the AE's estimates × minutes. */
 function hoursOnTask(row: OutputRow, hoursYear: number): number {
-  return row.basis === "discovery" ? ((row.estimates ?? 0) * (row.minutes ?? 0)) / 60 : row.staff * row.share * hoursYear;
+  return row.basis === "discovery"
+    ? ((row.estimates ?? 0) * (row.minutes ?? 0)) / 60
+    : row.staff * row.share * hoursYear;
 }
 
 /** What that time costs the company today, before AI (0 for an area with no staff). */
@@ -230,10 +330,17 @@ export function alignStaff(inputs: Inputs, origins?: Record<string, string | nul
   const values: Record<string, number | null> = {};
   for (const k of STAFF_KEYS) values[k] = has(inputs[k]) ? Math.max(0, inputs[k] as number) : null;
   const found = STAFF_KEYS.reduce((a, k) => a + (values[k] ?? 0), 0);
-  const total = has(inputs.total_employees) && (inputs.total_employees as number) > 0 ? (inputs.total_employees as number) : null;
+  const total =
+    has(inputs.total_employees) && (inputs.total_employees as number) > 0 ? (inputs.total_employees as number) : null;
   const manual = (k: string) => origins?.[k] === "manual";
   const manualSum = STAFF_KEYS.filter(manual).reduce((a, k) => a + (values[k] ?? 0), 0);
-  const result: StaffAlignment = { values, found, total, scaled: false, manualOver: total != null && manualSum > total };
+  const result: StaffAlignment = {
+    values,
+    found,
+    total,
+    scaled: false,
+    manualOver: total != null && manualSum > total,
+  };
   if (total == null || found <= total) return result;
 
   const auto = STAFF_KEYS.filter((k) => !manual(k) && (values[k] ?? 0) > 0);
@@ -243,9 +350,14 @@ export function alignStaff(inputs: Inputs, origins?: Record<string, string | nul
   const exact = auto.map((k) => ({ k, v: ((values[k] as number) * target) / autoSum }));
   const out = exact.map((e) => ({ ...e, i: Math.floor(e.v) }));
   let left = target - out.reduce((a, e) => a + e.i, 0);
-  [...out].sort((a, b) => b.v - Math.floor(b.v) - (a.v - Math.floor(a.v))).forEach((e) => {
-    if (left > 0) { e.i += 1; left -= 1; }
-  });
+  [...out]
+    .sort((a, b) => b.v - Math.floor(b.v) - (a.v - Math.floor(a.v)))
+    .forEach((e) => {
+      if (left > 0) {
+        e.i += 1;
+        left -= 1;
+      }
+    });
   const aligned = { ...values };
   out.forEach((e) => (aligned[e.k] = e.i));
   return { ...result, values: aligned, scaled: true };
@@ -367,7 +479,10 @@ export interface CalcResult {
 export function suggestedPrice(employees: number | null | undefined, s: Settings): number | null {
   if (employees == null || !Number.isFinite(employees) || employees <= 0) return null;
   const base = Math.max(0, s.price_base);
-  const factor = Math.max(1, Math.pow(employees / Math.max(1, s.price_base_employees), Math.max(0, s.price_size_exponent)));
+  const factor = Math.max(
+    1,
+    Math.pow(employees / Math.max(1, s.price_base_employees), Math.max(0, s.price_size_exponent)),
+  );
   const raw = base * factor;
   const step = raw >= 1e6 ? 100_000 : 50_000;
   return Math.max(step, Math.round(raw / step) * step);
@@ -417,11 +532,32 @@ export function calculate(p: CalcParams): CalcResult {
     const on = selected.has(u.id);
     const note = (...keys: SettingKey[]) => on && keys.forEach((k) => used.add(k));
     const row: OutputRow = {
-      id: u.id, name: u.name, dept: u.dept, kind: u.upside ? "revenue" : "hours", inPitch: on, basis: "assumption",
-      staff, staffKnown: has(inputs[u.dept]), ai: 0, safety, share: 0, hoursSaved: 0, people: 0, savedPerYear: 0,
-      perPerson: 0, bidShare: 0, newRevenue: 0, margin: s.gross_margin, profitPerYear: 0,
-      counted: 0, capFactor: 1,
-      estimates: null, minutes: null, jobValue: null, winNow: null, winTarget: null,
+      id: u.id,
+      name: u.name,
+      dept: u.dept,
+      kind: u.upside ? "revenue" : "hours",
+      inPitch: on,
+      basis: "assumption",
+      staff,
+      staffKnown: has(inputs[u.dept]),
+      ai: 0,
+      safety,
+      share: 0,
+      hoursSaved: 0,
+      people: 0,
+      savedPerYear: 0,
+      perPerson: 0,
+      bidShare: 0,
+      newRevenue: 0,
+      margin: s.gross_margin,
+      profitPerYear: 0,
+      counted: 0,
+      capFactor: 1,
+      estimates: null,
+      minutes: null,
+      jobValue: null,
+      winNow: null,
+      winTarget: null,
     };
 
     if (u.upside) {
@@ -474,7 +610,10 @@ export function calculate(p: CalcParams): CalcResult {
     if (staff > 0 && people > max && people > 0) {
       const f = max / people;
       const before = mine.reduce((a, r) => a + r.counted, 0);
-      mine.forEach((r) => { r.capFactor *= f; r.counted *= f; });
+      mine.forEach((r) => {
+        r.capFactor *= f;
+        r.counted *= f;
+      });
       used.add("cap_dept_share");
       caps.push({
         key: "cap_dept_share",
@@ -493,7 +632,10 @@ export function calculate(p: CalcParams): CalcResult {
   const maxProfit = costSavings * s.cap_upside_ratio;
   if (rawProfit > 0 && costSavings > 0 && rawProfit > maxProfit) {
     const f = maxProfit / rawProfit;
-    rev.forEach((r) => { r.capFactor *= f; r.counted *= f; });
+    rev.forEach((r) => {
+      r.capFactor *= f;
+      r.counted *= f;
+    });
     used.add("cap_upside_ratio");
     caps.push({
       key: "cap_upside_ratio",
@@ -503,7 +645,9 @@ export function calculate(p: CalcParams): CalcResult {
       after: maxProfit,
     });
   } else if (rawProfit > 0 && costSavings === 0) {
-    flags.push("All the value comes from new revenue. Add staff for the hours-saving areas so the case also shows cost savings.");
+    flags.push(
+      "All the value comes from new revenue. Add staff for the hours-saving areas so the case also shows cost savings.",
+    );
   }
   const newRevenue = on.reduce((a, r) => a + r.newRevenue * (r.kind === "revenue" ? r.capFactor : 0), 0);
   const profitNewRevenue = rev.reduce((a, r) => a + r.counted, 0);

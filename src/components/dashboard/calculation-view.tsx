@@ -54,14 +54,19 @@ export function CalculationView({
   return (
     <div className="space-y-8">
       {/* Sticky bar: the way back, and a jump to each part. */}
-      <div style={{ top }} className="sticky z-20 -mx-4 border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur md:-mx-8 md:px-8">
+      <div
+        style={{ top }}
+        className="sticky z-20 -mx-4 border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur md:-mx-8 md:px-8"
+      >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button variant="outline" size="sm" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" /> Overview
           </Button>
           <div className="hidden min-w-0 sm:block">
             <p className="font-heading text-base font-bold leading-tight text-ink">Calculation</p>
-            <p className="truncate text-[11px] text-ink-muted">How the return for {company} is worked out, step by step</p>
+            <p className="truncate text-[11px] text-ink-muted">
+              How the return for {company} is worked out, step by step
+            </p>
           </div>
           <nav className="ml-auto flex gap-0.5 sm:gap-1" aria-label="Parts of the calculation">
             {JUMPS.map((j) => (
@@ -108,7 +113,12 @@ export function CalculationView({
           </p>
         ) : (
           // The deck is light only, like the shared page, so it reads the same in either theme.
-          <div className={cn(deckFont.variable, "deck space-y-6 rounded-[32px] bg-deck-page p-3 font-sans text-deck-ink sm:p-5")}>
+          <div
+            className={cn(
+              deckFont.variable,
+              "deck space-y-6 rounded-[32px] bg-deck-page p-3 font-sans text-deck-ink sm:p-5",
+            )}
+          >
             {/* The dashboard's own result, so the CXO slides match the calculator number for number. */}
             <CxoDeck company={company} r={api.result} settings={api.settings} />
           </div>

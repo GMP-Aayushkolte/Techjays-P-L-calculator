@@ -73,7 +73,15 @@ export function ViewSwap({ id, children, className }: { id: string; children: Re
  * A bar that grows from the left to `value` (0 to 1) and glides to each new value after an edit.
  * Uses scaleX, not width, so it never triggers layout and stays at 60 fps on phones.
  */
-export function Bar({ value, className, trackClassName }: { value: number; className?: string; trackClassName?: string }) {
+export function Bar({
+  value,
+  className,
+  trackClassName,
+}: {
+  value: number;
+  className?: string;
+  trackClassName?: string;
+}) {
   const v = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
   return (
     <div className={cn("h-2 overflow-hidden rounded-full bg-tile", trackClassName)}>
