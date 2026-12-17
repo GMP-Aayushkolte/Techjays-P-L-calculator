@@ -9,7 +9,6 @@ import { ArrowRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "./source-badge";
 import { RegionSelect } from "./region-select";
-import { usePageTracking } from "@/components/analytics/track";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
 
 const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
@@ -40,7 +39,6 @@ export function Dashboard({
 }) {
   const router = useRouter();
   const api = useSession(initial, pending, preview);
-  usePageTracking("calculator_opened", { session_id: initial.session.id }, !preview);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [panel, setPanel] = useState<"call" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -163,7 +161,6 @@ export function Dashboard({
           onHistory={() => setHistoryOpen(true)}
           onSave={() => save("save")}
           onShare={() => save("share")}
-          preview={preview}
         />
         {(api.error || notice) && (
           <p role="status" className={cn("animate-rise", api.error ? "text-sm text-bad" : "text-sm text-ink")}>

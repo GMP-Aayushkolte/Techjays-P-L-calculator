@@ -3,7 +3,6 @@ import { cleanOverrides, fillFromSources, loadSession } from "@/lib/session-data
 import { ALL_INPUT_KEYS } from "@/lib/fields";
 import { USE_CASES } from "@/lib/calculator";
 import { saveResult } from "@/lib/services/results";
-import { recordEvent } from "@/lib/services/analytics";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -101,9 +100,5 @@ export async function POST(req: Request, { params }: Ctx) {
   const saved = await saveResult(auth.supabase, id, body.action === "share");
   if (!saved) return json({ error: "Session not found." }, 404);
   if ("error" in saved) return json({ error: saved.error }, 400);
-  if (body.action === "share")
-    await recordEvent(auth.supabase, { event: "cxo_shared", sessionId: id, saved, origin: new URL(req.url).origin });
-  else
-    await recordEvent(auth.supabase, { event: "result_saved", sessionId: id, saved, origin: new URL(req.url).origin });
   return json({ result_id: saved.resultId, computed_at: saved.computedAt, share_path: saved.sharePath });
 }

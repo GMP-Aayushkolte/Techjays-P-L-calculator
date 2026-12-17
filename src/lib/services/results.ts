@@ -1,16 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadSession, type SessionData } from "@/lib/session-data";
-import { COUNTED_AREAS, calculate, costToday, resolveSettings, type CalcResult, type Inputs } from "@/lib/calculator";
+import { COUNTED_AREAS, calculate, resolveSettings, type CalcResult, type Inputs } from "@/lib/calculator";
 
-export interface SavedResult {
+interface SavedResult {
   resultId: string;
   computedAt: string;
   sharePath: string;
   session: SessionData;
   outputs: CalcResult;
-  /** The headline numbers, for emails and the CRM. */
-  totals: { costToday: number; savedByAi: number; hoursBack: number; costPerHour: number };
 }
 
 /**
@@ -58,18 +56,11 @@ export async function saveResult(
 
   if (share) await supabase.from("calculator_sessions").update({ status: "shared" }).eq("id", sessionId);
 
-  const live = outputs.rows.filter((x) => x.inPitch && x.kind === "hours" && x.basis !== "missing");
   return {
     resultId: saved.id,
     computedAt: saved.computed_at,
     sharePath: `/share/${saved.id}`,
     session: data,
     outputs,
-    totals: {
-      costToday: live.reduce((a, x) => a + costToday(x, outputs), 0),
-      savedByAi: outputs.costSavings,
-      hoursBack: live.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0),
-      costPerHour: outputs.costPerHour,
-    },
   };
 }
