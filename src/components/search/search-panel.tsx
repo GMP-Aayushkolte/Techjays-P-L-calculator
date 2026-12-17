@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ViewSwap } from "@/components/motion/reveal";
 import { ArrowRight, Building2, Globe, Link2, Mail, MapPin, Search, Users, AlertTriangle, Info } from "lucide-react";
-import { LookupResults } from "@/components/lookup-results";
+import { LookupResults } from "./lookup-results";
 import { Button } from "@/components/ui/button";
 import { cn, fmt, timeAgo } from "@/lib/utils";
 import { detectInput } from "@/lib/input-kind";

@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { TopBar, type LastLookup } from "@/components/top-bar";
+import { TopBar, type LastLookup } from "@/components/layout/top-bar";
 import { Ambient } from "@/components/motion/ambient";
 import { BrandIntro } from "@/components/motion/brand-intro";
 

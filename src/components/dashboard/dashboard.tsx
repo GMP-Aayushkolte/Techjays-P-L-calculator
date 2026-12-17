@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
-import { SourceBadge } from "@/components/source-badge";
+import { SourceBadge } from "./source-badge";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
 
 const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));

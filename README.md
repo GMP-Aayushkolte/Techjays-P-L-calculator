@@ -73,6 +73,9 @@ Copy `.env.example` to `.env.local` (locally) or set these in your host:
 npm install
 npm run dev          # http://localhost:3000
 npm test             # calculator and input-detection tests
+npm run lint         # ESLint
+npm run format       # Prettier (npm run format:check in CI)
+npm run typecheck
 npm run build
 ```
 
@@ -84,7 +87,7 @@ The app needs a host that runs Next.js server code (the `/api` routes keep the n
 
 1. Netlify → **Add new site → Import an existing project → GitHub** → pick `Techjays-P-L-calculator`. `netlify.toml` already sets the build; Netlify applies its Next.js runtime automatically.
 2. **Site configuration → Environment variables:** add every variable from step 3.
-3. Deploy. Each push to `main` redeploys.
+3. Deploy. Each push to the connected branch redeploys (`staging` deploys the staging site).
 4. Optional: add a custom domain under **Domain management**.
 
 **Time limit:** `/api/lookup` waits for the n8n workflow, which answers only after Apollo and MoltSets return. Netlify caps how long a server request can run, and the cap depends on your plan, so check it. If lookups time out, raise the limit or make the n8n workflow answer sooner.
@@ -138,10 +141,20 @@ All formulas are in `src/lib/calculator.ts` (pure functions, tested in `calculat
 ```
 src/app/(app)/page.tsx              Search page + recent lookups
 src/app/(app)/sessions/[id]/        Prospect dashboard
-src/app/(app)/share/[id]/           Read-only saved business case
+src/app/(app)/companies/[id]/       Opens a company's latest calculator
+src/app/(app)/preview/              Dashboard with sample data (development only)
+src/app/share/[id]/                 Read-only CXO summary
 src/app/api/lookup/                 → n8n webhook
 src/app/api/sessions/[id]/          read · edit_input · reset_input · save to calculator_results
+src/app/api/sessions/[id]/people/   people behind the staff counts (paged, searchable)
+src/app/api/sessions/[id]/summary/  what a lookup found, per source
 src/app/api/sessions/               manual entry when nothing is found (create_prefilled_session)
+src/components/search/              search form and lookup results
+src/components/home/                home page stat tiles
+src/components/dashboard/           prospect dashboard (inputs, calculation, people)
+src/components/cxo/                 CXO summary deck
+src/components/layout/              top bar
+src/components/brand|motion|ui/     logo, animation and base UI pieces
 src/lib/calculator.ts               the calculator
 src/lib/session-data.ts             one query set for the dashboard
 supabase/                           hardening, extra settings

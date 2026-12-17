@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ArrowRight, History, Loader2, PencilLine, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SourceBadge } from "@/components/source-badge";
+import { SourceBadge } from "./source-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt, timeAgo } from "@/lib/utils";

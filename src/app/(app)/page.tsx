@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { SearchPanel, type RecentLookup } from "@/components/search-panel";
-import { StatTiles, type HomeStats } from "@/components/home-overview";
+import { SearchPanel, type RecentLookup } from "@/components/search/search-panel";
+import { StatTiles, type HomeStats } from "@/components/home/home-overview";
 
 export const dynamic = "force-dynamic";
 

@@ -1,4 +1,4 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "ignoreDependencies": ["eslint", "eslint-config-next"]
+  "ignoreDependencies": ["eslint-config-next"]
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { MessageSquareText, RotateCcw } from "lucide-react";
-import { SourceBadge, type BadgeKind } from "@/components/source-badge";
+import { SourceBadge, type BadgeKind } from "./source-badge";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt } from "@/lib/utils";
 import { SOURCE_LABEL, type DbSource, type FieldUnit } from "@/lib/fields";
