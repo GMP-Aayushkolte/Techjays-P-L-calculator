@@ -35,7 +35,7 @@ import { USE_CASES, costToday, type CalcResult, type Settings } from "@/lib/calc
 import { Bar, Reveal } from "@/components/motion/reveal";
 import { cn, fmt } from "@/lib/utils";
 import { CompanyLogo } from "@/components/brand/company-logo";
-import { rateLabel, regionForRate } from "@/lib/regions";
+import { rateLabel, teamRates, regionForRate } from "@/lib/regions";
 
 // Body copy in the brand's Satoshi substitute (Manrope); headings keep the page's Outfit (see .deck in globals.css).
 export const deckFont = Manrope({
@@ -122,9 +122,14 @@ export function CxoDeck({
       tone: "bg-[#191A42]",
       title: "Public pay rates, not your salaries",
       text:
-        regionForRate(r.costPerHour)?.key === "us"
+        (regionForRate(r.costPerHour)?.key === "us"
           ? `Staff cost uses the US government average: $${r.costPerHour.toFixed(2)} an hour with benefits.`
-          : `Staff cost uses ${rateLabel(r.costPerHour)}, with benefits.`,
+          : `Staff cost uses ${rateLabel(r.costPerHour)}, with benefits.`) +
+        (r.mixedRates
+          ? ` ${teamRates(r)
+              .map((t) => t.text)
+              .join("; ")}.`
+          : ""),
     },
     {
       icon: Gauge,
@@ -221,7 +226,7 @@ export function CxoDeck({
             icon={Receipt}
             value={money(costNow)}
             label="Cost of this work today, a year"
-            sub={`Staff time on these tasks across ${intl(areas.length)} areas, at $${r.costPerHour.toFixed(2)} an hour`}
+            sub={`Staff time on these tasks across ${intl(areas.length)} areas, at ${r.mixedRates ? "each team's regional rate" : `$${r.costPerHour.toFixed(2)} an hour`}`}
           />
           <Stat
             icon={Wallet}
@@ -313,9 +318,14 @@ export function CxoDeck({
           </table>
         </div>
         <p className="mt-2 text-xs text-deck-ink/60">
-          Cost today = team × work hours × time on task × ${r.costPerHour.toFixed(2)} an hour. Saved by AI keeps only{" "}
-          {safetyPct}% of the time Techjays has cut for other clients, and no team frees more than{" "}
-          {Math.round(settings.cap_dept_share * 100)}% of its time.
+          Cost today = team × work hours × time on task ×{" "}
+          {r.mixedRates
+            ? `the team's rate ($${r.costPerHour.toFixed(2)} an hour; ${teamRates(r)
+                .map((t) => `${t.label} $${t.rate.toFixed(2)}`)
+                .join(", ")})`
+            : `$${r.costPerHour.toFixed(2)} an hour`}
+          . Saved by AI keeps only {safetyPct}% of the time Techjays has cut for other clients, and no team frees more
+          than {Math.round(settings.cap_dept_share * 100)}% of its time.
         </p>
       </Slide>
 

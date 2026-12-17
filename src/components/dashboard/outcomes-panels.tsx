@@ -18,7 +18,7 @@ import {
 // ---------- Colour by source --------------------------------------------------
 
 import { inputTone, type Tone } from "./tones";
-import { rateLabel } from "@/lib/regions";
+import { rateLabel, teamRates } from "@/lib/regions";
 export { inputTone, type Tone };
 
 const TONE: Record<Tone, string> = {
@@ -370,7 +370,12 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
           edit={e.setting("cost_per_hour", r.costPerEmployee, "usd", r.hoursYear || 1)}
         />
         <span className="ml-1">
-          People = hours saved ÷ {fmt.int(r.hoursYear)} · Saved a year = people × {fmt.usd(r.costPerEmployee)}
+          People = hours saved ÷ {fmt.int(r.hoursYear)} · Saved a year = people ×{" "}
+          {r.mixedRates
+            ? `cost per employee (${fmt.usd(r.costPerEmployee)}; ${teamRates(r)
+                .map((t) => `${t.label} ${fmt.usd(t.rate * r.hoursYear)}`)
+                .join(", ")})`
+            : fmt.usd(r.costPerEmployee)}
         </span>
       </div>
       <div className="-mx-5 overflow-x-auto">
@@ -647,7 +652,8 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
         <div className="min-w-0">
           <p className="font-heading font-bold text-ink">Staff time on these tasks today</p>
           <p className="text-xs text-ink-muted">
-            {counted} of {rows.length} areas with staff · hours on the task × ${r.costPerHour.toFixed(2)} an hour
+            {counted} of {rows.length} areas with staff · hours on the task ×{" "}
+            {r.mixedRates ? "each team's rate" : `$${r.costPerHour.toFixed(2)} an hour`}
           </p>
         </div>
         <p className="ml-auto font-heading text-2xl font-bold tnum text-accent-ink">
@@ -712,6 +718,15 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
         </p>
       ) : (
         <p className="text-xs text-ink-muted">Cost per hour for this company: {rateLabel(r.costPerHour)}.</p>
+      )}
+      {r.mixedRates && (
+        <p className="text-xs text-ink-muted">
+          Teams in another region:{" "}
+          {teamRates(r)
+            .map((t) => t.text)
+            .join(" · ")}
+          .
+        </p>
       )}
     </Step>
   );

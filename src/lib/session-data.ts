@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from "@/lib/calculator";
+import { DEFAULT_SETTINGS, isDeptRateKey } from "@/lib/calculator";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DbSource, ProviderSource } from "./fields";
@@ -234,13 +234,13 @@ export async function fillFromSources(supabase: SupabaseClient, sessionId: strin
   return true;
 }
 
-/** Keeps only known setting keys with non-negative numbers. */
+/** Keeps only known setting keys (and per-department rates) with non-negative numbers. */
 export function cleanOverrides(v: unknown): Record<string, number> {
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};
   const out: Record<string, number> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
     const n = Number(x);
-    if (k in DEFAULT_SETTINGS && Number.isFinite(n) && n >= 0) out[k] = n;
+    if ((k in DEFAULT_SETTINGS || isDeptRateKey(k)) && Number.isFinite(n) && n >= 0) out[k] = n;
   }
   return out;
 }

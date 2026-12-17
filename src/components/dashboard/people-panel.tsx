@@ -319,6 +319,7 @@ function samplePage(q: string, dept: string, offset: number): PeoplePage {
     matched: hits.length,
     withLinkedIn: all.filter((p) => p.url).length,
     byDept,
+    countries: {},
     people: hits.slice(offset, offset + PAGE),
     fetchedAt: null,
   };

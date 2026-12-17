@@ -265,9 +265,25 @@ function hoursOnTask(row: OutputRow, hoursYear: number): number {
     : row.staff * row.share * hoursYear;
 }
 
-/** What that time costs the company today, before AI (0 for an area with no staff). */
-export function costToday(row: OutputRow, r: { hoursYear: number; costPerHour: number }): number {
-  return row.basis === "missing" ? 0 : hoursOnTask(row, r.hoursYear) * r.costPerHour;
+/** What that time costs the company today, before AI, at the row's team rate (0 for an area with no staff). */
+export function costToday(row: OutputRow, r: { hoursYear: number }): number {
+  return row.basis === "missing" ? 0 : hoursOnTask(row, r.hoursYear) * row.rate;
+}
+
+/** Override key for one department's cost per hour, when its staff work somewhere else than the rest. */
+export function deptRateKey(dept: DeptKey): string {
+  return `rate:${dept}`;
+}
+
+/** True for a valid per-department rate key. */
+export function isDeptRateKey(key: string): boolean {
+  return DEPARTMENTS.some((d) => deptRateKey(d.key) === key);
+}
+
+/** The cost per hour a department uses: its own rate when one is set, else the company rate. */
+export function rateForDept(settings: Settings, dept: DeptKey): number {
+  const own = (settings as Record<string, number | undefined>)[deptRateKey(dept)];
+  return own != null && Number.isFinite(own) && own >= 0 ? own : settings.cost_per_hour;
 }
 
 /** Which output rows each department feeds ("used in" column). */
@@ -368,6 +384,8 @@ export interface OutputRow {
   /** "discovery" when the AE's call numbers replaced assumptions; "missing" when there is nothing to count. */
   basis: "discovery" | "assumption" | "missing";
   staff: number;
+  /** Employer cost per hour for this row's team (the company rate, or the team's own region). */
+  rate: number;
   /** True when the department has a count, even 0; false when no count exists yet. */
   staffKnown: boolean;
   /** AI time cut after the scenario multiplier (hours rows) or win-rate lift (revenue row). */
@@ -400,8 +418,11 @@ export interface CalcResult {
   version: 2;
   rows: OutputRow[];
   hoursYear: number;
+  /** The company's cost per hour; a team with its own region uses rateForDept instead. */
   costPerHour: number;
   costPerEmployee: number;
+  /** True when at least one counted team uses a rate other than costPerHour. */
+  mixedRates: boolean;
   safety: number;
   /** Multiplier the scenario put on every AI %, so an edited % can be stored unscaled. */
   scenarioFactor: number;
@@ -466,6 +487,7 @@ export function calculate(p: CalcParams): CalcResult {
       inPitch: on,
       basis: "assumption",
       staff,
+      rate: rateForDept(s, u.dept),
       staffKnown: has(inputs[u.dept]),
       ai: 0,
       safety,
@@ -517,7 +539,7 @@ export function calculate(p: CalcParams): CalcResult {
         note(u.share!);
       } else row.basis = "missing";
       row.people = hoursYear > 0 ? row.hoursSaved / hoursYear : 0;
-      row.savedPerYear = row.people * costPerEmployee;
+      row.savedPerYear = row.people * (row.rate * hoursYear);
     }
     return row;
   });
@@ -593,6 +615,7 @@ export function calculate(p: CalcParams): CalcResult {
     hoursYear,
     costPerHour: s.cost_per_hour,
     costPerEmployee,
+    mixedRates: on.some((r) => r.kind === "hours" && Math.abs(r.rate - s.cost_per_hour) >= 0.005),
     safety,
     scenarioFactor: scen,
     costSavings,

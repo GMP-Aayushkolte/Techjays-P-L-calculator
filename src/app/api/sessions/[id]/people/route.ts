@@ -19,6 +19,8 @@ export interface PeoplePage {
   matched: number;
   withLinkedIn: number;
   byDept: Record<string, number>;
+  /** Where each department's people work, when a source gave countries: { dept_finance: { India: 34 } }. */
+  countries: Record<string, Record<string, number>>;
   people: Person[];
   fetchedAt: string | null;
 }
@@ -53,11 +55,17 @@ export async function GET(req: Request, { params }: Ctx) {
     .limit(1)
     .maybeSingle();
 
-  // Saved entries: [linkedin key, name key, title, sources, name, LinkedIn link, department]. Counts saved
-  // before names were kept have no name: they are skipped, and the list fills in at the next refresh.
+  // Saved entries: [linkedin key, name key, title, sources, name, LinkedIn link, department, country]. Counts
+  // saved before names were kept have no name: they are skipped, and the list fills in at the next refresh.
   const raw = Array.isArray(snap?.people) ? (snap.people as unknown[]) : [];
   const all: Person[] = [];
+  const countries: Record<string, Record<string, number>> = {};
   for (const e of raw) {
+    if (Array.isArray(e) && typeof e[7] === "string" && e[7].trim()) {
+      const d = typeof e[6] === "string" && DEPT_KEYS.has(e[6]) ? e[6] : "dept_other";
+      const c = e[7].trim().slice(0, 60);
+      (countries[d] ??= {})[c] = (countries[d][c] ?? 0) + 1;
+    }
     if (!Array.isArray(e) || typeof e[4] !== "string" || !e[4].trim()) continue;
     const link = typeof e[5] === "string" && /^https:\/\/www\.linkedin\.com\/in\//.test(e[5]) ? e[5] : null;
     // Profile names carry emoji and symbols ("©️Shawn Carter", "📐 Simon"): trim them off the ends.
@@ -89,6 +97,7 @@ export async function GET(req: Request, { params }: Ctx) {
     matched: hits.length,
     withLinkedIn: all.filter((p) => p.url).length,
     byDept,
+    countries,
     people: hits.slice(offset, offset + limit),
     fetchedAt: (snap?.fetched_at as string | undefined) ?? null,
   };
