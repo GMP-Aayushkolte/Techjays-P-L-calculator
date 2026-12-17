@@ -19,7 +19,6 @@ export interface SessionRow {
   /** Settings changed for this calculator only. Empty until supabase/calculator-v2.sql has run. */
   overrides: Record<string, number>;
   scenario: "low" | "base" | "high";
-  price_usd: number | null;
   status: "draft" | "shared" | "archived";
   created_at: string;
   updated_at: string;
@@ -98,7 +97,7 @@ export interface SessionData {
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export async function loadSession(supabase: SupabaseClient, id: string): Promise<SessionData | null> {
-  const cols = "id, company_id, lookup_id, name, pitch, scenario, price_usd, status, created_at, updated_at";
+  const cols = "id, company_id, lookup_id, name, pitch, scenario, status, created_at, updated_at";
   // project_name, areas and overrides don't exist until supabase/calculator-v2.sql runs: fall back step by step.
   let session: Record<string, unknown> | null = null;
   for (const extra of [", project_name, areas, overrides", ", project_name, areas", ""]) {
@@ -165,7 +164,7 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
   });
 
   return {
-    session: { ...(session as unknown as SessionRow), price_usd: num(session.price_usd) },
+    session: session as unknown as SessionRow,
     company: company.data as CompanyRow,
     inputs: (inputs.data ?? []).map((r) => ({
       ...r,

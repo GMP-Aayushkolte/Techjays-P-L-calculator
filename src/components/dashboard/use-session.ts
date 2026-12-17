@@ -12,7 +12,7 @@ const STAFF_POLL_MS = 10_000;
 /**
  * Dashboard state. Typing updates `drafts` straight away so the calculator
  * recomputes on every keystroke; the value is saved through edit_input when the
- * AE leaves the field. Pitch, scenario and price work the same way.
+ * AE leaves the field. Pitch, scenario and project settings work the same way.
  */
 export function useSession(initial: SessionData, pendingFromLookup: string[], offline = false) {
   const [data, setData] = useState(initial);
@@ -79,7 +79,6 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     patch: Partial<{
       pitch: PitchKey;
       scenario: Scenario;
-      price: number;
       projectName: string;
       areas: string[];
       overrides: Record<string, number>;
@@ -118,7 +117,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   const result = useMemo(
     // Every hours-saving area counts (B1, B3–B15), at the published (base) figures: the value is cost saved by AI.
     // There is no Techjays price in the calculator: it shows the cost of the work today and what AI saves.
-    () => calculate({ inputs, origins, settings, areas: COUNTED_AREAS, scenario: "base", price: 0 }),
+    () => calculate({ inputs, origins, settings, areas: COUNTED_AREAS, scenario: "base" }),
     [inputs, origins, settings],
   );
 
@@ -227,7 +226,6 @@ function metaOf(d: SessionData) {
   return {
     pitch: s.pitch,
     scenario: s.scenario,
-    price: s.price_usd ?? 0,
     projectName: s.project_name ?? "",
     // Older calculators have no areas yet: start from their pitch's rows.
     areas: selectedAreas(s.areas, s.pitch),
@@ -259,7 +257,6 @@ function applyLocally(d: SessionData, body: Record<string, unknown>): SessionDat
     return { ...d, inputs };
   }
   const s = { ...d.session };
-  if (body.price !== undefined) s.price_usd = Number(body.price);
   if (body.overrides !== undefined) s.overrides = body.overrides as Record<string, number>;
   if (body.areas !== undefined) s.areas = body.areas as string[];
   if (body.project_name !== undefined) s.project_name = (body.project_name as string) || null;

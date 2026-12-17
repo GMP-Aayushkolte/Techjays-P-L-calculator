@@ -1,6 +1,6 @@
 # TechJays ROI Calculator
 
-Prospect lookup and ROI / P&L calculator for TechJays account executives. An AE types any identifier for a prospect; the app sends it to the n8n enrichment workflow (Apollo, Clay, MoltSets), shows the company on a dashboard and prefills a calculator the AE edits live during the call.
+Prospect lookup and cost / AI-savings calculator for TechJays account executives. An AE types any identifier for a prospect; the app sends it to the n8n enrichment workflow (Apollo, Clay, MoltSets), shows the company on a dashboard and prefills a calculator the AE edits live during the call.
 
 Powered by Dollar Revenue Group.
 
@@ -30,7 +30,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 2. Optional: run `supabase/security-hardening.sql`. The app itself doesn't need it (the server's secret key bypasses RLS), but it stops anyone who signs up through the Supabase API from writing to `app_users` or the settings.
 3. Optional: run `supabase/extra-settings.sql` so admins can edit the remaining assumptions (time-on-task shares and scenario multipliers). Without it the app uses built-in defaults and still tags them as assumptions.
 4. Run `supabase/calculator-v2.sql` once. It adds the project name and areas to each calculator, and the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live) so they can be edited in Settings. Until it runs the calculator uses built-in defaults and can't save a project name or areas.
-   Then run `supabase/cxo-caps.sql` once, so the credibility caps (30% of a department, new-revenue profit ≤ cost savings, flag ROI above 20×) can be changed in Settings.
+   Then run `supabase/cxo-caps.sql` once, so the credibility caps (30% of a department, new-revenue profit ≤ cost savings) can be changed in Settings.
    Then run `supabase/new-areas.sql` once, so the time-on-task percentages for areas B11–B15 (Engineering / R&D, IT, Marketing, Legal / compliance, Management) can be changed in Settings.
 5. **Users:** there is no sign-in. On first use the app creates one shared `app_users` row, `guest@p-l-calculator.app` ("Guest", role `admin`), and records every lookup, edit and saved result against it. Settings is open to everyone.
 
@@ -114,16 +114,17 @@ The site follows the Techjays Brand Guidelines 2026. DRG is the secondary brand.
   - `techjays-tagline-{black,white}.png` is the logo + tagline lockup, used in the top bar and on the CXO summary.
   - `techjays-{black,white}.svg` is the plain lockup.
   - `src/app/icon.svg` is the app icon: the white mark on Deep Indigo.
-- **DRG logos:** `public/brand/drg-logo-{gradient,black,white}.png` and `drg-icon-{green,dark}.png`.
 
 ## Calculator
 
 All formulas are in `src/lib/calculator.ts` (pure functions, tested in `calculator.test.ts`):
 
-- **Hard savings come only from hires avoided:** per department, `min(people freed, staff × 12-month growth)`, valued at 1,800 productive hours × $46.89 per hour, plus cost per hire.
-- **Year 1 counts 62.5% of a full year** (3 months build, 3 at 50%, 6 at full). There is no TechJays price in the calculator: it shows the cost of the work today and the cost AI saves.
-- 3-year ROI, NPV at the discount rate, and payback found month by month.
-- **Revenue upside** (win-rate lift) is shown separately and never enters ROI or the headline. Freed time beyond hires avoided is shown as "capacity freed, not counted".
+- **Cost today** per area = staff × share of time on the task × work hours a year × cost per hour.
+- **Saved by AI** = that time × the AI time cut × the safety cut, valued at the same cost per hour.
+  One department can free at most 30% of its people across all its areas.
+- **Year 1** counts nothing for the months it takes to go live; **3 years** = year 1 + two full years.
+- There is no TechJays price, ROI or payback in the calculator: it shows the cost of the work today and what AI saves.
+- **Win-rate revenue** (B2) is not counted in the CXO summary (`COUNTED_AREAS`).
 - **Discovery inputs replace assumptions:** estimates × minutes replace estimating time-on-task share; estimates × job value × win rates replace bookings per rep and bid share.
 - Constants come from `calculator_settings`. Any setting a result uses that is flagged `is_assumption` is listed under the result with an assumption tag.
 

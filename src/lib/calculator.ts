@@ -1,8 +1,8 @@
 /*
-  Techjays ROI calculator: pure functions, no I/O.
+  Techjays ValueSight calculator: pure functions, no I/O.
   Runs in the browser on every keystroke and on the server when a result is saved.
 
-  Follows the reference "how the ROI is calculated" sheet:
+  Follows the reference "how the value is calculated" sheet:
    • hours saved   = staff × work hours a year × time on the task × AI time cut × safety cut
    • people        = hours saved ÷ work hours a year
    • saved a year  = people × cost per employee (cost per hour × work hours a year)
@@ -10,19 +10,12 @@
    • profit        = new revenue × profit margin
    • annual value  = cost savings + profit on new revenue
    • year-1 value  = annual value × (12 − months to go live) ÷ 12
-   Full cost (what a CFO counts):
-   • one-time cost = Techjays price + the prospect's team time (internal hours × cost per hour)
-   • running cost  = price × running_cost_pct a year (licence, support, hosting), from go-live
-   • year-1 cost   = one-time cost + running cost × months live ÷ 12
-   • year-1 profit = year-1 value − year-1 cost;  net ROI = year-1 profit ÷ year-1 cost
-   • payback       = months to go live + one-time cost ÷ (value per month − running cost per month)
-   3-year view: years 2 and 3 count the full annual value and the full running cost.
+   • 3-year value  = year-1 value + 2 × annual value
   Discovery inputs from the call replace the matching assumptions.
 
   Credibility caps, so a CXO never sees a number they would dismiss:
    • one department can free at most cap_dept_share of its people (30%), across all its areas
    • profit on new revenue counts at most cap_upside_ratio × cost savings (1×): the case rests on savings
-   • a year-1 ROI above roi_flag (20×) is flagged for the AE to check with call inputs or the price
 */
 import { DEPARTMENTS, type DeptKey, type PitchKey, type Scenario } from "./fields";
 
@@ -71,15 +64,6 @@ export const DEFAULT_SETTINGS = {
   // Credibility caps (see the header).
   cap_dept_share: 0.3,
   cap_upside_ratio: 1,
-  roi_flag: 20,
-  // Full cost: yearly running cost as a share of the price, and the prospect's team time to set it up.
-  running_cost_pct: 0.2,
-  internal_hours: 200,
-  // Suggested price: price_base for a company of price_base_employees, growing with the square root
-  // of headcount (10× the staff → about 3.2× the price), so large enterprises get a price that fits.
-  price_base: 200_000,
-  price_base_employees: 1000,
-  price_size_exponent: 0.5,
   // No longer used by the maths; kept so older saved settings still load.
   productive_hours: 1800,
   cost_per_hire: 5475,
@@ -118,14 +102,8 @@ export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumptio
   scenario_high: "assumption",
   cap_dept_share: "assumption",
   cap_upside_ratio: "assumption",
-  roi_flag: "assumption",
   productive_hours: "assumption",
   cost_per_hire: "assumption",
-  running_cost_pct: "assumption",
-  internal_hours: "assumption",
-  price_base: "assumption",
-  price_base_employees: "assumption",
-  price_size_exponent: "assumption",
   discount_rate: "assumption",
 };
 
@@ -372,7 +350,6 @@ interface CalcParams {
   areas?: string[] | null;
   pitch?: PitchKey;
   scenario: Scenario;
-  price: number;
 }
 
 /** The use-case ids a project counts: its chosen areas, else its pitch's rows, else all. */
@@ -434,66 +411,16 @@ export interface CalcResult {
   annualValue: number;
   monthsToLive: number;
   year1Value: number;
-  price: number;
-  /** The prospect's own team time to set it up: internal hours × cost per hour. */
-  internalHours: number;
-  internalCost: number;
-  /** Price + team time. */
-  oneTimeCost: number;
-  /** Licence, support and hosting for a full year: price × running_cost_pct. */
-  runningCostYear: number;
-  /** One-time cost + running cost for the months live in year 1. */
-  year1Cost: number;
-  /** Year-1 value − year-1 cost. */
-  year1Profit: number;
-  /** Year-1 profit ÷ year-1 cost. Null without a cost. */
-  roiYear1: number | null;
-  monthlyValue: number;
-  /** Months to go live + months of net value that repay the one-time cost. Null if it never pays back. */
-  paybackMonths: number | null;
-  /** Years 1–3: value, cost, net and running total. */
-  years: YearLine[];
+  /** Year-1 value + two full years. */
   threeYearValue: number;
-  threeYearCost: number;
-  threeYearNet: number;
-  /** 3-year net ÷ 3-year cost. */
-  roi3y: number | null;
   /** Settings the ticked areas used, so the UI can tag the assumptions. */
   usedSettings: SettingKey[];
   /** Caps that lowered a value, in plain words. */
   caps: CapNote[];
   /** Warnings for the AE: the result would not survive a CFO's first question. */
   flags: string[];
-  /** Price that fits the company's size (see suggestedPrice), or null with no headcount. */
-  suggestedPrice: number | null;
-  /** Employees the suggestion is based on. */
-  employees: number | null;
   /** Staff per department as used, aligned to total employees (see alignStaff). */
   staff: StaffAlignment;
-}
-
-/**
- * A price that fits the company's size: price_base up to price_base_employees, then growing with
- * headcount ^ price_size_exponent. Rounded to $50k (to $100k from $1M). Null without a headcount.
- */
-export function suggestedPrice(employees: number | null | undefined, s: Settings): number | null {
-  if (employees == null || !Number.isFinite(employees) || employees <= 0) return null;
-  const base = Math.max(0, s.price_base);
-  const factor = Math.max(
-    1,
-    Math.pow(employees / Math.max(1, s.price_base_employees), Math.max(0, s.price_size_exponent)),
-  );
-  const raw = base * factor;
-  const step = raw >= 1e6 ? 100_000 : 50_000;
-  return Math.max(step, Math.round(raw / step) * step);
-}
-
-export interface YearLine {
-  year: 1 | 2 | 3;
-  value: number;
-  cost: number;
-  net: number;
-  cumulative: number;
 }
 
 export interface CapNote {
@@ -508,7 +435,7 @@ const n = (v: number | null | undefined) => (typeof v === "number" && Number.isF
 const has = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
 export function calculate(p: CalcParams): CalcResult {
-  const { settings: s, price } = p;
+  const { settings: s } = p;
   // Staff counts aligned to total employees: every row, cap and total below uses these.
   const staffAlign = alignStaff(p.inputs, p.origins);
   const inputs: Inputs = { ...p.inputs, ...staffAlign.values };
@@ -654,31 +581,7 @@ export function calculate(p: CalcParams): CalcResult {
   const annualValue = costSavings + profitNewRevenue;
   const monthsToLive = Math.min(12, Math.max(0, s.months_to_live));
   const year1Value = (annualValue * (12 - monthsToLive)) / 12;
-  const monthsLive = 12 - monthsToLive;
-  const internalHours = Math.max(0, s.internal_hours);
-  const internalCost = internalHours * s.cost_per_hour;
-  const oneTimeCost = price + internalCost;
-  const runningCostYear = price * Math.max(0, s.running_cost_pct);
-  const year1Cost = oneTimeCost + (runningCostYear * monthsLive) / 12;
-  const year1Profit = year1Value - year1Cost;
-  const monthlyValue = annualValue / 12;
-  const monthlyNet = monthlyValue - runningCostYear / 12;
-  const roiYear1 = year1Cost > 0 ? year1Profit / year1Cost : null;
-  used.add("running_cost_pct");
-  used.add("internal_hours");
-
-  const years: YearLine[] = [];
-  let cumulative = 0;
-  for (const y of [1, 2, 3] as const) {
-    const value = y === 1 ? year1Value : annualValue;
-    const cost = y === 1 ? year1Cost : runningCostYear;
-    cumulative += value - cost;
-    years.push({ year: y, value, cost, net: value - cost, cumulative });
-  }
-  const threeYearValue = years.reduce((a, y) => a + y.value, 0);
-  const threeYearCost = years.reduce((a, y) => a + y.cost, 0);
-  const deptSum = STAFF_KEYS.reduce((a, k) => a + n(inputs[k]), 0);
-  const employees = has(inputs.total_employees) ? inputs.total_employees : deptSum > 0 ? deptSum : null;
+  const threeYearValue = year1Value + 2 * annualValue;
   if (staffAlign.manualOver) {
     flags.push(
       `The staff counts entered by hand add up to more than the ${fmt0(staffAlign.total!)} total employees. Check the department numbers or the total.`,
@@ -698,26 +601,10 @@ export function calculate(p: CalcParams): CalcResult {
     annualValue,
     monthsToLive,
     year1Value,
-    price,
-    internalHours,
-    internalCost,
-    oneTimeCost,
-    runningCostYear,
-    year1Cost,
-    year1Profit,
-    roiYear1,
-    monthlyValue,
-    paybackMonths: monthlyNet > 0 ? monthsToLive + oneTimeCost / monthlyNet : null,
-    years,
     threeYearValue,
-    threeYearCost,
-    threeYearNet: threeYearValue - threeYearCost,
-    roi3y: threeYearCost > 0 ? (threeYearValue - threeYearCost) / threeYearCost : null,
     usedSettings: Array.from(used),
     caps,
     flags,
-    suggestedPrice: suggestedPrice(employees, s),
-    employees,
     staff: staffAlign,
   };
 }

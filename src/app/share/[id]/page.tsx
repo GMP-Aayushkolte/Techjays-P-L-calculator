@@ -18,7 +18,6 @@ export const metadata: Metadata = {
 };
 
 type Meta = {
-  price_usd: number | null;
   overrides?: Record<string, number>;
   company: { name: string; domain: string | null };
   fields?: { field: string; value: number | null; origin: string | null }[];
@@ -72,7 +71,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
     ...(meta.overrides ?? {}),
   };
   const origins = Object.fromEntries(meta.fields.map((f) => [f.field, f.origin]));
-  const r = calculate({ inputs: values, origins, settings, areas: COUNTED_AREAS, scenario: "base", price: 0 });
+  const r = calculate({ inputs: values, origins, settings, areas: COUNTED_AREAS, scenario: "base" });
   const staffTone: Record<string, Tone> = Object.fromEntries(
     meta.fields.filter((f) => f.field.startsWith("dept_")).map((f) => [f.field, inputTone(f.origin, f.value)]),
   );
@@ -166,7 +165,6 @@ function previewResult() {
     id: "preview",
     session_id: "00000000-0000-0000-0000-000000000000",
     inputs: {
-      price_usd: 350_000,
       overrides: {},
       company: { name: "Sample Manufacturing Co", domain: "example.com" },
       fields: Object.entries(staff).map(([field, value]) => ({ field, value, origin: "apollo" })),

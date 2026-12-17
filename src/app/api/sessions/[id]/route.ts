@@ -17,10 +17,10 @@ export async function GET(_req: Request, { params }: Ctx) {
   return data ? json(data) : json({ error: "Session not found." }, 404);
 }
 
-// PATCH: edit a field, reset it to its source, or change pitch / scenario / price.
+// PATCH: edit a field, reset it to its source, or change pitch / scenario / project settings.
 //   { action: "edit",  field, value, note? }   -> edit_input()
 //   { action: "reset", field }                 -> reset_input()
-//   { action: "meta",  pitch?, scenario?, price?, project_name?, areas? }
+//   { action: "meta",  pitch?, scenario?, project_name?, areas?, overrides? }
 export async function PATCH(req: Request, { params }: Ctx) {
   const { id } = await params;
   if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
@@ -72,11 +72,6 @@ export async function PATCH(req: Request, { params }: Ctx) {
         return json({ error: "Enter a number of 0 or more." }, 400);
       patch.overrides = clean;
     }
-    if (body.price !== undefined) {
-      const p = Number(body.price);
-      if (!Number.isFinite(p) || p < 0) return json({ error: "Price must be 0 or more." }, 400);
-      patch.price_usd = p;
-    }
     const { error } = await supabase.from("calculator_sessions").update(patch).eq("id", id);
     if (error && /project_name|areas|overrides/.test(error.message)) {
       return json(
@@ -115,7 +110,6 @@ export async function POST(req: Request, { params }: Ctx) {
     settings,
     areas: COUNTED_AREAS,
     scenario: "base",
-    price: 0,
   });
 
   const { data: saved, error } = await supabase
@@ -128,7 +122,6 @@ export async function POST(req: Request, { params }: Ctx) {
         overrides: data.session.overrides,
         areas: COUNTED_AREAS,
         scenario: "base",
-        price_usd: data.session.price_usd,
         company: { name: data.company.name, domain: data.company.domain },
         fields: data.inputs.map((i) => ({ field: i.field_key, value: i.value_num, origin: i.origin, note: i.note })),
       },

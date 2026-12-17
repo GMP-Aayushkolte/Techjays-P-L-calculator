@@ -49,7 +49,6 @@ function sample(): SessionData {
       areas: null,
       overrides: {},
       scenario: "base",
-      price_usd: 350_000,
       status: "draft",
       created_at: now,
       updated_at: now,
