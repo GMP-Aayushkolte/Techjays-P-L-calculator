@@ -103,17 +103,18 @@ Any Node 20+ server works too: `npm run build && npm start`.
   10 minutes. Company logos come from the stored Apollo record, so they cost nothing extra.
 - **Salary regions**: "Where the staff work" sets the company's cost per hour (`src/lib/regions.ts`). The US
   rate is the BLS figure; the others are labelled estimates to confirm.
-- **A team in another region** (e.g. Finance in India) gets its own rate, stored as the override
-  `rate:<dept key>`. Only that team's cost today and savings change; hours saved stay the same, and with no team
-  regions every figure is the same as before.
-- **Country mix from MoltSets**: after each fresh lookup (not cache hits) the workflow counts the company's people in
-  13 countries, then each team in the main ones (at most 3), using MoltSets totals with `limit: 1` (about 13 + 33
-  calls). Saved as the `moldsets` / `people/countries` snapshot; the dashboard suggests a region for the company
-  and each team from it.
-- **Suggested regions**: the n8n staff count keeps each person's country when Apollo, MoltSets or Clay return
-  one (8th item of each saved person, plus `countries` per department in the snapshot). The dashboard suggests a
-  team's region when at least 3 people have a country and most are in one region. Re-import
-  `n8n/techjays-prospect-calculator-n8n.json` into n8n for this; until then nothing is suggested.
+- **Rates from where the employees work** (`withPeopleRates` in `src/lib/regions.ts`): the staff count keeps each
+  person's country; each team with at least 5 people with a known country gets a rate blended from its people's
+  regions (weighted by headcount), and the company rate is blended from everyone (at least 10 people). These sit
+  under the AE's own choices as `people:<key>` settings and are not stored as overrides; saving a snapshot
+  recomputes them on the server (`src/lib/country-mix.ts`), so the CXO summary matches the dashboard.
+- **A team in another region**: the AE can pick a region for any team (`rate:<dept key>`), or "Same as company"
+  (stored as -1). Only that team's cost today and savings change; hours saved stay the same. With no country data
+  and no choices, every figure is the same as before.
+- **Country mix from MoltSets**: after each fresh lookup the workflow also counts the company's people in 13
+  countries, then each team in the main ones, using MoltSets totals (`limit: 1`). Saved as the `moldsets` /
+  `people/countries` snapshot. Re-import `n8n/techjays-prospect-calculator-n8n.json` into a new workflow (pasting
+  into the old one renames nodes with a "1" and breaks the code that refers to them).
 
 ## Guided tour
 

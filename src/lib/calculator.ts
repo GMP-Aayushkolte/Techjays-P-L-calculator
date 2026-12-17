@@ -280,10 +280,42 @@ export function isDeptRateKey(key: string): boolean {
   return DEPARTMENTS.some((d) => deptRateKey(d.key) === key);
 }
 
-/** The cost per hour a department uses: its own rate when one is set, else the company rate. */
-export function rateForDept(settings: Settings, dept: DeptKey): number {
-  const own = (settings as Record<string, number | undefined>)[deptRateKey(dept)];
-  return own != null && Number.isFinite(own) && own >= 0 ? own : settings.cost_per_hour;
+/** Where a cost per hour came from: the default (BLS), where the employees work, or set by the AE. */
+export type RateFrom = "default" | "people" | "set";
+
+/**
+ * Rates worked out from where the employees work are kept apart from the AE's own, as "people:<key>", so the
+ * AE's choice always wins and a rate can say where it came from.
+ */
+export function peopleKey(key: string): string {
+  return `people:${key}`;
+}
+
+const num = (s: Settings, key: string): number | undefined => {
+  const v = (s as Record<string, number | undefined>)[key];
+  return v != null && Number.isFinite(v) ? v : undefined;
+};
+
+/** The company's cost per hour: the AE's rate, else where the employees work, else the default. */
+export function companyRate(settings: Settings): { rate: number; from: RateFrom } {
+  const people = num(settings, peopleKey("cost_per_hour"));
+  if (people != null && people >= 0) return { rate: people, from: "people" };
+  const set = Math.abs(settings.cost_per_hour - DEFAULT_SETTINGS.cost_per_hour) >= 0.005;
+  return { rate: settings.cost_per_hour, from: set ? "set" : "default" };
+}
+
+/**
+ * The cost per hour a department uses: the AE's rate for the team (-1 = same as the company), else where the
+ * team's employees work, else the company rate.
+ */
+export function deptRate(settings: Settings, dept: DeptKey): { rate: number; from: RateFrom } {
+  const own = num(settings, deptRateKey(dept));
+  const company = companyRate(settings);
+  if (own != null && own < 0) return company;
+  if (own != null) return { rate: own, from: "set" };
+  const people = num(settings, peopleKey(deptRateKey(dept)));
+  if (people != null && people >= 0) return { rate: people, from: "people" };
+  return company;
 }
 
 /** Which output rows each department feeds ("used in" column). */
@@ -386,6 +418,8 @@ export interface OutputRow {
   staff: number;
   /** Employer cost per hour for this row's team (the company rate, or the team's own region). */
   rate: number;
+  /** Where that rate came from. */
+  rateFrom: RateFrom;
   /** True when the department has a count, even 0; false when no count exists yet. */
   staffKnown: boolean;
   /** AI time cut after the scenario multiplier (hours rows) or win-rate lift (revenue row). */
@@ -423,6 +457,8 @@ export interface CalcResult {
   costPerEmployee: number;
   /** True when at least one counted team uses a rate other than costPerHour. */
   mixedRates: boolean;
+  /** Where the company rate came from: the default (BLS), where the employees work, or set by the AE. */
+  rateFrom: RateFrom;
   safety: number;
   /** Multiplier the scenario put on every AI %, so an edited % can be stored unscaled. */
   scenarioFactor: number;
@@ -466,7 +502,8 @@ export function calculate(p: CalcParams): CalcResult {
   if (p.scenario !== "base") used.add(p.scenario === "low" ? "scenario_low" : "scenario_high");
 
   const hoursYear = s.work_hours_year;
-  const costPerEmployee = s.cost_per_hour * hoursYear;
+  const company = companyRate(s);
+  const costPerEmployee = company.rate * hoursYear;
   const safety = s.safety_cut;
 
   const estimates = has(inputs.estimates_per_year) ? inputs.estimates_per_year : null;
@@ -487,7 +524,7 @@ export function calculate(p: CalcParams): CalcResult {
       inPitch: on,
       basis: "assumption",
       staff,
-      rate: rateForDept(s, u.dept),
+      ...(({ rate, from }) => ({ rate, rateFrom: from }))(deptRate(s, u.dept)),
       staffKnown: has(inputs[u.dept]),
       ai: 0,
       safety,
@@ -613,9 +650,10 @@ export function calculate(p: CalcParams): CalcResult {
     version: 2,
     rows,
     hoursYear,
-    costPerHour: s.cost_per_hour,
+    costPerHour: company.rate,
     costPerEmployee,
-    mixedRates: on.some((r) => r.kind === "hours" && Math.abs(r.rate - s.cost_per_hour) >= 0.005),
+    mixedRates: on.some((r) => r.kind === "hours" && Math.abs(r.rate - company.rate) >= 0.005),
+    rateFrom: company.from,
     safety,
     scenarioFactor: scen,
     costSavings,

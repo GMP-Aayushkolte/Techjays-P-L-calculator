@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type CalcResult } from "./calculator";
+import { DEFAULT_SETTINGS, deptRateKey, peopleKey, type CalcResult } from "./calculator";
 import { DEPARTMENTS, type DeptKey } from "./fields";
 
 /**
@@ -56,7 +56,8 @@ export function regionForRate(rate: number): Region | null {
 }
 
 /** One line for the screen and the CXO summary: which region and rate the costs use. */
-export function rateLabel(rate: number): string {
+export function rateLabel(rate: number, from?: "default" | "people" | "set"): string {
+  if (from === "people") return `$${rate.toFixed(2)} an hour, blended from where the employees work (estimate)`;
   const r = regionForRate(rate);
   const usd = `$${rate.toFixed(2)} an hour`;
   if (!r) return `${usd} (rate entered for this company)`;
@@ -141,31 +142,80 @@ export function regionForCountry(country: string): Region | null {
   return REGIONS.find((r) => r.key === key) ?? null;
 }
 
-/** A region the people data points to for one team: the region most of its people with a known country are in. */
-export interface RegionHint {
-  region: Region;
-  /** People in that region, and people with a known country. */
-  inRegion: number;
+/** Where a group of people work, blended into one cost per hour (weighted by people in each region). */
+interface Blend {
+  rate: number;
+  /** People in a country with a region, and people in countries without one (left out of the rate). */
   known: number;
+  unknown: number;
+  parts: { region: Region; n: number }[];
+}
+
+/** Fewest people with a known country before their locations set a team's rate, or the company's. */
+export const MIN_TEAM_PEOPLE = 5;
+const MIN_COMPANY_PEOPLE = 10;
+
+/** Blends { country: people } into one rate, or null when fewer than `min` people have a country with a region. */
+export function blendRate(countries: Record<string, number> | undefined, min = 1): Blend | null {
+  const by = new Map<string, number>();
+  let unknown = 0;
+  for (const [c, n] of Object.entries(countries ?? {})) {
+    if (!(n > 0)) continue;
+    const r = regionForCountry(c);
+    if (r) by.set(r.key, (by.get(r.key) ?? 0) + n);
+    else unknown += n;
+  }
+  const parts = [...by.entries()]
+    .map(([k, n]) => ({ region: REGIONS.find((r) => r.key === k)!, n }))
+    .sort((a, b) => b.n - a.n);
+  const known = parts.reduce((a, p) => a + p.n, 0);
+  if (!known || known < min) return null;
+  const rate = Math.round((parts.reduce((a, p) => a + p.region.rate * p.n, 0) / known) * 100) / 100;
+  return { rate, known, unknown, parts };
+}
+
+/** Where a company's people work: per team ({ dept_finance: { India: 241 } }) and, from MoltSets, overall. */
+export interface CountryMix {
+  countries: Record<string, Record<string, number>>;
+  companyCountries: Record<string, number>;
+}
+
+/** The whole company's blend: MoltSets' company counts when there are enough, else every team's people added up. */
+export function companyBlend(mix: CountryMix): Blend | null {
+  const molt = blendRate(mix.companyCountries, MIN_COMPANY_PEOPLE);
+  if (molt) return molt;
+  const all: Record<string, number> = {};
+  for (const c of Object.values(mix.countries)) for (const [k, n] of Object.entries(c)) all[k] = (all[k] ?? 0) + n;
+  return blendRate(all, MIN_COMPANY_PEOPLE);
 }
 
 /**
- * Suggests a team's region from its people's countries ({ "India": 34, "United States": 4 }). Only when at least
- * 3 people have a known country and more than half of them are in one region; otherwise null.
+ * The calculator's settings with the rates from where the employees work: the company's and each team's with
+ * enough people, stored as "people:<key>" under the AE's own changes, which always win.
  */
-export function regionHint(countries: Record<string, number> | undefined): RegionHint | null {
-  if (!countries) return null;
-  const byRegion = new Map<string, number>();
-  let known = 0;
-  for (const [c, n] of Object.entries(countries)) {
-    const r = regionForCountry(c);
-    if (!r || !(n > 0)) continue;
-    known += n;
-    byRegion.set(r.key, (byRegion.get(r.key) ?? 0) + n);
+export function withPeopleRates<T extends object>(
+  settings: T,
+  overrides: Record<string, number>,
+  mix: CountryMix | null | undefined,
+): T {
+  const out: Record<string, number> = {};
+  if (mix) {
+    const co = companyBlend(mix);
+    if (co && !("cost_per_hour" in overrides)) out[peopleKey("cost_per_hour")] = co.rate;
+    for (const d of DEPARTMENTS) {
+      const b = blendRate(mix.countries[d.key], MIN_TEAM_PEOPLE);
+      if (b) out[peopleKey(deptRateKey(d.key))] = b.rate;
+    }
   }
-  const [key, inRegion] = [...byRegion.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
-  if (!key || known < 3 || inRegion! * 2 <= known) return null;
-  return { region: REGIONS.find((r) => r.key === key)!, inRegion: inRegion!, known };
+  return { ...settings, ...out, ...overrides };
+}
+
+/** "India 241 · United States 28 · 12 elsewhere" for a blend. */
+export function blendText(b: Blend): string {
+  const parts = b.parts.slice(0, 3).map((p) => `${p.region.label} ${p.n.toLocaleString("en-US")}`);
+  const rest = b.parts.slice(3).reduce((a, p) => a + p.n, 0) + b.unknown;
+  if (rest) parts.push(`${rest.toLocaleString("en-US")} elsewhere`);
+  return parts.join(" · ");
 }
 
 /** Teams whose staff use another rate than the company's, in plain words ("Finance: India, $6.00 an hour"). */
@@ -176,7 +226,11 @@ export function teamRates(r: CalcResult): { dept: DeptKey; label: string; rate: 
     if (!x.inPitch || x.kind !== "hours" || seen.has(x.dept) || Math.abs(x.rate - r.costPerHour) < 0.005) continue;
     seen.add(x.dept);
     const label = DEPARTMENTS.find((d) => d.key === x.dept)?.label ?? x.dept;
-    out.push({ dept: x.dept, label, rate: x.rate, text: `${label}: ${rateLabel(x.rate)}` });
+    const text =
+      x.rateFrom === "people"
+        ? `${label}: $${x.rate.toFixed(2)} an hour, from where its employees work`
+        : `${label}: ${rateLabel(x.rate)}`;
+    out.push({ dept: x.dept, label, rate: x.rate, text });
   }
   return out;
 }

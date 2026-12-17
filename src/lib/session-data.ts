@@ -234,13 +234,15 @@ export async function fillFromSources(supabase: SupabaseClient, sessionId: strin
   return true;
 }
 
-/** Keeps only known setting keys (and per-department rates) with non-negative numbers. */
+/** Keeps only known setting keys with non-negative numbers, and per-department rates (-1 = same as the company). */
 export function cleanOverrides(v: unknown): Record<string, number> {
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};
   const out: Record<string, number> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
     const n = Number(x);
-    if ((k in DEFAULT_SETTINGS || isDeptRateKey(k)) && Number.isFinite(n) && n >= 0) out[k] = n;
+    if (!Number.isFinite(n)) continue;
+    if (k in DEFAULT_SETTINGS && n >= 0) out[k] = n;
+    else if (isDeptRateKey(k) && (n >= 0 || n === -1)) out[k] = n;
   }
   return out;
 }

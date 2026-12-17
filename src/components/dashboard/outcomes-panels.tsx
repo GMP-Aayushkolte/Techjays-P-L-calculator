@@ -679,7 +679,7 @@ export function CalcSteps({ r, staffTone, scenario }: { r: CalcResult; staffTone
 
 export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
   const e = useEdits();
-  const bls = Math.abs(r.costPerHour - DEFAULT_SETTINGS.cost_per_hour) < 0.005;
+  const bls = r.rateFrom !== "people" && Math.abs(r.costPerHour - DEFAULT_SETTINGS.cost_per_hour) < 0.005;
   return (
     <Step n={n} title="How cost per employee is calculated">
       <Chain>
@@ -717,7 +717,9 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
           year.
         </p>
       ) : (
-        <p className="text-xs text-ink-muted">Cost per hour for this company: {rateLabel(r.costPerHour)}.</p>
+        <p className="text-xs text-ink-muted">
+          Cost per hour for this company: {rateLabel(r.costPerHour, r.rateFrom)}.
+        </p>
       )}
       {r.mixedRates && (
         <p className="text-xs text-ink-muted">

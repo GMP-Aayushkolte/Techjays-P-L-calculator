@@ -122,9 +122,11 @@ export function CxoDeck({
       tone: "bg-[#191A42]",
       title: "Public pay rates, not your salaries",
       text:
-        (regionForRate(r.costPerHour)?.key === "us"
-          ? `Staff cost uses the US government average: $${r.costPerHour.toFixed(2)} an hour with benefits.`
-          : `Staff cost uses ${rateLabel(r.costPerHour)}, with benefits.`) +
+        (r.rateFrom === "people"
+          ? `Staff cost follows where your employees work: public pay rates for each region, $${r.costPerHour.toFixed(2)} an hour on average, with benefits.`
+          : regionForRate(r.costPerHour)?.key === "us"
+            ? `Staff cost uses the US government average: $${r.costPerHour.toFixed(2)} an hour with benefits.`
+            : `Staff cost uses ${rateLabel(r.costPerHour)}, with benefits.`) +
         (r.mixedRates
           ? ` ${teamRates(r)
               .map((t) => t.text)

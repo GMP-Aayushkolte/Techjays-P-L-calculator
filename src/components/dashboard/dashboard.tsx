@@ -214,7 +214,7 @@ export function Dashboard({
 
             <Reveal as="section" className="space-y-3">
               <SectionTitle title="What you're spending at the moment" note={undo} />
-              <RegionSelect api={api} preview={preview} />
+              <RegionSelect api={api} />
               <Legend />
               <ReturnOverview r={api.result} staffTone={staffTone} onOpen={() => go("calculation")} />
             </Reveal>

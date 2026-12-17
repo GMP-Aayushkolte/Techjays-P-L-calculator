@@ -3,11 +3,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionData } from "@/lib/session-data";
 import { COUNTED_AREAS, calculate, resolveSettings, selectedAreas, type Inputs } from "@/lib/calculator";
 import type { PitchKey, Scenario } from "@/lib/fields";
+import { withPeopleRates, type CountryMix } from "@/lib/regions";
+import type { PeoplePage } from "@/app/api/sessions/[id]/people/route";
 
 const STAFF_WAIT_MS = 8 * 60_000; // the staff count (Apollo + MoltSets + OpenAI) takes 1-5 minutes after a lookup
 const CLAY_WAIT_MS = 45_000; // stop showing "loading" if Clay hasn't called back in 45 seconds
 const POLL_MS = 5_000;
 const STAFF_POLL_MS = 10_000;
+
+/** Sample countries for the local preview, so rates from employee locations can be seen without a lookup. */
+const PREVIEW_MIX: CountryMix = {
+  countries: {
+    dept_finance: { India: 21, "United States": 4 },
+    dept_customer_service: { Philippines: 14, "United States": 3 },
+    dept_sales: { "United States": 3 },
+  },
+  companyCountries: {},
+};
 
 /**
  * Dashboard state. Typing updates `drafts` straight away so the calculator
@@ -20,6 +32,8 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   const [meta, setMeta] = useState(metaOf(initial));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Where the company's people work, which sets each team's cost per hour (see withPeopleRates).
+  const [mix, setMix] = useState<CountryMix | null>(offline ? PREVIEW_MIX : null);
   const startedAt = useRef(Date.now());
 
   const apply = useCallback((d: SessionData) => {
@@ -103,8 +117,8 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   }, [data.inputs, drafts]);
 
   const settings = useMemo(
-    () => ({ ...resolveSettings(data.settings), ...meta.overrides }),
-    [data.settings, meta.overrides],
+    () => withPeopleRates(resolveSettings(data.settings), meta.overrides, mix),
+    [data.settings, meta.overrides, mix],
   );
 
   /** Change one setting for this calculator only; null goes back to the default. */
@@ -154,6 +168,31 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
 
   usePoll(staffPending, STAFF_POLL_MS, openedAt + STAFF_WAIT_MS, reload, () => setStaffTimedOut(true));
 
+  // People by country, read again when a new staff count lands. MoltSets' country totals land a minute or two
+  // after a fresh lookup, so while they are missing it is asked again a few times.
+  const sessionId = data.session.id;
+  useEffect(() => {
+    if (offline) return;
+    let live = true;
+    let tries = 0;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      fetch(`/api/sessions/${sessionId}/people?limit=1`, { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<PeoplePage>) : null))
+        .then((p) => {
+          if (!live) return;
+          if (p) setMix({ countries: p.countries ?? {}, companyCountries: p.companyCountries ?? {} });
+          const fresh = lookupAt > 0 && Date.now() - lookupAt < STAFF_WAIT_MS;
+          if (fresh && !Object.keys(p?.companyCountries ?? {}).length && ++tries < 6) t = setTimeout(load, 45_000);
+        })
+        .catch(() => {});
+    load();
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [sessionId, offline, staffStamp, lookupAt]);
+
   const saveResult = async (action: "save" | "share") => {
     if (offline) {
       setError("Preview only: saving and the CXO summary need the real database.");
@@ -192,6 +231,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     updateMeta,
     setSetting,
     settings,
+    mix,
     result,
     clayPending,
     staffPending,

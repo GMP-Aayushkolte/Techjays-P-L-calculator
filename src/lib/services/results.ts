@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadSession, type SessionData } from "@/lib/session-data";
+import { loadCountryMix } from "@/lib/country-mix";
+import { withPeopleRates } from "@/lib/regions";
 import { COUNTED_AREAS, calculate, resolveSettings, type CalcResult, type Inputs } from "@/lib/calculator";
 
 interface SavedResult {
@@ -25,7 +27,9 @@ export async function saveResult(
   if (!data) return null;
 
   const inputs: Inputs = Object.fromEntries(data.inputs.map((i) => [i.field_key, i.value_num]));
-  const settings = { ...resolveSettings(data.settings), ...data.session.overrides };
+  // The same settings the dashboard uses: rates from where the employees work, under the AE's own changes.
+  const mix = await loadCountryMix(supabase, data.company.id);
+  const settings = withPeopleRates(resolveSettings(data.settings), data.session.overrides, mix);
   const outputs = calculate({
     inputs,
     origins: Object.fromEntries(data.inputs.map((i) => [i.field_key, i.origin])),
