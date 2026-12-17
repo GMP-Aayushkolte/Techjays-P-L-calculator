@@ -38,3 +38,12 @@ export function detectInput(raw: string): { kind: InputKind; domain: string | nu
   if (v.length > 1) return { kind: "company_name", domain: null, freeEmail: false };
   return { kind: "unknown", domain: null, freeEmail: false };
 }
+
+/** Why an input can't start a paid lookup, or null when it can. */
+export function unqualifiedReason(detected: ReturnType<typeof detectInput>): string | null {
+  if (detected.kind === "email" && detected.freeEmail)
+    return "That's a personal email address. Enter a work email, the company's LinkedIn page or its website.";
+  if (detected.kind === "company_name" || detected.kind === "unknown")
+    return "Enter a work email, a LinkedIn URL or the company website.";
+  return null;
+}

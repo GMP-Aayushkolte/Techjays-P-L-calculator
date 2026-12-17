@@ -33,6 +33,8 @@ export interface CompanyRow {
   hq_city: string | null;
   hq_country: string | null;
   last_enriched_at: string | null;
+  /** Logo from the company's latest Apollo record (https only), or null. */
+  logo_url: string | null;
 }
 
 export interface SessionInput {
@@ -112,7 +114,7 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
   session.overrides = cleanOverrides(session.overrides);
 
   const companyId = session.company_id as string;
-  const [company, inputs, facts, best, snaps, settings, edits, lookup] = await Promise.all([
+  const [company, inputs, facts, best, snaps, settings, edits, lookup, logo] = await Promise.all([
     supabase
       .from("companies")
       .select("id, name, domain, linkedin_url, industry, hq_city, hq_country, last_enriched_at")
@@ -152,7 +154,19 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
     session.lookup_id
       ? supabase.from("lookups").select("created_at").eq("id", session.lookup_id).maybeSingle()
       : Promise.resolve({ data: null }),
+    // Only the logo field of the Apollo company record: the raw payload never leaves the server.
+    supabase
+      .from("source_snapshots")
+      .select("logo:response->organization->>logo_url")
+      .eq("company_id", companyId)
+      .eq("source", "apollo")
+      .neq("endpoint", "people/departments")
+      .eq("state", "ok")
+      .order("fetched_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
+  const logoUrl = (logo.data as { logo: unknown } | null)?.logo;
 
   const lookupCreatedAt = (lookup.data as { created_at: string } | null)?.created_at ?? null;
 
@@ -165,7 +179,10 @@ export async function loadSession(supabase: SupabaseClient, id: string): Promise
 
   return {
     session: session as unknown as SessionRow,
-    company: company.data as CompanyRow,
+    company: {
+      ...(company.data as Omit<CompanyRow, "logo_url">),
+      logo_url: typeof logoUrl === "string" && logoUrl.startsWith("https://") ? logoUrl : null,
+    },
     inputs: (inputs.data ?? []).map((r) => ({
       ...r,
       value_num: num(r.value_num),

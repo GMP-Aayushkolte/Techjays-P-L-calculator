@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 type Meta = {
   overrides?: Record<string, number>;
-  company: { name: string; domain: string | null };
+  company: { name: string; domain: string | null; logo_url?: string | null };
   fields?: { field: string; value: number | null; origin: string | null }[];
 };
 
@@ -95,7 +95,13 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
 
   return (
     <Shell company={company} date={date}>
-      <CxoDeck company={company} r={r} settings={settings} />
+      <CxoDeck
+        company={company}
+        domain={meta.company.domain}
+        logoUrl={meta.company.logo_url ?? null}
+        r={r}
+        settings={settings}
+      />
 
       {/* Appendix */}
       <details className="print-break group rounded-[28px] bg-white p-6 shadow-[0_10px_40px_rgb(60_70_160/0.06)] md:p-8">

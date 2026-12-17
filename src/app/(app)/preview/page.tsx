@@ -62,6 +62,7 @@ function sample(): SessionData {
       hq_city: "Sample City",
       hq_country: "United States",
       last_enriched_at: now,
+      logo_url: null,
     },
     inputs: Object.entries(staff).map(([k, v]) => ({
       field_key: k,

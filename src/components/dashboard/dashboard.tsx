@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "./source-badge";
+import { RegionSelect } from "./region-select";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
 
 const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
@@ -208,6 +209,7 @@ export function Dashboard({
 
             <Reveal as="section" className="space-y-3">
               <SectionTitle title="What you're spending at the moment" note={undo} />
+              <RegionSelect api={api} />
               <Legend />
               <ReturnOverview r={api.result} staffTone={staffTone} onOpen={() => go("calculation")} />
             </Reveal>

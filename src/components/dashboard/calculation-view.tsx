@@ -120,7 +120,13 @@ export function CalculationView({
             )}
           >
             {/* The dashboard's own result, so the CXO slides match the calculator number for number. */}
-            <CxoDeck company={company} r={api.result} settings={api.settings} />
+            <CxoDeck
+              company={company}
+              domain={api.data.company.domain}
+              logoUrl={api.data.company.logo_url}
+              r={api.result}
+              settings={api.settings}
+            />
           </div>
         )}
       </Reveal>

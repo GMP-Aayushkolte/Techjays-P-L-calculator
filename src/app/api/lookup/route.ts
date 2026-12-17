@@ -1,5 +1,6 @@
 import { requireUser, json } from "@/lib/http";
-import { detectInput } from "@/lib/input-kind";
+import { detectInput, unqualifiedReason } from "@/lib/input-kind";
+import { overHourlyLimit, refreshAllowed } from "@/lib/lookup-guard";
 
 // Forwards a prospect lookup to the n8n workflow and passes back its JSON.
 // The n8n URL and webhook secret stay on the server.
@@ -20,12 +21,24 @@ export async function POST(req: Request) {
     .slice(0, 500);
   const chooseDomain = body.choose_domain ? String(body.choose_domain).trim().slice(0, 253) : undefined;
   if (!input && !chooseDomain)
-    return json({ status: "error", message: "Enter a work email, LinkedIn URL, website or company name." }, 400);
+    return json({ status: "error", message: "Enter a work email, a LinkedIn URL or the company website." }, 400);
 
   const detected = detectInput(chooseDomain ?? input);
-  if (!chooseDomain && detected.kind === "unknown") {
-    return json({ status: "error", message: "Enter a work email, LinkedIn URL, website or company name." }, 400);
+  const unqualified = chooseDomain ? null : unqualifiedReason(detected);
+  if (unqualified) return json({ status: "error", message: unqualified }, 400);
+
+  if (await overHourlyLimit(supabase)) {
+    return json(
+      {
+        status: "error",
+        kind: "rate_limited",
+        message: "The hourly lookup limit is reached. Cached companies still open; try a new lookup in a few minutes.",
+        cached: await cachedSession(supabase, detected.domain),
+      },
+      429,
+    );
   }
+  const forceRefresh = !!body.force_refresh && (await refreshAllowed(supabase, chooseDomain ?? detected.domain));
 
   const base = process.env.N8N_URL;
   if (!base) return json({ status: "error", message: "N8N_URL is not set on the server." }, 500);
@@ -44,7 +57,7 @@ export async function POST(req: Request) {
         input: input || chooseDomain,
         user_id: user.id,
         choose_domain: chooseDomain,
-        force_refresh: !!body.force_refresh,
+        force_refresh: forceRefresh,
       }),
       signal: AbortSignal.timeout(110_000),
       cache: "no-store",

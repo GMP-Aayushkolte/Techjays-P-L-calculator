@@ -34,6 +34,8 @@ import {
 import { USE_CASES, costToday, type CalcResult, type Settings } from "@/lib/calculator";
 import { Bar, Reveal } from "@/components/motion/reveal";
 import { cn, fmt } from "@/lib/utils";
+import { CompanyLogo } from "@/components/brand/company-logo";
+import { rateLabel, regionForRate } from "@/lib/regions";
 
 // Body copy in the brand's Satoshi substitute (Manrope); headings keep the page's Outfit (see .deck in globals.css).
 export const deckFont = Manrope({
@@ -78,7 +80,19 @@ const OUTCOME: Record<string, string> = {
  * why it holds and where to start. Used by the shared CXO page and by the calculator's Calculation view,
  * so both always show the same thing for the same numbers.
  */
-export function CxoDeck({ company, r, settings }: { company: string; r: CalcResult; settings: Settings }) {
+export function CxoDeck({
+  company,
+  domain = null,
+  logoUrl = null,
+  r,
+  settings,
+}: {
+  company: string;
+  domain?: string | null;
+  logoUrl?: string | null;
+  r: CalcResult;
+  settings: Settings;
+}) {
   const counted = r.rows.filter((x) => x.inPitch && x.counted > 0).sort((a, b) => b.counted - a.counted);
   const hoursRows = counted.filter((x) => x.kind === "hours");
   const hoursBack = hoursRows.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
@@ -107,7 +121,10 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
       icon: Landmark,
       tone: "bg-[#191A42]",
       title: "Public pay rates, not your salaries",
-      text: `Staff cost uses the US government average: $${r.costPerHour.toFixed(2)} an hour with benefits.`,
+      text:
+        regionForRate(r.costPerHour)?.key === "us"
+          ? `Staff cost uses the US government average: $${r.costPerHour.toFixed(2)} an hour with benefits.`
+          : `Staff cost uses ${rateLabel(r.costPerHour)}, with benefits.`,
     },
     {
       icon: Gauge,
@@ -138,9 +155,10 @@ export function CxoDeck({ company, r, settings }: { company: string; r: CalcResu
       {/* Slide 1, the cover: what the work costs today, what AI saves, and the time it gives back */}
       <section className="avoid-break grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center rounded-[28px] bg-white p-8 shadow-[0_10px_40px_rgb(60_70_160/0.08)] md:p-12">
-          <p {...build(0)} className="animate-build text-sm font-semibold text-deck-blue">
-            AI reimagination case · Prepared for {company}
-          </p>
+          <div {...build(0)} className="animate-build flex items-center gap-3">
+            <CompanyLogo name={company} domain={domain} logoUrl={logoUrl} className="h-11 w-11 rounded-xl" />
+            <p className="text-sm font-semibold text-deck-blue">AI reimagination case · Prepared for {company}</p>
+          </div>
           {/* The story builds line by line: the cost today, what AI saves, then the time it gives back. */}
           <h1 className="mt-5 text-[2.1rem] font-bold leading-[1.12] tracking-[-0.02em] text-deck-ink md:text-[2.75rem]">
             <span {...build(1)} className="animate-build block">

@@ -18,6 +18,7 @@ import {
 // ---------- Colour by source --------------------------------------------------
 
 import { inputTone, type Tone } from "./tones";
+import { rateLabel } from "@/lib/regions";
 export { inputTone, type Tone };
 
 const TONE: Record<Tone, string> = {
@@ -710,7 +711,7 @@ export function CostPerEmployeeStep({ r, n }: { r: CalcResult; n?: number }) {
           year.
         </p>
       ) : (
-        <p className="text-xs text-ink-muted">Cost per hour was changed for this calculator.</p>
+        <p className="text-xs text-ink-muted">Cost per hour for this company: {rateLabel(r.costPerHour)}.</p>
       )}
     </Step>
   );

@@ -122,7 +122,7 @@ export async function POST(req: Request, { params }: Ctx) {
         overrides: data.session.overrides,
         areas: COUNTED_AREAS,
         scenario: "base",
-        company: { name: data.company.name, domain: data.company.domain },
+        company: { name: data.company.name, domain: data.company.domain, logo_url: data.company.logo_url },
         fields: data.inputs.map((i) => ({ field: i.field_key, value: i.value_num, origin: i.origin, note: i.note })),
       },
       settings,
