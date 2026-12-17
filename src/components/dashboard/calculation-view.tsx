@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { track } from "@/components/analytics/track";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/motion/reveal";
 import { CxoDeck, deckFont } from "@/components/cxo/cxo-deck";
@@ -75,6 +76,7 @@ export function CalculationView({
                 href={`#${j.id}`}
                 onClick={(e) => {
                   e.preventDefault();
+                  if (j.id === "calc-cxo") track("cxo_opened", { session_id: api.data.session.id });
                   document.getElementById(j.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
                 className="whitespace-nowrap rounded-full px-2 py-1 text-xs sm:px-3 font-semibold text-ink-muted transition hover:bg-tile hover:text-ink"

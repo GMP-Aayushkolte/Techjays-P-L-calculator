@@ -8,6 +8,7 @@ import { inputTone, type Tone } from "@/components/dashboard/tones";
 import { TechjaysLockup } from "@/components/brand/logos";
 import { PrintButton } from "@/components/cxo/print-button";
 import { DisclaimerBand } from "@/components/layout/disclaimer-band";
+import { PageTracker } from "@/components/analytics/track";
 import { CxoDeck, deckFont } from "@/components/cxo/cxo-deck";
 import { cn } from "@/lib/utils";
 
@@ -95,6 +96,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
 
   return (
     <Shell company={company} date={date}>
+      {!preview && <PageTracker event="cxo_viewed" resultId={data.id} />}
       <CxoDeck
         company={company}
         domain={meta.company.domain}

@@ -1,7 +1,9 @@
 import { isUuid, json, requireUser } from "@/lib/http";
 import { cleanOverrides, fillFromSources, loadSession } from "@/lib/session-data";
 import { ALL_INPUT_KEYS } from "@/lib/fields";
-import { COUNTED_AREAS, calculate, resolveSettings, USE_CASES, type Inputs } from "@/lib/calculator";
+import { USE_CASES } from "@/lib/calculator";
+import { saveResult } from "@/lib/services/results";
+import { recordEvent } from "@/lib/services/analytics";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -89,52 +91,19 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 // POST: save a result snapshot to calculator_results. { action: "save" | "share" }
-// The numbers are recomputed here from the stored inputs, so a saved result
-// always matches the database, not whatever the browser had.
 export async function POST(req: Request, { params }: Ctx) {
   const { id } = await params;
   if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
   const auth = await requireUser();
   if (auth.error) return auth.error;
-  const { supabase } = auth;
   const body = (await req.json().catch(() => ({}))) as { action?: string };
 
-  const data = await loadSession(supabase, id);
-  if (!data) return json({ error: "Session not found." }, 404);
-
-  const inputs: Inputs = Object.fromEntries(data.inputs.map((i) => [i.field_key, i.value_num]));
-  const settings = { ...resolveSettings(data.settings), ...data.session.overrides };
-  const outputs = calculate({
-    inputs,
-    origins: Object.fromEntries(data.inputs.map((i) => [i.field_key, i.origin])),
-    settings,
-    areas: COUNTED_AREAS,
-    scenario: "base",
-  });
-
-  const { data: saved, error } = await supabase
-    .from("calculator_results")
-    .insert({
-      session_id: id,
-      inputs: {
-        pitch: data.session.pitch,
-        project_name: data.session.project_name,
-        overrides: data.session.overrides,
-        areas: COUNTED_AREAS,
-        scenario: "base",
-        company: { name: data.company.name, domain: data.company.domain, logo_url: data.company.logo_url },
-        fields: data.inputs.map((i) => ({ field: i.field_key, value: i.value_num, origin: i.origin, note: i.note })),
-      },
-      settings,
-      outputs,
-    })
-    .select("id, computed_at")
-    .single();
-  if (error) return json({ error: error.message }, 400);
-
-  if (body.action === "share") {
-    // A shared session is frozen: refresh_open_sessions only touches drafts.
-    await supabase.from("calculator_sessions").update({ status: "shared" }).eq("id", id);
-  }
-  return json({ result_id: saved.id, computed_at: saved.computed_at, share_path: `/share/${saved.id}` });
+  const saved = await saveResult(auth.supabase, id, body.action === "share");
+  if (!saved) return json({ error: "Session not found." }, 404);
+  if ("error" in saved) return json({ error: saved.error }, 400);
+  if (body.action === "share")
+    await recordEvent(auth.supabase, { event: "cxo_shared", sessionId: id, saved, origin: new URL(req.url).origin });
+  else
+    await recordEvent(auth.supabase, { event: "result_saved", sessionId: id, saved, origin: new URL(req.url).origin });
+  return json({ result_id: saved.resultId, computed_at: saved.computedAt, share_path: saved.sharePath });
 }

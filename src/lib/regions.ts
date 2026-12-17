@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS } from "./calculator";
  * are not US-based. The US rate is the BLS figure the calculator uses by default; the others are rounded
  * estimates from national statistics and are shown as estimates to confirm with the prospect.
  */
-export interface Region {
+interface Region {
   key: string;
   label: string;
   rate: number;

@@ -96,6 +96,25 @@ The app needs a host that runs Next.js server code (the `/api` routes keep the n
 
 Any Node 20+ server works too: `npm run build && npm start`.
 
+## Sharing, CRM and usage tracking
+
+All three are server-side and switched off until their keys are set (see `.env.example`):
+
+- **Send to a colleague** (`/api/sessions/[id]/send`) saves the calculator and emails the filled-in CXO summary
+  link from the sales-support address through [Resend](https://resend.com). Set `RESEND_API_KEY` and
+  `SHARE_FROM_EMAIL` (on a domain verified in Resend). Capped at 20 emails an hour.
+- **HubSpot** (`src/lib/services/hubspot.ts`): with `HUBSPOT_TOKEN` (a private app), saving, sharing or emailing a
+  summary writes the figures and a note with the inputs to the company found by domain (and the looked-up contact),
+  and views update "ValueSight: last activity". The ValueSight company properties are created on first use.
+- **Usage tracking** (`src/lib/services/analytics.ts`): run `supabase/usage-events.sql` once. Opens, saves,
+  shares, emails, views of a shared summary and time spent are stored in `usage_events`. No cookies or IP
+  addresses; Do Not Track and Global Privacy Control are honoured. Disclosed at `/privacy`.
+- **Cost control** (`src/lib/lookup-guard.ts`): paid lookups need a work email, LinkedIn link or website;
+  `LOOKUP_HOURLY_LIMIT` (default 60) caps lookups an hour; a forced refresh runs at most once per company every
+  10 minutes. Company logos come from the stored Apollo record, so they cost nothing extra.
+- **Salary regions**: "Where the staff work" sets the company's cost per hour (`src/lib/regions.ts`). The US
+  rate is the BLS figure; the others are labelled estimates to confirm.
+
 ## Brand
 
 The site follows the Techjays Brand Guidelines 2026. DRG is the secondary brand.

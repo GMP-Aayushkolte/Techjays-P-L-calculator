@@ -4,6 +4,7 @@ import { ArrowRight, History, Loader2, PencilLine, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SourceBadge } from "./source-badge";
 import { CompanyLogo } from "@/components/brand/company-logo";
+import { SendToColleague } from "@/components/sharing/send-to-colleague";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt, timeAgo } from "@/lib/utils";
@@ -25,8 +26,10 @@ export function CompanyBar({
   onHistory,
   onSave,
   onShare,
+  preview = false,
 }: {
   api: SessionApi;
+  preview?: boolean;
   onRefresh: () => void;
   refreshing: boolean;
   onCall: () => void;
@@ -89,6 +92,7 @@ export function CompanyBar({
         <Button variant="outline" size="sm" onClick={onSave} disabled={api.saving}>
           <Save className="h-4 w-4" /> Save
         </Button>
+        <SendToColleague api={api} offline={preview} />
         <Button variant="cta" size="md" onClick={onShare} disabled={api.saving} className="text-[15px]">
           Open CXO summary <ArrowRight className="h-4 w-4" />
         </Button>
