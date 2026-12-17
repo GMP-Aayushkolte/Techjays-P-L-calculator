@@ -16,10 +16,11 @@ export const metadata: Metadata = {
 };
 
 // Light by default (numbers read best on a light screen share); dark is opt-in and remembered.
-// The logo intro plays once per browser session and never for reduced motion: decided before the
-// first paint so a repeat visit never flashes it.
+// The logo intro plays on the first visit in a browser session and again whenever the page is
+// reloaded (the browser's refresh button or F5), never for reduced motion: decided before the first
+// paint so other repeat visits never flash it.
 const themeScript = `try{if(localStorage.getItem('tj-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}
-try{if(sessionStorage.getItem('tj-intro')||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='skip'}catch(e){document.documentElement.dataset.intro='skip'}`;
+try{var n=performance.getEntriesByType('navigation')[0];if((sessionStorage.getItem('tj-intro')&&!(n&&n.type==='reload'))||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='skip'}catch(e){document.documentElement.dataset.intro='skip'}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

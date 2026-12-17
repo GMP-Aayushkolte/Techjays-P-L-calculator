@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 const PLAY_MS = 2300;
 
 /**
- * The Techjays logo intro, once per browser session: the bird mark draws itself, the wordmark
+ * The Techjays logo intro, on the first visit in a browser session and on every page reload: the bird mark draws itself, the wordmark
  * rises in letter by letter, a light sweeps across, then the page fades in underneath.
  * Pure CSS keyframes (globals.css, "Brand intro"), so it starts with the HTML instead of waiting
- * for JavaScript. A script in the root layout marks <html data-intro="skip"> on repeat visits and
+ * for JavaScript. A script in the root layout marks <html data-intro="skip"> on repeat visits (other than reloads) and
  * for reduced motion, which hides it before the first paint. Click, tap or any key skips it.
  */
 export function BrandIntro() {
