@@ -1,13 +1,13 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { LOGO_VIEWBOX, MARK_PATHS, WORD_PATHS } from "@/components/brand/logo-paths";
 import { cn } from "@/lib/utils";
 
-const PLAY_MS = 2300;
+const PLAY_MS = 2700;
 
 /**
- * The Techjays logo intro, on the first visit in a browser session and on every page reload: the bird mark draws itself, the wordmark
- * rises in letter by letter, a light sweeps across, then the page fades in underneath.
+ * The Techjays logo intro, on the first visit in a browser session and on every page reload: the bird
+ * rises in, the wordmark and tagline wipe in, a band of Techjays Indigo light sweeps across, then the page
+ * fades in underneath.
  * Pure CSS keyframes (globals.css, "Brand intro"), so it starts with the HTML instead of waiting
  * for JavaScript. A script in the root layout marks <html data-intro="skip"> on repeat visits (other than reloads) and
  * for reduced motion, which hides it before the first paint. Click, tap or any key skips it.
@@ -38,19 +38,14 @@ export function BrandIntro() {
   return (
     <div className={cn("brand-intro", leaving && "brand-intro-leave")} onClick={skip} aria-hidden>
       <div className="relative w-[min(72vw,440px)]">
-        <svg viewBox={LOGO_VIEWBOX} className="h-auto w-full overflow-visible" role="img">
-          <g className="intro-mark">
-            {MARK_PATHS.map((d, i) => (
-              <path key={i} d={d} pathLength={1} style={{ animationDelay: `${i * 120}ms` }} />
-            ))}
-          </g>
-          <g className="intro-word">
-            {WORD_PATHS.map((d, i) => (
-              <path key={i} d={d} style={{ animationDelay: `${650 + i * 45}ms` }} />
-            ))}
-          </g>
-        </svg>
-        <span className="intro-sweep" />
+        {/* Built from the supplied lockup image itself (black on light, white on dark), never redrawn:
+            the bird, the wordmark and the tagline are three clipped layers of the same artwork. */}
+        <div className="intro-lockup">
+          <span className="intro-art intro-art-mark" />
+          <span className="intro-art intro-art-word" />
+          <span className="intro-art intro-art-tagline" />
+          <span className="intro-sweep" />
+        </div>
         <p className="intro-tag">ValueSight · Prospect lookup &amp; ROI calculator</p>
       </div>
       <span className="intro-skip">Click or press any key to skip</span>

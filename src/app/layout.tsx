@@ -27,6 +27,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${heading.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* The logo intro and the top bar are built from this image: fetch it with the HTML. */}
+        <link rel="preload" as="image" href="/brand/techjays-tagline-black.png" />
       </head>
       <body className="min-h-screen font-sans text-[15px] antialiased">
         <MotionProvider>
