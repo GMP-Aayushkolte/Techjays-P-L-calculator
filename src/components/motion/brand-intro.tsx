@@ -46,7 +46,9 @@ export function BrandIntro() {
           <span className="intro-art intro-art-tagline" />
           <span className="intro-sweep" />
         </div>
-        <p className="intro-tag">ValueSight · Prospect lookup &amp; ROI calculator</p>
+        <p className="intro-tag">
+          Value<span className="text-accent-ink">Sight</span>
+        </p>
       </div>
       <span className="intro-skip">Click or press any key to skip</span>
     </div>
