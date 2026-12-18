@@ -703,7 +703,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
           }}
           className="group w-full sm:w-auto"
         >
-          Calculation
+          Calculate
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </Button>
       </div>

@@ -24,7 +24,7 @@ const STEPS: { target: string; title: string; text: string }[] = [
   {
     target: "spend",
     title: "What they're spending today",
-    text: "Each area's cost today, largest first. Open Calculation to see every step behind a figure.",
+    text: "Each area's cost today, largest first. Press Calculate to see every step behind a figure.",
   },
   {
     target: "cxo",
