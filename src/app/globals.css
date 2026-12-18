@@ -516,3 +516,64 @@ html[data-intro="skip"] .brand-intro {
     animation: none;
   }
 }
+
+/* ---------- Disclaimer ticker (components/layout/disclaimer-band.tsx) ---------- */
+/* On screen the disclaimer rolls right to left; the still line stays for screen readers. Reduced
+   motion and print show the still line only. */
+.disclaimer-still {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.disclaimer-ticker {
+  white-space: nowrap;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.disclaimer-track {
+  animation: disclaimer-roll 60s linear infinite;
+  will-change: transform;
+}
+.disclaimer-band:hover .disclaimer-track {
+  animation-play-state: paused;
+}
+@keyframes disclaimer-roll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .disclaimer-still {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 auto;
+    padding: 1rem 2rem;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .disclaimer-ticker {
+    display: none;
+  }
+}
+@media print {
+  .disclaimer-still {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 auto;
+    padding: 1rem 2rem;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .disclaimer-ticker {
+    display: none;
+  }
+}
