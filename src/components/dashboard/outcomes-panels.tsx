@@ -557,9 +557,6 @@ const RATE_FROM: Record<OutputRow["rateFrom"], string> = {
 };
 
 /** " (employee locations)" after a row's rate, unless it is the plain US default. */
-function rateNote(row: OutputRow): string {
-  return row.rateFrom === "default" ? "" : ` (${RATE_FROM[row.rateFrom]})`;
-}
 
 /**
  * The overview: each project with the team, the share of its time on the task, and what that time costs today.
@@ -574,7 +571,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
   const max = Math.max(1, ...rows.map(costOf));
   const counted = rows.filter((x) => x.basis !== "missing").length;
   const grid =
-    "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_minmax(120px,168px)] sm:gap-x-4";
+    "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_104px_minmax(120px,168px)] sm:gap-x-4";
   return (
     <section data-tour="spend" className="overflow-hidden rounded-card border border-line bg-card">
       <div
@@ -585,6 +582,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
       >
         <span>Project</span>
         <span className="text-center">Staff in team</span>
+        <span className="text-right">Cost per hour</span>
         <span className="text-center">Time on task</span>
         <span className="text-right">Cost this represents</span>
       </div>
@@ -616,7 +614,9 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
                       ? row.staffKnown
                         ? `No ${DEPT_NOUN[row.dept] ?? "staff"} found: enter a number to include it`
                         : `No ${DEPT_NOUN[row.dept] ?? "staff"} count yet: enter one to include it`
-                      : `${DEPT_NOUN[row.dept]?.replace(/^./, (c) => c.toUpperCase())} · ${row.basis === "discovery" ? "estimates × minutes from the call" : SHARE_NOUN[row.id]} · $${row.rate.toFixed(2)}/h${rateNote(row)}`}
+                      : `${DEPT_NOUN[row.dept]?.replace(/^./, (c) => c.toUpperCase())} · ${row.basis === "discovery" ? "estimates × minutes from the call" : SHARE_NOUN[row.id]}`}
+                    {/* Phones have no rate column: the rate rides along here instead. */}
+                    {!missing && <span className="sm:hidden"> · ${row.rate.toFixed(2)}/h</span>}
                   </p>
                 </div>
               </div>
@@ -632,6 +632,21 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
                   />
                 ) : (
                   staff
+                )}
+              </div>
+              {/* The cost per hour this area's cost uses, and where it comes from. */}
+              <div className="hidden text-right tnum sm:block">
+                {missing ? (
+                  <span className="text-ink-muted">–</span>
+                ) : (
+                  <>
+                    <p className="text-[13px] font-semibold text-ink">
+                      <Flash value={row.rate.toFixed(2)} className="-mx-1 px-1">
+                        ${row.rate.toFixed(2)}
+                      </Flash>
+                    </p>
+                    <p className="text-[10px] leading-tight text-ink-muted">{RATE_FROM[row.rateFrom]}</p>
+                  </>
                 )}
               </div>
               <div className="flex justify-start sm:justify-center">
