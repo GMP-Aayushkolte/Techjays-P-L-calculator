@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { SourceBadge } from "./source-badge";
-import { RegionSelect } from "./region-select";
 import { GuidedTour } from "./guided-tour";
 import { CXO_OPENING, CXO_READY } from "@/components/cxo/cxo-opening";
 import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
@@ -186,13 +185,7 @@ export function Dashboard({
       <EditContext.Provider value={editor}>
         {view === "calculation" ? (
           <div className="animate-rise">
-            <CalculationView
-              api={api}
-              staffTone={staffTone}
-              onBack={() => go("overview")}
-              onShare={() => save("share")}
-              undo={undo}
-            />
+            <CalculationView api={api} staffTone={staffTone} onBack={() => go("overview")} undo={undo} />
           </div>
         ) : (
           <>
@@ -216,7 +209,6 @@ export function Dashboard({
 
             <Reveal as="section" className="space-y-3">
               <SectionTitle title="What you're spending at the moment" note={undo} />
-              <RegionSelect api={api} />
               <Legend />
               <ReturnOverview r={api.result} staffTone={staffTone} onOpen={() => go("calculation")} />
             </Reveal>

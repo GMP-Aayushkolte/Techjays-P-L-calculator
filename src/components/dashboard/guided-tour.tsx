@@ -17,11 +17,6 @@ const STEPS: { target: string; title: string; text: string }[] = [
     text: "Company size and the other facts the case is built on. Click any coloured number to change it.",
   },
   {
-    target: "region",
-    title: "Where the staff work",
-    text: "Sets the cost per hour. If a team works somewhere else, e.g. Finance in India, give it its own region.",
-  },
-  {
     target: "spend",
     title: "What they're spending today",
     text: "Each area's cost today, largest first. Press Calculate to see every step behind a figure.",

@@ -196,7 +196,7 @@ export interface CountryMix {
 }
 
 /** The whole company's blend: MoltSets' company counts when there are enough, else every team's people added up. */
-export function companyBlend(mix: CountryMix): Blend | null {
+function companyBlend(mix: CountryMix): Blend | null {
   return blendRate(companyCountries(mix), MIN_COMPANY_PEOPLE);
 }
 
@@ -222,19 +222,11 @@ export function withPeopleRates<T extends object>(
 }
 
 /** Every employee's country added up for the whole company: MoltSets' company counts if any, else every team's. */
-export function companyCountries(mix: CountryMix): Record<string, number> {
+function companyCountries(mix: CountryMix): Record<string, number> {
   if (Object.keys(mix.companyCountries).length) return mix.companyCountries;
   const all: Record<string, number> = {};
   for (const c of Object.values(mix.countries)) for (const [k, n] of Object.entries(c)) all[k] = (all[k] ?? 0) + n;
   return all;
-}
-
-/** "India 241 · United States 28 · 12 elsewhere" for a blend. */
-export function blendText(b: Blend): string {
-  const parts = b.parts.slice(0, 3).map((p) => `${p.region.label} ${p.n.toLocaleString("en-US")}`);
-  const rest = b.parts.slice(3).reduce((a, p) => a + p.n, 0) + b.unknown;
-  if (rest) parts.push(`${rest.toLocaleString("en-US")} elsewhere`);
-  return parts.join(" · ");
 }
 
 /** Teams whose staff use another rate than the company's, in plain words ("Finance: India, $6.00 an hour"). */

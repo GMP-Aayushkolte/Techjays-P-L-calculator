@@ -101,18 +101,18 @@ Any Node 20+ server works too: `npm run build && npm start`.
 - **Cost control** (`src/lib/lookup-guard.ts`): paid lookups need a work email, LinkedIn link or website;
   `LOOKUP_HOURLY_LIMIT` (default 60) caps lookups an hour; a forced refresh runs at most once per company every
   10 minutes. Company logos come from the stored Apollo record, so they cost nothing extra.
-- **Salary regions**: "Where the staff work" sets the company's cost per hour (`src/lib/regions.ts`). The US
-  rate is the BLS figure; the others are labelled estimates to confirm.
+- **Salary regions** (`src/lib/regions.ts`): the company's cost per hour comes from where its employees work.
+  The US rate is the BLS figure; the others are labelled estimates to confirm. The dashboard no longer has a
+  region picker; region choices saved earlier still apply.
 - **Rates from where the employees work** (`withPeopleRates` in `src/lib/regions.ts`): the staff count keeps each
   person's country; each team's rate is the average of its employees' country rates, weighted by headcount (one
   employee with a known country is enough), and the company rate is blended from everyone. Countries without a
-  rate in `REGIONS` are listed but left out of the average. "Where the staff work" shows employees and rate per
-  country, and every table (spend, Calculation, CXO summary) shows the rate each area uses. These sit
+  rate in `REGIONS` are left out of the average. Every table (spend, Calculation, CXO summary) shows the rate
+  each area uses. These sit
   under the AE's own choices as `people:<key>` settings and are not stored as overrides; saving a snapshot
   recomputes them on the server (`src/lib/country-mix.ts`), so the CXO summary matches the dashboard.
-- **A team in another region**: the AE can pick a region for any team (`rate:<dept key>`), or "Same as company"
-  (stored as -1). Only that team's cost today and savings change; hours saved stay the same. With no country data
-  and no choices, every figure is the same as before.
+- **A team in another region**: a region saved earlier for a team (`rate:<dept key>`, or -1 for "Same as
+  company") still applies; only that team's cost today and savings change, and hours saved stay the same.
 - **Country mix from MoltSets**: after each fresh lookup the workflow also counts the company's people in 13
   countries, then each team in the main ones, using MoltSets totals (`limit: 1`). Saved as the `moldsets` /
   `people/countries` snapshot. Re-import `n8n/techjays-prospect-calculator-n8n.json` into a new workflow (pasting
@@ -120,7 +120,7 @@ Any Node 20+ server works too: `npm run build && npm start`.
 
 ## Guided tour
 
-`src/components/dashboard/guided-tour.tsx`: five stops on the dashboard (company, starting facts, region,
+`src/components/dashboard/guided-tour.tsx`: four stops on the dashboard (company, starting facts,
 spending table, Open CXO summary). It runs once per browser after the logo intro (`localStorage` key
 `tj-tour`), can be skipped with Skip or Esc, and replays from "Tour" on the company bar.
 

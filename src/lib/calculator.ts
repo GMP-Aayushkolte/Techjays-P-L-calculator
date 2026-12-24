@@ -297,7 +297,7 @@ const num = (s: Settings, key: string): number | undefined => {
 };
 
 /** The company's cost per hour: the AE's rate, else where the employees work, else the default. */
-export function companyRate(settings: Settings): { rate: number; from: RateFrom } {
+function companyRate(settings: Settings): { rate: number; from: RateFrom } {
   const people = num(settings, peopleKey("cost_per_hour"));
   if (people != null && people >= 0) return { rate: people, from: "people" };
   const set = Math.abs(settings.cost_per_hour - DEFAULT_SETTINGS.cost_per_hour) >= 0.005;
@@ -308,7 +308,7 @@ export function companyRate(settings: Settings): { rate: number; from: RateFrom 
  * The cost per hour a department uses: the AE's rate for the team (-1 = same as the company), else where the
  * team's employees work, else the company rate.
  */
-export function deptRate(settings: Settings, dept: DeptKey): { rate: number; from: RateFrom } {
+function deptRate(settings: Settings, dept: DeptKey): { rate: number; from: RateFrom } {
   const own = num(settings, deptRateKey(dept));
   const company = companyRate(settings);
   if (own != null && own < 0) return company;
