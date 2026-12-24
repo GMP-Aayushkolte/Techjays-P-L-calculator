@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowRight, History, Loader2, PencilLine, Save } from "lucide-react";
+import { ArrowRight, ChevronDown, History, Loader2, PencilLine, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SourceBadge } from "./source-badge";
 import { CompanyLogo } from "@/components/brand/company-logo";
@@ -267,6 +267,8 @@ export function StaffTable({ api }: { api: SessionApi }) {
   const employees = api.inputs.total_employees;
   const steps = stepNumbers(api.result);
   const [peopleDept, setPeopleDept] = useState("");
+  // Folded by default, like a dropdown: the header (total staff) shows, the departments and people open on click.
+  const [open, setOpen] = useState(false);
 
   const footer = employees ? (
     used.scaled ? (
@@ -288,126 +290,156 @@ export function StaffTable({ api }: { api: SessionApi }) {
 
   return (
     <section className="overflow-hidden rounded-card border border-line bg-card">
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 px-5 pb-3 pt-4">
-        <div>
-          <h3 className="font-heading text-[17px] font-bold leading-tight text-ink">Staff per department</h3>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            Apollo, MoltSets and Clay profiles, each person counted once, sorted by job title. Click a department to see
-            its people.
-          </p>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="staff-per-department"
+        className="flex w-full flex-wrap items-end justify-between gap-x-6 gap-y-1 px-5 pb-3 pt-4 text-left transition-colors hover:bg-bg/40"
+      >
+        <div className="flex items-start gap-3">
+          <ChevronDown
+            className={cn(
+              "mt-0.5 h-5 w-5 shrink-0 text-ink-muted transition-transform duration-300 ease-brand",
+              open && "rotate-180",
+            )}
+            aria-hidden
+          />
+          <div>
+            <h3 className="font-heading text-[17px] font-bold leading-tight text-ink">Staff per department</h3>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              {open
+                ? "Apollo, MoltSets and Clay profiles, each person counted once, sorted by job title. Click a department to see its people."
+                : "Click to see the count per department and the people found."}
+            </p>
+          </div>
         </div>
         <p className="text-right">
           <span className="font-heading text-2xl font-bold tnum text-ink">{fmt.int(total)}</span>
           <span className="ml-1.5 text-xs text-ink-muted">staff</span>
           <span className="block text-[11px] text-ink-muted">{footer}</span>
         </p>
-      </header>
-      <div className="grid border-t border-line lg:grid-cols-2 lg:divide-x lg:divide-line">
-        {/* Left half: the count per department. Click a department to list its people on the right. */}
-        <div className="min-w-0">
-          <ul className="divide-y divide-line">
-            {DEPARTMENTS.map((d) => {
-              const ids = outputsForDept(d.key).filter((id) => steps[id]);
-              const differs = used.scaled && api.inputs[d.key] != null && usedOf(d.key) !== api.inputs[d.key];
-              const on = peopleDept === d.key;
-              return (
-                <li
-                  key={d.key}
-                  className={cn(
-                    "flex items-center gap-3 px-5 py-2 transition-colors",
-                    on ? "bg-tile/70" : "hover:bg-bg/60",
-                  )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => setPeopleDept(on ? "" : d.key)}
-                      aria-pressed={on}
-                      title={on ? "Show everyone" : `List the people in ${d.label}`}
+      </button>
+      {/* The body folds open and shut smoothly (grid rows 0fr to 1fr); folded, it is out of the tab order. */}
+      <div
+        id="staff-per-department"
+        inert={!open}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-300 ease-brand",
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="grid border-t border-line lg:grid-cols-2 lg:divide-x lg:divide-line">
+            {/* Left half: the count per department. Click a department to list its people on the right. */}
+            <div className="min-w-0">
+              <ul className="divide-y divide-line">
+                {DEPARTMENTS.map((d) => {
+                  const ids = outputsForDept(d.key).filter((id) => steps[id]);
+                  const differs = used.scaled && api.inputs[d.key] != null && usedOf(d.key) !== api.inputs[d.key];
+                  const on = peopleDept === d.key;
+                  return (
+                    <li
+                      key={d.key}
                       className={cn(
-                        "truncate text-left text-[13px] font-medium underline-offset-2 hover:underline",
-                        on ? "text-accent-ink" : "text-ink",
+                        "flex items-center gap-3 px-5 py-2 transition-colors",
+                        on ? "bg-tile/70" : "hover:bg-bg/60",
                       )}
                     >
-                      {d.label}
-                    </button>
-                    {ids.length > 0 && (
-                      <p className="mt-0.5 flex flex-wrap gap-1">
-                        {ids.map((id) => (
-                          <span
-                            key={id}
-                            title={areaName(id)}
-                            className="rounded bg-tile px-1.5 py-px text-[10px] font-semibold text-ink-muted"
-                          >
-                            {id} {areaName(id)}
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => setPeopleDept(on ? "" : d.key)}
+                          aria-pressed={on}
+                          title={on ? "Show everyone" : `List the people in ${d.label}`}
+                          className={cn(
+                            "truncate text-left text-[13px] font-medium underline-offset-2 hover:underline",
+                            on ? "text-accent-ink" : "text-ink",
+                          )}
+                        >
+                          {d.label}
+                        </button>
+                        {ids.length > 0 && (
+                          <p className="mt-0.5 flex flex-wrap gap-1">
+                            {ids.map((id) => (
+                              <span
+                                key={id}
+                                title={areaName(id)}
+                                className="rounded bg-tile px-1.5 py-px text-[10px] font-semibold text-ink-muted"
+                              >
+                                {id} {areaName(id)}
+                              </span>
+                            ))}
+                          </p>
+                        )}
+                      </div>
+                      <div className="w-[104px] shrink-0">
+                        <ValueField api={api} field={d.key} unit="count" compact dense />
+                        {differs && (
+                          <span className="mt-0.5 block pr-1 text-right text-[10px] text-ink-muted">
+                            uses {fmt.int(usedOf(d.key) ?? 0)}
                           </span>
-                        ))}
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+                {extra.map((d) => {
+                  const on = peopleDept === d.key;
+                  return (
+                    <li key={d.key} className={cn("flex items-center gap-3 px-5 py-2", on ? "bg-tile/70" : "bg-bg/50")}>
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => setPeopleDept(on ? "" : d.key)}
+                          aria-pressed={on}
+                          className={cn(
+                            "text-left text-[13px] font-medium underline-offset-2 hover:underline",
+                            on ? "text-accent-ink" : "text-ink",
+                          )}
+                        >
+                          {d.label}
+                        </button>
+                        <p className="text-[11px] text-ink-muted">
+                          {d.note ? `${d.note} · ` : ""}shown only, not used in the calculation
+                        </p>
+                      </div>
+                      <p className="w-[104px] shrink-0 pr-3 text-right text-[13px] font-semibold tnum text-ink">
+                        {fmt.int(d.staff ?? 0)}
+                        {used.scaled && d.found != null && d.found !== d.staff && (
+                          <span className="block text-[10px] font-normal text-ink-muted">
+                            of {fmt.int(d.found)} found
+                          </span>
+                        )}
                       </p>
-                    )}
-                  </div>
-                  <div className="w-[104px] shrink-0">
-                    <ValueField api={api} field={d.key} unit="count" compact dense />
-                    {differs && (
-                      <span className="mt-0.5 block pr-1 text-right text-[10px] text-ink-muted">
-                        uses {fmt.int(usedOf(d.key) ?? 0)}
-                      </span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-            {extra.map((d) => {
-              const on = peopleDept === d.key;
-              return (
-                <li key={d.key} className={cn("flex items-center gap-3 px-5 py-2", on ? "bg-tile/70" : "bg-bg/50")}>
-                  <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => setPeopleDept(on ? "" : d.key)}
-                      aria-pressed={on}
-                      className={cn(
-                        "text-left text-[13px] font-medium underline-offset-2 hover:underline",
-                        on ? "text-accent-ink" : "text-ink",
-                      )}
-                    >
-                      {d.label}
-                    </button>
-                    <p className="text-[11px] text-ink-muted">
-                      {d.note ? `${d.note} · ` : ""}shown only, not used in the calculation
-                    </p>
-                  </div>
-                  <p className="w-[104px] shrink-0 pr-3 text-right text-[13px] font-semibold tnum text-ink">
-                    {fmt.int(d.staff ?? 0)}
-                    {used.scaled && d.found != null && d.found !== d.staff && (
-                      <span className="block text-[10px] font-normal text-ink-muted">of {fmt.int(d.found)} found</span>
-                    )}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        {/* Right half: the people behind the numbers, with their LinkedIn profiles. On wide screens it
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            {/* Right half: the people behind the numbers, with their LinkedIn profiles. On wide screens it
             takes exactly the height of the department list and scrolls inside, so neither half leaves a gap. */}
-        <div className="relative min-w-0 border-t border-line lg:border-t-0">
-          <div className="lg:absolute lg:inset-0">
-            <PeoplePanel
-              sessionId={api.data.session.id}
-              company={api.data.company.name}
-              dept={peopleDept}
-              onDept={setPeopleDept}
-              refreshKey={api.staffStamp}
-              counting={api.staffPending}
-              preview={api.data.session.id === "00000000-0000-0000-0000-000000000000"}
-            />
+            <div className="relative min-w-0 border-t border-line lg:border-t-0">
+              <div className="lg:absolute lg:inset-0">
+                <PeoplePanel
+                  sessionId={api.data.session.id}
+                  company={api.data.company.name}
+                  dept={peopleDept}
+                  onDept={setPeopleDept}
+                  refreshKey={api.staffStamp}
+                  counting={api.staffPending}
+                  preview={api.data.session.id === "00000000-0000-0000-0000-000000000000"}
+                />
+              </div>
+            </div>
           </div>
+          <p className="border-t border-line px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
+            Each person is counted once (same LinkedIn profile, or same name and job title). Profiles include some
+            former staff, so looked-up counts above total employees are scaled down to match it; numbers you type are
+            kept. Click any number to change it.
+          </p>
         </div>
       </div>
-      <p className="border-t border-line px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
-        Each person is counted once (same LinkedIn profile, or same name and job title). Profiles include some former
-        staff, so looked-up counts above total employees are scaled down to match it; numbers you type are kept. Click
-        any number to change it.
-      </p>
     </section>
   );
 }
