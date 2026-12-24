@@ -11,6 +11,7 @@ import {
   SETTING_KIND,
   USE_CASES,
   costToday,
+  deptRateKey,
   type CalcResult,
   type OutputRow,
   type SettingKey,
@@ -71,7 +72,8 @@ interface ChipEdit {
 
 /** Lets the dashboard make chips editable; the share page leaves it empty (read-only). */
 export interface Editor {
-  setSetting: (key: SettingKey, v: number | null) => void;
+  /** A setting, or a per-team override such as `rate:<dept>` (a team's cost per hour). */
+  setSetting: (key: SettingKey | `rate:${string}`, v: number | null) => void;
   setInput: (field: string, v: number | null) => void;
   overridden: Set<string>;
 }
@@ -489,10 +491,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                         />
                       </td>
                       <td className="px-3 py-2.5 text-right tnum text-ink">
-                        <Flash value={row.rate.toFixed(2)} className="px-1 -mx-1">
-                          ${row.rate.toFixed(2)}
-                        </Flash>
-                        <p className="text-[10px] leading-tight text-ink-muted">{RATE_FROM[row.rateFrom]}</p>
+                        <RateChip row={row} className="w-[88px]" />
                       </td>
                       <td className="px-3 py-2.5 text-right tnum text-ink">
                         <Flash value={hours(row.hoursSaved)} className="px-1 -mx-1">
@@ -550,6 +549,32 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
 }
 
 /** Where a row's cost per hour came from, in a word or two. */
+/**
+ * A team's cost per hour as a chip the AE can click and change. The new rate is stored for the team
+ * (`rate:<dept>`), so every area of that team uses it; clearing it goes back to the rate from where the
+ * team's employees work (or the company rate). Under it: where the rate comes from.
+ */
+function RateChip({ row, className }: { row: OutputRow; className?: string }) {
+  const { ed } = useEdits();
+  const key = deptRateKey(row.dept) as `rate:${string}`;
+  const tone: Tone = row.rateFrom === "set" ? "ae" : row.rateFrom === "people" ? "prospect" : "public";
+  return (
+    <span className="inline-flex flex-col items-end">
+      <Flash value={row.rate.toFixed(2)} className="-mx-1 px-1">
+        <Chip
+          v={`$${row.rate.toFixed(2)}`}
+          label={`Cost per hour for ${DEPT_NOUN[row.dept] ?? "this team"}`}
+          tone={tone}
+          edit={ed ? { value: row.rate, kind: "usd", onSave: (v) => ed.setSetting(key, v) } : undefined}
+          className={className}
+          compact
+        />
+      </Flash>
+      <span className="mt-0.5 text-[10px] leading-tight text-ink-muted">{RATE_FROM[row.rateFrom]}</span>
+    </span>
+  );
+}
+
 const RATE_FROM: Record<OutputRow["rateFrom"], string> = {
   default: "US average",
   people: "employee locations",
@@ -636,18 +661,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
               </div>
               {/* The cost per hour this area's cost uses, and where it comes from. */}
               <div className="hidden text-right tnum sm:block">
-                {missing ? (
-                  <span className="text-ink-muted">–</span>
-                ) : (
-                  <>
-                    <p className="text-[13px] font-semibold text-ink">
-                      <Flash value={row.rate.toFixed(2)} className="-mx-1 px-1">
-                        ${row.rate.toFixed(2)}
-                      </Flash>
-                    </p>
-                    <p className="text-[10px] leading-tight text-ink-muted">{RATE_FROM[row.rateFrom]}</p>
-                  </>
-                )}
+                {missing ? <span className="text-ink-muted">–</span> : <RateChip row={row} className="w-[88px]" />}
               </div>
               <div className="flex justify-start sm:justify-center">
                 {missing ? (
