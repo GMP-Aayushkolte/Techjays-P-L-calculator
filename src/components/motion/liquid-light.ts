@@ -192,7 +192,7 @@ export function runCascade(root: HTMLElement | null) {
   const AT = 160; // just after the view cross-fade starts
   let last = 0;
   rows.forEach((tr, i) => {
-    const cells = [...tr.children].slice(4); // rate, hours saved, people, saved a year
+    const cells = [...tr.children].slice(3); // cost today, AI time cut, hours saved, saved a year
     cells.forEach((td, j) => {
       const delay = AT + i * 45 + j * 55;
       last = Math.max(last, delay);

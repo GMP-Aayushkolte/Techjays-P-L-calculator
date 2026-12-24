@@ -344,7 +344,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
   const scale = r.scenarioFactor || 1;
   const live = rows.filter((x) => x.basis !== "missing");
   const totalHours = live.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
-  const totalPeople = live.reduce((a, x) => a + x.people * x.capFactor, 0);
+  const totalCost = live.reduce((a, x) => a + costToday(x, r), 0);
   const maxCounted = Math.max(1, ...live.map((x) => x.counted));
   const cell = "w-[84px]";
   return (
@@ -366,19 +366,10 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
           tone={e.tone("safety_cut", "assumption")}
           edit={e.setting("safety_cut", r.safety, "num")}
         />
-        <Chip
-          v={fmt.usd(r.costPerEmployee)}
-          label="cost per employee"
-          tone={e.tone("cost_per_hour")}
-          edit={e.setting("cost_per_hour", r.costPerEmployee, "usd", r.hoursYear || 1)}
-        />
         <span className="ml-1">
-          People = hours saved ÷ {fmt.int(r.hoursYear)} · Saved a year = people ×{" "}
-          {r.mixedRates
-            ? `cost per employee (${fmt.usd(r.costPerEmployee)}; ${teamRates(r)
-                .map((t) => `${t.label} ${fmt.usd(t.rate * r.hoursYear)}`)
-                .join(", ")})`
-            : fmt.usd(r.costPerEmployee)}
+          Cost today = staff × {fmt.int(r.hoursYear)} h × time on task × cost per hour · Saved a year = hours saved ×
+          cost per hour
+          {r.mixedRates ? " (each team's own rate)" : ` ($${r.costPerHour.toFixed(2)})`}
         </span>
       </div>
       <div className="-mx-5 overflow-x-auto">
@@ -388,10 +379,9 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
               <th className="py-2 pl-5 pr-3">Area</th>
               <th className="px-2 py-2 text-center">Staff in team</th>
               <th className="px-2 py-2 text-center">Time on task</th>
+              <th className="px-3 py-2 text-right">Cost today</th>
               <th className="px-2 py-2 text-center">AI time cut</th>
-              <th className="px-3 py-2 text-right">Rate / h</th>
               <th className="px-3 py-2 text-right">Hours saved</th>
-              <th className="px-3 py-2 text-right">People</th>
               <th className="py-2 pl-3 pr-5 text-right">Saved a year</th>
             </tr>
           </thead>
@@ -437,7 +427,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                   {row.basis === "missing" ? (
                     <>
                       <td className="px-2 py-2.5 text-center">{staff}</td>
-                      <td colSpan={6} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
+                      <td colSpan={5} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
                         {row.staffKnown
                           ? `No ${DEPT_NOUN[row.dept] ?? "staff"} found in the company data (0): enter a number if they have some.`
                           : `No ${DEPT_NOUN[row.dept] ?? "staff"} count yet: enter it to include this area.`}
@@ -480,6 +470,15 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                           />
                         )}
                       </td>
+                      {/* What this work costs today, before AI: hours on the task × the team's cost per hour. */}
+                      <td className="px-3 py-2.5 text-right tnum text-ink">
+                        <Flash value={k(costToday(row, r))} className="px-1 -mx-1">
+                          <span className="font-semibold">{k(costToday(row, r))}</span>
+                        </Flash>
+                        <p className="text-[10px] leading-tight text-ink-muted">
+                          at ${row.rate.toFixed(2)}/h · {RATE_FROM[row.rateFrom]}
+                        </p>
+                      </td>
                       <td className="px-2 py-2.5 text-center">
                         <Chip
                           v={pct(row.ai)}
@@ -491,16 +490,8 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                         />
                       </td>
                       <td className="px-3 py-2.5 text-right tnum text-ink">
-                        <RateChip row={row} className="w-[88px]" />
-                      </td>
-                      <td className="px-3 py-2.5 text-right tnum text-ink">
                         <Flash value={hours(row.hoursSaved)} className="px-1 -mx-1">
                           {hours(row.hoursSaved)}
-                        </Flash>
-                      </td>
-                      <td className="px-3 py-2.5 text-right tnum text-ink">
-                        <Flash value={fmt.one(row.people)} className="px-1 -mx-1">
-                          {fmt.one(row.people)}
                         </Flash>
                       </td>
                       <td className="py-2.5 pl-3 pr-5 text-right">
@@ -530,11 +521,12 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ink/80 bg-bg/60">
-              <td className="py-3 pl-5 pr-3 font-heading font-bold text-ink" colSpan={5}>
+              <td className="py-3 pl-5 pr-3 font-heading font-bold text-ink" colSpan={3}>
                 Cost savings a year
               </td>
+              <td className="px-3 py-3 text-right font-semibold tnum text-ink">{k(totalCost)}</td>
+              <td />
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalHours)}</td>
-              <td className="px-3 py-3 text-right font-semibold tnum text-ink">{fmt.one(totalPeople)}</td>
               <td className="py-3 pl-3 pr-5 text-right font-heading text-lg font-bold tnum text-accent-ink">
                 <Pulse value={r.costSavings}>
                   <CountUp value={r.costSavings} format={(v) => (v == null ? "–" : k(v))} />
