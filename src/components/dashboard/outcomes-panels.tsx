@@ -367,7 +367,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
           edit={e.setting("safety_cut", r.safety, "num")}
         />
         <span className="ml-1">
-          Cost today = staff × {fmt.int(r.hoursYear)} h × time on task × cost per hour · Saved a year = hours saved ×
+          Current spend = staff × {fmt.int(r.hoursYear)} h × time on task × cost per hour · Saved a year = hours saved ×
           cost per hour
           {r.mixedRates ? " (each team's own rate)" : ` ($${r.costPerHour.toFixed(2)})`}
         </span>
@@ -379,7 +379,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
               <th className="py-2 pl-5 pr-3">Area</th>
               <th className="px-2 py-2 text-center">Staff in team</th>
               <th className="px-2 py-2 text-center">Time on task</th>
-              <th className="px-3 py-2 text-right">Cost today</th>
+              <th className="px-3 py-2 text-right">Current spend</th>
               <th className="px-2 py-2 text-center">AI time cut</th>
               <th className="px-3 py-2 text-right">Hours saved</th>
               <th className="py-2 pl-3 pr-5 text-right">Saved a year</th>
@@ -470,7 +470,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                           />
                         )}
                       </td>
-                      {/* What this work costs today, before AI: hours on the task × the team's cost per hour. */}
+                      {/* Current spend on this work, before AI: hours on the task × the team's cost per hour. */}
                       <td className="px-3 py-2.5 text-right tnum text-ink">
                         <Flash value={k(costToday(row, r))} className="px-1 -mx-1">
                           <span className="font-semibold">{k(costToday(row, r))}</span>
