@@ -2,7 +2,10 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cleanEdits, type ProspectEdits } from "@/lib/prospect-case";
-import type { SavedRow } from "@/lib/saved-case";
+import { failedPart } from "@/lib/fixed-code";
+import { openSavedCase, type SavedRow } from "@/lib/saved-case";
+import { cleanEmail, prospectEmail } from "@/lib/share-text";
+import { sendEmail } from "./email";
 import { saveResult } from "./results";
 
 export interface ProspectLink {
@@ -71,6 +74,54 @@ export async function createLink(db: SupabaseClient, sessionId: string, userId: 
     .select(COLUMNS)
     .single();
   return error ? { error: explain(error) } : { link: toLink(data as unknown as Row) };
+}
+
+/** Links one calculator can email in a day: a brake on mistakes and misuse. */
+const EMAILS_PER_DAY = 20;
+
+/** Makes a link and emails it to the prospect. If the email can't be sent, no link is left behind. */
+export async function emailLink(
+  db: SupabaseClient,
+  sessionId: string,
+  user: { id: string; email: string; full_name: string | null },
+  to: unknown,
+  site: string,
+) {
+  const email = cleanEmail(to);
+  if (!email) return { error: "Enter the prospect's email address, such as name@company.com." };
+  const { data: today, error } = await db
+    .from("prospect_links")
+    .select("id")
+    .eq("session_id", sessionId)
+    .gte("created_at", new Date(Date.now() - 24 * 3_600_000).toISOString())
+    .limit(EMAILS_PER_DAY);
+  if (error) return { error: explain(error) };
+  if (today.length >= EMAILS_PER_DAY)
+    return { error: `This company already has ${EMAILS_PER_DAY} new links today. Copy one of those instead.` };
+
+  const made = await createLink(db, sessionId, user.id, email);
+  if (!made.link) return made;
+  try {
+    const { data } = await db
+      .from("prospect_links")
+      .select("result:calculator_results(inputs, settings, outputs, computed_at)")
+      .eq("id", made.link.id)
+      .single();
+    const result = data?.result as unknown as SavedRow | SavedRow[] | null | undefined;
+    const saved = Array.isArray(result) ? result[0] : result;
+    const company = saved && openSavedCase(saved)?.company.name;
+    const mail = prospectEmail({
+      from: user.full_name,
+      company: company || "your company",
+      url: site + made.link.path,
+    });
+    await sendEmail({ ...mail, to: email, replyTo: user.email });
+    return { ...made, sent: email };
+  } catch (e) {
+    console.error("Emailing the prospect link failed:", (e as Error).message);
+    await db.from("prospect_links").delete().eq("id", made.link.id);
+    return { error: `The email couldn't be sent (${failedPart(e)}). Use Copy link instead.` };
+  }
 }
 
 export async function setLinkActive(db: SupabaseClient, sessionId: string, linkId: string, active: boolean) {

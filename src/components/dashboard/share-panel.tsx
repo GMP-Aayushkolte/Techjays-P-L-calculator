@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, Link2, Loader2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Link2, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ProspectLink } from "@/lib/services/prospect-links";
 import { cn } from "@/lib/utils";
 import type { SessionApi } from "./use-session";
 
-type Reply = { links?: ProspectLink[]; link?: ProspectLink; error?: string };
+type Reply = { links?: ProspectLink[]; link?: ProspectLink; sent?: string; error?: string };
 
 /** Makes private links for the prospect, and switches them off. */
 export function SharePanel({ api }: { api: SessionApi }) {
@@ -16,6 +16,7 @@ export function SharePanel({ api }: { api: SessionApi }) {
   const [recipient, setRecipient] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,15 +40,17 @@ export function SharePanel({ api }: { api: SessionApi }) {
     }
   };
 
-  async function create() {
-    setBusy("new");
+  async function create(send: boolean) {
+    setBusy(send ? "send" : "copy");
     setError(null);
-    const r = await call(url, "POST", { recipient });
+    setSent(null);
+    const r = await call(url, "POST", { recipient, send });
     setBusy(null);
     if (!r.link) return setError(r.error ?? "Could not make the link.");
     setLinks((l) => [r.link!, ...(l ?? [])]);
     setRecipient("");
-    await copy(r.link);
+    if (send) setSent(r.sent ?? null);
+    else await copy(r.link);
   }
 
   async function toggle(link: ProspectLink) {
@@ -65,28 +68,48 @@ export function SharePanel({ api }: { api: SessionApi }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void create();
+          void create(true);
         }}
         className="space-y-3"
       >
         <label className="block text-sm font-medium text-ink">
-          Who is it for? <span className="font-normal text-ink-muted">(optional, only staff see this)</span>
+          Prospect&apos;s email
           <input
             value={recipient}
             onChange={(e) => setRecipient(e.target.value)}
             maxLength={120}
-            placeholder="Name or email"
+            type="email"
+            required
+            autoComplete="off"
+            placeholder="name@company.com"
             className="mt-1.5 h-10 w-full rounded-btn border border-line bg-bg px-3 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
         </label>
-        <Button type="submit" variant="cta" className="w-full" disabled={busy !== null || api.saving || noValue}>
-          {busy === "new" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
-          Create link and copy it
-        </Button>
+        <div className="flex gap-2">
+          <Button type="submit" variant="cta" className="flex-1" disabled={busy !== null || api.saving || noValue}>
+            {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+            {busy === "send" ? "Sending…" : "Send"}
+          </Button>
+          <Button
+            variant="outline"
+            type="button"
+            className="flex-1"
+            onClick={() => void create(false)}
+            disabled={busy !== null || api.saving || noValue}
+          >
+            {busy === "copy" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
+            Copy link
+          </Button>
+        </div>
+        {sent && (
+          <p role="status" className="flex items-center gap-1.5 text-sm font-semibold text-good">
+            <Check className="h-4 w-4" aria-hidden /> Sent to {sent}
+          </p>
+        )}
         <p className="text-xs text-ink-muted">
           {noValue
             ? "There are no savings to show yet. Fill in the staff numbers first."
-            : "The link shows the numbers as they are now. If you change the calculator later, create a new link. The prospect can change numbers on their link, and yours stay as they are. If you open the link and change something, it changes for them too."}
+            : "Send emails them a private link. Copy link makes one for you to send yourself; the email is optional. The link shows the numbers as they are now. If you change the calculator later, create a new link. The prospect can change numbers on their link, and yours stay as they are. If you open the link and change something, it changes for them too."}
         </p>
       </form>
 

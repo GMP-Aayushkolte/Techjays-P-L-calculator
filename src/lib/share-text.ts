@@ -20,10 +20,43 @@ export function shareEmail({ sender, company, url }: { sender: string; company: 
   return {
     subject: `${sender} shared the AI business case for ${company} with you`,
     text: `${sender} shared the AI business case for ${company} with you.\n\nIt shows what repetitive work costs today, and what AI could save:\n${url}\n\nPrepared by Techjays. ${why}`,
-    html: `<div style="font-family:Arial,sans-serif;color:#121212;max-width:480px;font-size:16px;line-height:1.5">
-<p><strong>${escape(sender)}</strong> shared the AI business case for <strong>${escape(company)}</strong> with you.</p>
-<p>It shows what repetitive work costs today, and what AI could save.</p>
-<p style="margin:24px 0"><a href="${escape(url)}" style="background:#4048C8;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">Open the CXO summary</a></p>
-<p style="color:#666;font-size:13px">Prepared by Techjays. ${escape(why)}</p></div>`,
+    html: layout(
+      `<p><strong>${escape(sender)}</strong> shared the AI business case for <strong>${escape(company)}</strong> with you.</p>
+<p>It shows what repetitive work costs today, and what AI could save.</p>`,
+      "Open the CXO summary",
+      url,
+      `Prepared by Techjays. ${why}`,
+    ),
   };
 }
+
+/** The email a prospect gets with their private link. `from` is the AE's name, when we know it. */
+export function prospectEmail({ from, company, url }: { from: string | null; company: string; url: string }) {
+  const who = from ? `${from} at Techjays` : "Techjays";
+  const what =
+    "It shows what repetitive work costs you today, and what AI could save. You can change the numbers to match your company, and the summary updates with them.";
+  const end = "This link is private to you. Reply to this email with any questions.";
+  return {
+    subject: `Your AI business case for ${company}`,
+    text: `Hello,\n\n${who} prepared an AI business case for ${company}.\n\n${what}\n\n${url}\n\n${end}`,
+    html: layout(
+      `<p>Hello,</p>
+<p>${escape(who)} prepared an AI business case for <strong>${escape(company)}</strong>.</p>
+<p>${what}</p>`,
+      "Open your business case",
+      url,
+      end,
+    ),
+  };
+}
+
+/** `body` is HTML that is already escaped; the rest is plain text. */
+const layout = (
+  body: string,
+  button: string,
+  url: string,
+  footer: string,
+) => `<div style="font-family:Arial,sans-serif;color:#121212;max-width:480px;font-size:16px;line-height:1.5">
+${body}
+<p style="margin:24px 0"><a href="${escape(url)}" style="background:#4048C8;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">${button}</a></p>
+<p style="color:#666;font-size:13px">${escape(footer)}</p></div>`;
