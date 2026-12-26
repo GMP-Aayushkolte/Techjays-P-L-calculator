@@ -134,6 +134,8 @@ Any Node 20+ server works too: `npm run build && npm start`.
 and CXO summary without a sign-in, and nothing else in the app.
 
 - **Send** emails the link to the prospect from `EMAIL_FROM`, with replies to the AE; **Copy link** makes one to send yourself.
+- Demo: on test sites without `RESEND_API_KEY` or `EMAIL_FROM`, sending shows the email on screen, marked as not sent, from
+  the signed-in AE's address. Real sending starts once both are set and the site is rebuilt. The live site never does this.
 - Run `supabase/prospect-links.sql`, then `supabase/prospect-edits.sql`, once first.
 - The prospect can change staff, time on task and cost per hour (`canEdit` in `src/lib/prospect-case.ts`); the AI time
   cut and safety cut are locked. Changes are saved on the link (`prospect_links.edits`), never in the AE's calculator.

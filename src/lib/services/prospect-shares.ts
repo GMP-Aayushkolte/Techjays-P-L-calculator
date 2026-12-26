@@ -5,7 +5,8 @@ import { failedPart } from "@/lib/fixed-code";
 import { cleanEdits, type ProspectEdits } from "@/lib/prospect-case";
 import { openSavedCase, type SavedRow } from "@/lib/saved-case";
 import { cleanEmail, cleanName, shareEmail } from "@/lib/share-text";
-import { sendEmail } from "./email";
+import type { DemoEmailData } from "@/components/ui/demo-email";
+import { emailIsDemo, sendEmail } from "./email";
 
 // Anyone with a link can send, so sending is capped: per prospect link, and for everyone together (which also
 // leaves room for sign-in codes in the email service's daily quota).
@@ -75,7 +76,7 @@ function toSource(link: LinkRow, share: { id: string; sender: string; edits: unk
 /** What a shared summary shows, or null when it is unknown or switched off. */
 export const openShare = (db: SupabaseClient, token: string) => openShareSource(db, token);
 
-type Made = { url: string } | { error: string; status: number };
+type Made = { url: string; demo?: DemoEmailData } | { error: string; status: number };
 
 /** Shares the CXO summary as it is now: by email, or as a new link of its own so its opens can be told apart. */
 export async function makeShare(
@@ -123,6 +124,11 @@ export async function makeShare(
   if (kind === "email") {
     try {
       const mail = shareEmail({ sender, company: saved.company.name, url });
+      if (emailIsDemo()) {
+        // Left as 'pending', so the Sharing page never says it was sent.
+        const { subject, text } = mail;
+        return { url, demo: { from: source.contact ?? "Techjays", to: to!, subject, text, url } };
+      }
       await sendEmail({ ...mail, to: to!, replyTo: source.contact ?? undefined });
     } catch (e) {
       console.error("Sending the shared summary failed:", (e as Error).message);

@@ -5,7 +5,7 @@ import { cleanEdits, type ProspectEdits } from "@/lib/prospect-case";
 import { failedPart } from "@/lib/fixed-code";
 import { openSavedCase, type SavedRow } from "@/lib/saved-case";
 import { cleanEmail, prospectEmail } from "@/lib/share-text";
-import { sendEmail } from "./email";
+import { emailIsDemo, sendEmail } from "./email";
 import { saveResult } from "./results";
 
 export interface ProspectLink {
@@ -115,6 +115,10 @@ export async function emailLink(
       company: company || "your company",
       url: site + made.link.path,
     });
+    if (emailIsDemo()) {
+      const { subject, text } = mail;
+      return { ...made, demo: { from: user.email, to: email, subject, text, url: site + made.link.path } };
+    }
     await sendEmail({ ...mail, to: email, replyTo: user.email });
     return { ...made, sent: email };
   } catch (e) {

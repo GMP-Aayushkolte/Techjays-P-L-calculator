@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { Check, Link2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DemoEmail, type DemoEmailData } from "@/components/ui/demo-email";
 
 const FIELD =
   "mt-1 h-10 w-full rounded-lg border border-[#191A42]/20 bg-white px-3 text-deck-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4048C8]";
 
 type Kind = "email" | "link";
-type Done = { kind: Kind; to: string; url: string; copied: boolean };
+type Done = { kind: Kind; to: string; url: string; copied: boolean; demo?: DemoEmailData };
 
 /** "Send by email" and "Copy link" above the CXO summary. */
 export function ShareBar({ token, ready }: { token: string; ready?: () => Promise<boolean> }) {
@@ -40,7 +41,7 @@ export function ShareBar({ token, ready }: { token: string; ready?: () => Promis
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? "Sharing isn't working right now. Try again later.");
       const copied = kind === "link" && (await copy(body.url));
-      setDone({ kind, to: to.trim(), url: body.url, copied });
+      setDone({ kind, to: to.trim(), url: body.url, copied, demo: body.demo });
       setTo("");
     } catch (e) {
       setError(e instanceof TypeError ? "No connection. Check your internet and try again." : (e as Error).message);
@@ -107,7 +108,12 @@ export function ShareBar({ token, ready }: { token: string; ready?: () => Promis
           {error}
         </p>
       )}
-      {done && (
+      {done?.demo && (
+        <div className="mt-3">
+          <DemoEmail {...done.demo} />
+        </div>
+      )}
+      {done && !done.demo && (
         <div role="status" className="mt-3 text-sm text-deck-ink">
           <p className="flex items-center gap-2 font-semibold">
             <Check className="h-4 w-4 text-[#4048C8]" aria-hidden />

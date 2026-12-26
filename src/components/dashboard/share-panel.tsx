@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, Link2, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DemoEmail, type DemoEmailData } from "@/components/ui/demo-email";
 import type { ProspectLink } from "@/lib/services/prospect-links";
 import { cn } from "@/lib/utils";
 import type { SessionApi } from "./use-session";
 
-type Reply = { links?: ProspectLink[]; link?: ProspectLink; sent?: string; error?: string };
+type Reply = { links?: ProspectLink[]; link?: ProspectLink; sent?: string; demo?: DemoEmailData; error?: string };
 
 /** Makes private links for the prospect, and switches them off. */
 export function SharePanel({ api }: { api: SessionApi }) {
@@ -17,6 +18,7 @@ export function SharePanel({ api }: { api: SessionApi }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const [demo, setDemo] = useState<DemoEmailData | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,13 +46,15 @@ export function SharePanel({ api }: { api: SessionApi }) {
     setBusy(send ? "send" : "copy");
     setError(null);
     setSent(null);
+    setDemo(null);
     const r = await call(url, "POST", { recipient, send });
     setBusy(null);
     if (!r.link) return setError(r.error ?? "Could not make the link.");
     setLinks((l) => [r.link!, ...(l ?? [])]);
     setRecipient("");
-    if (send) setSent(r.sent ?? null);
-    else await copy(r.link);
+    if (!send) return copy(r.link);
+    setSent(r.sent ?? null);
+    setDemo(r.demo ?? null);
   }
 
   async function toggle(link: ProspectLink) {
@@ -101,6 +105,7 @@ export function SharePanel({ api }: { api: SessionApi }) {
             Copy link
           </Button>
         </div>
+        {demo && <DemoEmail {...demo} />}
         {sent && (
           <p role="status" className="flex items-center gap-1.5 text-sm font-semibold text-good">
             <Check className="h-4 w-4" aria-hidden /> Sent to {sent}
