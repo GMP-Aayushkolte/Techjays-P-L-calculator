@@ -133,9 +133,11 @@ Any Node 20+ server works too: `npm run build && npm start`.
 **Share with prospect** on the calculator makes a private link, `/p/{token}`. It opens that company's Calculation view
 and CXO summary without a sign-in, and nothing else in the app.
 
-- **Send** emails the link to the prospect from `EMAIL_FROM`, with replies to the AE; **Copy link** makes one to send yourself.
-- Demo: on test sites without `RESEND_API_KEY` or `EMAIL_FROM`, sending shows the email on screen, marked as not sent, from
-  the signed-in AE's address. Real sending starts once both are set and the site is rebuilt. The live site never does this.
+- **Send** emails the link to the prospect from the sender address, with replies to the AE; **Copy link** makes one to send yourself.
+- Email settings: `RESEND_API_KEY` and `EMAIL_FROM`, or the one row of `email_settings` in Supabase (run
+  `supabase/email-settings.sql`, then fill it in the Table Editor), which comes first and needs no rebuild.
+- Demo: on test sites without them, sending shows the email on screen, marked as not sent, from
+  the signed-in AE's address. Real sending starts once both are set. The live site never does this.
 - Run `supabase/prospect-links.sql`, then `supabase/prospect-edits.sql`, once first.
 - The prospect can change staff, time on task and cost per hour (`canEdit` in `src/lib/prospect-case.ts`); the AI time
   cut and safety cut are locked. Changes are saved on the link (`prospect_links.edits`), never in the AE's calculator.
@@ -144,7 +146,7 @@ and CXO summary without a sign-in, and nothing else in the app.
 - Sharing: **Send by email** and **Copy link** on the CXO summary make a link of their own, `/s/{token}`, that shows only
   the summary, frozen as it was. Run `supabase/prospect-shares.sql` once first. Each row in `prospect_shares` holds who
   shared it, with whom, and when it was first and last opened; `parent_id` is set when a recipient passes it on.
-- Emails go from `EMAIL_FROM`, replies to the AE who made the link. Limits (`src/lib/services/prospect-shares.ts`): 10
+- Emails go from the sender address, replies to the AE who made the link. Limits (`src/lib/services/prospect-shares.ts`): 10
   emails a day per prospect link, 60 a day in total, and one per address every 10 minutes.
 - **Sharing** (`/shares`, staff only) lists the newest 100 links with the whole chain: who shared, with whom, and when it
   was first and last opened. Opens by signed-in staff aren't counted.

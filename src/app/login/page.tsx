@@ -1,18 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TechjaysLockup } from "@/components/brand/logos";
-import { missingEmailSettings } from "@/lib/services/email";
+import { emailSettings } from "@/lib/services/email";
 import { fixedCodeHash } from "@/lib/services/login-code";
 import { safeNext, staffDomains } from "@/lib/staff";
 import { LoginForm } from "./login-form";
 
 /** The two extra tags show, without signing in, which build is running and whether it can send email. */
-export const generateMetadata = (): Metadata => ({
+export const generateMetadata = async (): Promise<Metadata> => ({
   title: "Sign in · Techjays ValueSight",
   robots: { index: false, follow: false },
   other: {
     "build-commit": process.env.BUILD_COMMIT ?? "local",
-    "email-missing": missingEmailSettings().join(" and ") || "ready",
+    "email-missing": await emailSettings().then(
+      (s) => ("missing" in s ? s.missing : "ready"),
+      () => "unknown",
+    ),
   },
 });
 

@@ -115,7 +115,7 @@ export async function emailLink(
       company: company || "your company",
       url: site + made.link.path,
     });
-    if (emailIsDemo()) {
+    if (await emailIsDemo()) {
       const { subject, text } = mail;
       return { ...made, demo: { from: user.email, to: email, subject, text, url: site + made.link.path } };
     }

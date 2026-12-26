@@ -124,7 +124,7 @@ export async function makeShare(
   if (kind === "email") {
     try {
       const mail = shareEmail({ sender, company: saved.company.name, url });
-      if (emailIsDemo()) {
+      if (await emailIsDemo()) {
         // Left as 'pending', so the Sharing page never says it was sent.
         const { subject, text } = mail;
         return { url, demo: { from: source.contact ?? "Techjays", to: to!, subject, text, url } };
