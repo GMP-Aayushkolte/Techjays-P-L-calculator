@@ -51,12 +51,20 @@ export function Swatch({ tone }: { tone: Tone }) {
   return <span className={cn("inline-block h-3 w-3 shrink-0 rounded-[3px] border", TONE[tone])} aria-hidden />;
 }
 
+/** What clients read instead of the AE's wording, on pages where nothing can be edited. */
+const CLIENT_LABEL: Partial<Record<Tone, string>> = {
+  prospect: "Your company data",
+  ae: "Entered by Techjays",
+  assumption: "Assumption, to confirm with you",
+};
+
 export function Legend() {
+  const client = !useContext(EditContext);
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink">
       {LEGEND.map((l) => (
         <span key={l.tone} className="inline-flex items-center gap-1.5">
-          <Swatch tone={l.tone} /> {l.label}
+          <Swatch tone={l.tone} /> {(client && CLIENT_LABEL[l.tone]) || l.label}
         </span>
       ))}
     </div>
@@ -350,7 +358,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
   return (
     <Step
       title="Hours saved by AI, area by area"
-      sub="Each row: staff × work hours × time on the task × AI time cut × safety cut. Click any coloured number to change it."
+      sub={`Each row: staff × work hours × time on the task × AI time cut × safety cut.${e.ed ? " Click any coloured number to change it." : ""}`}
     >
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-xs text-ink-muted">
         <span className="mr-1 font-semibold text-ink">Same for every row</span>
@@ -476,7 +484,8 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                           <span className="font-semibold">{k(costToday(row, r))}</span>
                         </Flash>
                         <p className="text-[10px] leading-tight text-ink-muted">
-                          at ${row.rate.toFixed(2)}/h · {RATE_FROM[row.rateFrom]}
+                          at ${row.rate.toFixed(2)}/h ·{" "}
+                          {!e.ed && row.rateFrom === "set" ? "set by Techjays" : RATE_FROM[row.rateFrom]}
                         </p>
                       </td>
                       <td className="px-2 py-2.5 text-center">

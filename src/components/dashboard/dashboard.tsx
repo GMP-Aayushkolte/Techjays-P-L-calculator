@@ -25,6 +25,7 @@ import {
   inputTone,
   type Tone,
 } from "./outcomes-panels";
+import { SharePanel } from "./share-panel";
 import { CalculationView } from "./calculation-view";
 import { CalcHeader, FactTiles, SectionTitle } from "./calc-header";
 
@@ -41,7 +42,7 @@ export function Dashboard({
   const router = useRouter();
   const api = useSession(initial, pending, preview);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [panel, setPanel] = useState<"call" | null>(null);
+  const [panel, setPanel] = useState<"call" | "share" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Two views of one calculator: the overview, and the full Calculation (#calculation, so Back works).
@@ -162,6 +163,7 @@ export function Dashboard({
           onCall={() => setPanel("call")}
           onHistory={() => setHistoryOpen(true)}
           onSave={() => save("save")}
+          onProspect={() => setPanel("share")}
           onShare={() => save("share")}
         />
         {(api.error || notice) && (
@@ -226,6 +228,15 @@ export function Dashboard({
           <DiscoveryPanel api={api} />
           <FirmographicsPanel api={api} />
         </div>
+      </Sheet>
+
+      <Sheet
+        open={panel === "share"}
+        onOpenChange={(o) => setPanel(o ? "share" : null)}
+        title="Share with prospect"
+        description="A private link that opens only this company's calculator and CXO summary, with no sign-in."
+      >
+        <SharePanel api={api} />
       </Sheet>
 
       <Sheet

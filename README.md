@@ -37,7 +37,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
    - Their `app_users` row (role `ae`) is created on first sign-in, and lookups and edits are recorded against it.
    - Codes: one a minute per address and 30 an hour in total (`src/lib/services/login-code.ts`).
    - To block someone, close their mailbox and delete them in Supabase → Authentication → Users.
-   - Only `/login`, `/privacy` and `/share/{id}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
+   - Only `/login`, `/privacy`, `/share/{id}` and `/p/{token}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
 
 ### 2. n8n
 
@@ -74,7 +74,7 @@ Copy `.env.example` to `.env.local` (locally) or set these in your host:
 | `N8N_WEBHOOK_SECRET`                   | server only     | Same value as the n8n Header Auth credential                                                                                       |
 | `N8N_WEBHOOK_SECRET_HEADER`            | server only     | Defaults to `x-techjays-secret`                                                                                                    |
 
-**Internal pages need a staff sign-in.** Shared CXO summaries (`/share/{id}`) open for anyone who has the link.
+**Internal pages need a staff sign-in.** Shared CXO summaries (`/share/{id}`) and prospect links (`/p/{token}`) open for anyone who has the link.
 
 ### 4. Run it
 
@@ -126,6 +126,16 @@ Any Node 20+ server works too: `npm run build && npm start`.
   countries, then each team in the main ones, using MoltSets totals (`limit: 1`). Saved as the `moldsets` /
   `people/countries` snapshot. Re-import `n8n/techjays-prospect-calculator-n8n.json` into a new workflow (pasting
   into the old one renames nodes with a "1" and breaks the code that refers to them).
+
+## Prospect links
+
+**Share with prospect** on the calculator makes a private link, `/p/{token}`. It opens that company's Calculation view
+and CXO summary without a sign-in, and nothing else in the app.
+
+- Run `supabase/prospect-links.sql` once first.
+- A link shows the numbers saved when it was made (a `calculator_results` row); later edits need a new link.
+- Staff can switch a link off, and on again, in the same panel. Unknown and switched-off links show the same page.
+- `src/lib/services/prospect-links.ts` holds the logic. The older `/share/{id}` summary links can't be switched off.
 
 ## Guided tour
 

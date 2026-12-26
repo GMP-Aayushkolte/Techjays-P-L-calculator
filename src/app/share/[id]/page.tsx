@@ -2,26 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { COUNTED_AREAS, DEFAULT_SETTINGS, calculate, type Inputs, type Settings } from "@/lib/calculator";
+import { openSavedCase } from "@/lib/saved-case";
 import { CalcSteps, CostPerEmployeeStep, Legend } from "@/components/dashboard/outcomes-panels";
-import { inputTone, type Tone } from "@/components/dashboard/tones";
-import { TechjaysLockup } from "@/components/brand/logos";
-import { PrintButton } from "@/components/cxo/print-button";
-import { DisclaimerBand } from "@/components/layout/disclaimer-band";
-import { CxoDeck, deckFont } from "@/components/cxo/cxo-deck";
-import { cn } from "@/lib/utils";
+import { DeckShell } from "@/components/cxo/deck-shell";
+import { CxoDeck } from "@/components/cxo/cxo-deck";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Business case · Techjays ValueSight",
   robots: { index: false, follow: false },
-};
-
-type Meta = {
-  overrides?: Record<string, number>;
-  company: { name: string; domain: string | null; logo_url?: string | null };
-  fields?: { field: string; value: number | null; origin: string | null }[];
 };
 
 // CXO view of a saved business case: the answer first, the maths in the appendix.
@@ -41,18 +31,13 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
       ).data;
   if (!data) notFound();
 
-  const meta = data.inputs as Meta;
-  const saved = data.outputs as { version?: number };
-  const company = meta.company.name;
-  const date = new Date(data.computed_at).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const saved = openSavedCase(data);
+  const { date } = saved;
+  const company = saved.company.name;
 
-  if (saved.version !== 2 || !meta.fields) {
+  if (!saved.figures) {
     return (
-      <Shell company={company} date={date}>
+      <DeckShell company={company} date={date}>
         <section className="card text-sm text-ink">
           This business case was saved with an earlier version of the calculator.{" "}
           <Link href={`/sessions/${data.session_id}`} className="font-semibold text-accent-ink hover:underline">
@@ -60,28 +45,16 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
           </Link>{" "}
           and click CXO summary again.
         </section>
-      </Shell>
+      </DeckShell>
     );
   }
 
-  // Recompute from the saved inputs exactly as the calculator does, so the slides match it number for number.
-  const values: Inputs = Object.fromEntries(meta.fields.map((f) => [f.field, f.value]));
-  const settings: Settings = {
-    ...DEFAULT_SETTINGS,
-    ...(data.settings as Partial<Settings>),
-    ...(meta.overrides ?? {}),
-  };
-  const origins = Object.fromEntries(meta.fields.map((f) => [f.field, f.origin]));
-  const r = calculate({ inputs: values, origins, settings, areas: COUNTED_AREAS, scenario: "base" });
-  const staffTone: Record<string, Tone> = Object.fromEntries(
-    meta.fields.filter((f) => f.field.startsWith("dept_")).map((f) => [f.field, inputTone(f.origin, f.value)]),
-  );
-
+  const { r, settings, staffTone } = saved.figures;
   const empty = r.annualValue <= 0;
 
   if (empty) {
     return (
-      <Shell company={company} date={date}>
+      <DeckShell company={company} date={date}>
         <section className="card text-sm text-ink">
           This business case has no value yet: the staff numbers were missing when it was saved.{" "}
           <Link href={`/sessions/${data.session_id}`} className="font-semibold text-accent-ink hover:underline">
@@ -89,16 +62,16 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
           </Link>{" "}
           to fill them in.
         </section>
-      </Shell>
+      </DeckShell>
     );
   }
 
   return (
-    <Shell company={company} date={date}>
+    <DeckShell company={company} date={date}>
       <CxoDeck
         company={company}
-        domain={meta.company.domain}
-        logoUrl={meta.company.logo_url ?? null}
+        domain={saved.company.domain}
+        logoUrl={saved.company.logo_url ?? null}
         r={r}
         settings={settings}
       />
@@ -115,37 +88,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
           <CostPerEmployeeStep r={r} />
         </div>
       </details>
-    </Shell>
-  );
-}
-
-function Shell({ company, date, children }: { company: string; date: string; children: React.ReactNode }) {
-  return (
-    <div className={cn(deckFont.variable, "deck flex min-h-screen flex-col bg-deck-page font-sans text-deck-ink")}>
-      {/* The deck is light only: a dark-theme preference from the calculator does not apply here. */}
-      <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.remove('dark')" }} />
-      <header>
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-4 px-5 pb-2 pt-7 md:px-8">
-          <TechjaysLockup tone="light" className="h-11" />
-          <div className="ml-auto flex items-center gap-4">
-            <span className="text-sm text-deck-ink/70">
-              Business case for <strong className="font-semibold text-deck-ink">{company}</strong> · {date}
-            </span>
-            <PrintButton tone="light" />
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1240px] flex-1 space-y-6 px-5 py-6 md:px-8 md:py-8">{children}</main>
-      <footer>
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-deck-ink/60 md:px-8">
-          <span>Prepared by Techjays for {company} · Confidential</span>
-          <Link href="/privacy" className="no-print underline-offset-2 hover:underline">
-            Privacy notice
-          </Link>
-        </div>
-        <DisclaimerBand />
-      </footer>
-    </div>
+    </DeckShell>
   );
 }
 

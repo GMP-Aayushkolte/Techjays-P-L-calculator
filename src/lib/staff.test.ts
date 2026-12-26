@@ -45,9 +45,20 @@ describe("safeNext", () => {
 });
 
 describe("isPublicPath", () => {
-  it("opens only the sign-in, privacy and shared summary pages", () => {
-    for (const p of ["/login", "/privacy", "/share/123"]) expect(isPublicPath(p)).toBe(true);
-    for (const p of ["/", "/sessions/1", "/companies/1", "/api/lookup", "/cxo-opening", "/share", "/loginx"])
+  it("opens only the sign-in, privacy, shared summary and prospect pages", () => {
+    for (const p of ["/login", "/privacy", "/share/123", "/p/abc"]) expect(isPublicPath(p)).toBe(true);
+    for (const p of [
+      "/",
+      "/sessions/1",
+      "/companies/1",
+      "/api/lookup",
+      "/cxo-opening",
+      "/share",
+      "/p",
+      "/p/abc/x",
+      "/preview",
+      "/loginx",
+    ])
       expect(isPublicPath(p)).toBe(false);
   });
 });
