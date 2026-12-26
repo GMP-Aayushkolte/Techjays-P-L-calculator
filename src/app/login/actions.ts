@@ -1,29 +1,62 @@
 "use server";
 import { redirect } from "next/navigation";
+import { sendLoginCode } from "@/lib/services/login-code";
 import { createAuthClient } from "@/lib/supabase/auth";
-import { isStaffEmail, safeNext } from "@/lib/staff";
+import { isStaffEmail, safeNext, staffDomains } from "@/lib/staff";
 
-export type LoginState = { error?: string; email?: string };
+export type LoginState = { step: "email" | "code"; email: string; error?: string; notice?: string };
 
-export async function signIn(_prev: LoginState, form: FormData): Promise<LoginState> {
-  const email = String(form.get("email") ?? "").trim();
-  const password = String(form.get("password") ?? "");
-  if (!email || !password) return { error: "Enter your work email and password.", email };
-  // Same message for an unknown address and a wrong password, so the form doesn't reveal who has an account.
-  const refused = { error: "That email and password don't match a staff account.", email };
-  if (!isStaffEmail(email)) return refused;
+const emailFrom = (form: FormData) =>
+  String(form.get("email") ?? "")
+    .trim()
+    .toLowerCase();
 
+/** One form, two steps: ask for a code, then enter it. The button pressed sends `intent`. */
+export async function login(_prev: LoginState, form: FormData): Promise<LoginState> {
+  const email = emailFrom(form);
+  const intent = form.get("intent");
+  if (intent === "restart") return { step: "email", email };
+  if (!isStaffEmail(email)) {
+    const allowed = staffDomains()
+      .map((d) => `@${d}`)
+      .join(" or ");
+    return { step: "email", email, error: `Only ${allowed} email addresses can sign in.` };
+  }
+  return intent === "verify" ? verify(email, form) : send(email);
+}
+
+async function send(email: string): Promise<LoginState> {
+  try {
+    const result = await sendLoginCode(email);
+    if (result === "busy")
+      return { step: "email", email, error: "Too many codes were requested. Try again in an hour." };
+    return {
+      step: "code",
+      email,
+      notice:
+        result === "wait"
+          ? "We sent you a code less than a minute ago. Use that one, or wait a minute for a new one."
+          : undefined,
+    };
+  } catch (e) {
+    console.error("Sending the sign-in code failed:", (e as Error).message);
+    return { step: "email", email, error: "We couldn't send the code. Wait a minute and try again." };
+  }
+}
+
+async function verify(email: string, form: FormData): Promise<LoginState> {
+  const token = String(form.get("code") ?? "").replace(/\s/g, "");
+  const wrong: LoginState = { step: "code", email, error: "That code is wrong or has expired." };
+  if (!/^\d{6,10}$/.test(token)) return wrong;
   try {
     const supabase = await createAuthClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      if (error.status === 429) return { error: "Too many tries. Wait a few minutes and try again.", email };
-      if (error.status && error.status < 500) return refused;
-      throw error;
-    }
+    const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    if (error?.status === 429) return { step: "code", email, error: "Too many tries. Wait a few minutes." };
+    if (error?.code === "otp_expired") return wrong; // Supabase's answer for both wrong and expired codes
+    if (error) throw error;
   } catch (e) {
     console.error("Sign-in failed:", (e as Error).message);
-    return { error: "Sign-in isn't working right now. Try again in a minute.", email };
+    return { step: "code", email, error: "Sign-in isn't working right now. Try again in a minute." };
   }
   redirect(safeNext(form.get("next")));
 }

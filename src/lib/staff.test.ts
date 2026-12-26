@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { isPublicPath, isStaffEmail, safeNext } from "./staff";
+import { isPublicPath, isStaffEmail, safeNext, staffDomains } from "./staff";
 
-const DOMAINS = "techjays.com, dollarrevenuegroup.com";
+const DOMAINS = staffDomains("techjays.com, Example.com");
 
 describe("isStaffEmail", () => {
   it("accepts our own domains, whatever the case", () => {
     expect(isStaffEmail("ae@techjays.com", DOMAINS)).toBe(true);
-    expect(isStaffEmail(" AE@DollarRevenueGroup.com ", DOMAINS)).toBe(true);
+    expect(isStaffEmail(" AE@EXAMPLE.com ", DOMAINS)).toBe(true);
+  });
+  it("allows only techjays.com unless told otherwise", () => {
+    expect(staffDomains(undefined)).toEqual(["techjays.com"]);
   });
   it("refuses other domains, lookalikes and malformed addresses", () => {
     for (const bad of [

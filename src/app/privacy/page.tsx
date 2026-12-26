@@ -36,8 +36,8 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="Who processes the data">
-          Supabase (database), Netlify (hosting) and the data providers above, each under their own data-processing
-          terms. Data may be processed outside the UK and the EU under standard contractual clauses.
+          Supabase (database), Netlify (hosting), Resend (sending email) and the data providers above, each under their
+          own data-processing terms. Data may be processed outside the UK and the EU under standard contractual clauses.
         </Section>
 
         <Section title="Cookies and tracking">

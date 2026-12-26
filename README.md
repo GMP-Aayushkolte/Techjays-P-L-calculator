@@ -4,7 +4,7 @@ Prospect lookup and cost / AI-savings calculator for TechJays account executives
 
 Powered by Dollar Revenue Group.
 
-**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui-style components (Radix), Supabase (Postgres). Staff sign in with a work email and password (Supabase Auth); the server talks to the database with the project's secret key.
+**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui-style components (Radix), Supabase (Postgres). Staff sign in with a one-time code sent to their work email (Supabase Auth, Resend); the server talks to the database with the project's secret key.
 
 ## How it fits together
 
@@ -32,10 +32,11 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 4. Run `supabase/calculator-v2.sql` once. It adds the project name and areas to each calculator, and the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live) so they can be edited in Settings. Until it runs the calculator uses built-in defaults and can't save a project name or areas.
    Then run `supabase/cxo-caps.sql` once, so the credibility caps (30% of a department, new-revenue profit ≤ cost savings) can be changed in Settings.
    Then run `supabase/new-areas.sql` once, so the time-on-task percentages for areas B11–B15 (Engineering / R&D, IT, Marketing, Legal / compliance, Management) can be changed in Settings.
-5. **Users:** staff only, by email and password.
-   - Supabase → Authentication → Sign In / Providers: keep **Email** on and turn **Allow new users to sign up** off.
-   - Add each person under Authentication → Users → **Add user**, with **Auto Confirm User** ticked. Only addresses on `STAFF_EMAIL_DOMAINS` can sign in.
-   - Their `app_users` row (role `ae`) is created on first sign-in, and lookups and edits are recorded against it. Deleting the user in Supabase locks them out at once.
+5. **Users:** nobody has to be added. Anyone with an address on `STAFF_EMAIL_DOMAINS` gets a one-time code by email; every other address is refused.
+   - Supabase → Authentication → Sign In / Providers: keep **Email** on and **Allow new users to sign up** off (the server creates accounts itself). Set the email code's expiry to 600 seconds.
+   - Their `app_users` row (role `ae`) is created on first sign-in, and lookups and edits are recorded against it.
+   - Codes: one a minute per address and 30 an hour in total (`src/lib/services/login-code.ts`).
+   - To block someone, close their mailbox and delete them in Supabase → Authentication → Users.
    - Only `/login`, `/privacy` and `/share/{id}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
 
 ### 2. n8n
@@ -65,8 +66,10 @@ Copy `.env.example` to `.env.local` (locally) or set these in your host:
 | -------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_SUPABASE_URL`             | server          | Supabase → Settings → API                                                                                                          |
 | `SUPABASE_SECRET_KEY`                  | server only     | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | sign-in         | Supabase → Settings → API Keys → **Publishable key**. Set it **before** building: without it nobody can sign in.                   |
-| `STAFF_EMAIL_DOMAINS`                  | server          | Optional. Email domains that may sign in; defaults to `techjays.com,dollarrevenuegroup.com`.                                       |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | sign-in         | Optional. Without it the server signs people in with the secret key.                                                               |
+| `STAFF_EMAIL_DOMAINS`                  | server          | Optional. Email domains that may sign in; defaults to `techjays.com`.                                                              |
+| `RESEND_API_KEY`                       | server only     | Resend → API Keys, with sending access only.                                                                                       |
+| `EMAIL_FROM`                           | server only     | e.g. `Techjays ValueSight <valuesight@techjays.com>`; verify the domain in Resend first.                                           |
 | `N8N_URL`                              | server only     | e.g. `https://n8n.example.com` (no trailing path)                                                                                  |
 | `N8N_WEBHOOK_SECRET`                   | server only     | Same value as the n8n Header Auth credential                                                                                       |
 | `N8N_WEBHOOK_SECRET_HEADER`            | server only     | Defaults to `x-techjays-secret`                                                                                                    |
