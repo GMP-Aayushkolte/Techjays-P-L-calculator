@@ -159,7 +159,7 @@ The site follows the Techjays Brand Guidelines 2026. DRG is the secondary brand.
   - Ink `#121212`: text.
   - Signal Amber `#E3A03C` and Jaywing Teal `#1FA98A`: signals only.
   - The soft lavender canvas with its pink glow is kept on purpose.
-- **Type:** Outfit for headings and numbers, Manrope for body and UI, and JetBrains Mono for uppercase labels (0.14em tracking). These are the guide's substitutes for Gilroy and Satoshi.
+- **Type:** Outfit for headings and numbers, Manrope for body and UI, and JetBrains Mono for uppercase labels (0.14em tracking). These are the guide's substitutes for Gilroy and Satoshi. The files are in `src/app/fonts/`.
 - **Eyebrows:** `.section-label` draws the brand eyebrow: a small indigo square, then a mono label.
 - **Techjays logos** in `public/brand/`:
   - `techjays-tagline-{black,white}.png` is the logo + tagline lockup, used in the top bar and on the CXO summary.

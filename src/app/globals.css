@@ -47,10 +47,9 @@
   --lilac: 48 46 104;
 }
 
-/* CXO summary: light only, brand indigo as the accent; body in the deck font (Manrope),
+/* CXO summary: light only, brand indigo as the accent;
    headings in the brand heading face (Outfit), the appendix components included. */
 .deck {
-  --font-body: var(--font-deck);
   --bg: 250 251 255;
   --card: 255 255 255;
   --tile: 238 240 254;
@@ -65,7 +64,7 @@
   color-scheme: light;
 }
 .deck :is(h1, h2, h3) {
-  font-family: var(--font-heading), system-ui, sans-serif;
+  font-family: var(--font-heading-ext), var(--font-heading), system-ui, sans-serif;
 }
 
 html,
@@ -294,7 +293,7 @@ html[data-intro="skip"] .brand-intro {
 .intro-tag {
   margin-top: 1.4rem;
   text-align: center;
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-heading-ext), var(--font-heading), sans-serif;
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: -0.01em;

@@ -1,4 +1,3 @@
-import { Manrope } from "next/font/google";
 import {
   CalendarCheck,
   Check,
@@ -21,13 +20,6 @@ import { rateLabel, regionForRate, teamRates } from "@/lib/regions";
 import { cn, fmt } from "@/lib/utils";
 import { AREA_ICON, OUTCOME } from "./area-story";
 import { CoverFact, GlassRing, NextStep, Slide, SlideTitle, Stat, lineByLine } from "./deck-parts";
-
-// Body copy in the brand's Satoshi substitute (Manrope); headings keep the page's Outfit (see .deck in globals.css).
-export const deckFont = Manrope({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-deck",
-});
 
 /** $2.35B, $641M, $27.9M, $239k: never more than three significant figures. */
 const money = (v: number) => fmt.usdShort(v).replace("K", "k");

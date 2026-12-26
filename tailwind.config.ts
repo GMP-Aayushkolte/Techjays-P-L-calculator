@@ -36,8 +36,8 @@ export default {
         "deck-line": "#E4E6F2",
       },
       fontFamily: {
-        heading: ["var(--font-heading)", "system-ui", "sans-serif"],
-        sans: ["var(--font-body)", "system-ui", "sans-serif"],
+        heading: ["var(--font-heading-ext)", "var(--font-heading)", "system-ui", "sans-serif"],
+        sans: ["var(--font-body-ext)", "var(--font-body)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       borderRadius: { card: "20px", btn: "12px" },

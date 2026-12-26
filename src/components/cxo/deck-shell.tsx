@@ -2,13 +2,11 @@ import Link from "next/link";
 import { TechjaysLockup } from "@/components/brand/logos";
 import { PrintButton } from "./print-button";
 import { DisclaimerBand } from "@/components/layout/disclaimer-band";
-import { deckFont } from "./cxo-deck";
-import { cn } from "@/lib/utils";
 
 /** Page frame for what clients see: logo, company and date on top, privacy notice and disclaimer below. */
 export function DeckShell({ company, date, children }: { company: string; date: string; children: React.ReactNode }) {
   return (
-    <div className={cn(deckFont.variable, "deck flex min-h-screen flex-col bg-deck-page font-sans text-deck-ink")}>
+    <div className="deck flex min-h-screen flex-col bg-deck-page font-sans text-deck-ink">
       {/* The deck is light only: a dark-theme preference from the calculator does not apply here. */}
       <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.remove('dark')" }} />
       <header>

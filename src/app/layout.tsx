@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Manrope, Outfit } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MotionProvider } from "@/components/motion/reveal";
+import { fontVariables } from "./fonts";
 import "./globals.css";
-
-// Techjays brand guidelines 2026: Gilroy for headings and numbers, Satoshi for body and UI, JetBrains Mono
-// for labels. Where Gilroy and Satoshi are unavailable the guide names Outfit and Manrope as the substitutes.
-const heading = Outfit({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-heading" });
-const body = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
-const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
   title: "ValueSight · Techjays",
@@ -27,7 +21,7 @@ try{var n=performance.getEntriesByType('navigation')[0];if((sessionStorage.getIt
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${heading.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* The logo intro and the top bar are built from this image: fetch it with the HTML. */}
