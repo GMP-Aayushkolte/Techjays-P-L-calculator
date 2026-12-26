@@ -69,7 +69,7 @@ Copy `.env.example` to `.env.local` (locally) or set these in your host:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | sign-in         | Optional. Without it the server signs people in with the secret key.                                                               |
 | `STAFF_EMAIL_DOMAINS`                  | server          | Optional. Email domains that may sign in; defaults to `techjays.com`.                                                              |
 | `RESEND_API_KEY`                       | server only     | Resend → API Keys, with sending access only.                                                                                       |
-| `EMAIL_FROM`                           | server only     | e.g. `Techjays ValueSight <valuesight@techjays.com>`; verify the domain in Resend first.                                           |
+| `EMAIL_FROM`                           | server only     | e.g. `Sender Name <sender@example.com>`; verify the domain in Resend first.                                                        |
 | `N8N_URL`                              | server only     | e.g. `https://n8n.example.com` (no trailing path)                                                                                  |
 | `N8N_WEBHOOK_SECRET`                   | server only     | Same value as the n8n Header Auth credential                                                                                       |
 | `N8N_WEBHOOK_SECRET_HEADER`            | server only     | Defaults to `x-techjays-secret`                                                                                                    |
