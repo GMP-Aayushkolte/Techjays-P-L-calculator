@@ -1,14 +1,11 @@
 -- =====================================================================
--- Calculator v2: project name, chosen areas and the reference-sheet maths.
+-- Calculator v2: per-calculator changes and the reference-sheet maths.
 -- Run once in the Supabase SQL editor. Safe to run again.
--- Until it runs the calculator still works with built-in defaults, but it
--- can't save a project name or areas, and these settings aren't editable.
+-- Until it runs the calculator still works with built-in defaults, but a
+-- changed percentage or rate can't be saved.
 -- =====================================================================
 
--- 1) Each calculator's project name and the areas (B1–B10) it covers.
-alter table calculator_sessions add column if not exists project_name text;
-alter table calculator_sessions add column if not exists areas text[];
--- Numbers the AE changed for this calculator only (AI %, safety cut, hours, …): { "safety_cut": 0.5 }.
+-- 1) Numbers the AE changed for this calculator only (AI %, safety cut, hours, …): { "safety_cut": 0.5 }.
 alter table calculator_sessions add column if not exists overrides jsonb not null default '{}'::jsonb;
 
 -- 2) Settings the reference sheet uses.

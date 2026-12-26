@@ -28,17 +28,15 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 
 1. In the SQL editor, run `supabase-full-setup.sql` (the project's existing setup; it is not in this repo and the app doesn't recreate it).
 2. Optional: run `supabase/security-hardening.sql`. The app itself doesn't need it (the server's secret key bypasses RLS), but it stops anyone who signs up through the Supabase API from writing to `app_users` or the settings.
-3. Optional: run `supabase/extra-settings.sql` so admins can edit the remaining assumptions (time-on-task shares and scenario multipliers). Without it the app uses built-in defaults and still tags them as assumptions.
-4. Run `supabase/calculator-v2.sql` once. It adds the project name and areas to each calculator, and the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live) so they can be edited in Settings. Until it runs the calculator uses built-in defaults and can't save a project name or areas.
-   Then run `supabase/cxo-caps.sql` once, so the credibility caps (30% of a department, new-revenue profit ≤ cost savings) can be changed in Settings.
-   Then run `supabase/new-areas.sql` once, so the time-on-task percentages for areas B11–B15 (Engineering / R&D, IT, Marketing, Legal / compliance, Management) can be changed in Settings.
+3. Run `supabase/calculator-v2.sql` once. It lets an AE's changed percentages and rates be saved with each calculator, and adds the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live).
+4. Optional: run `supabase/extra-settings.sql`, `supabase/new-areas.sql` and `supabase/cxo-caps.sql` to make the time-on-task shares (B1–B10, then B11–B15) and the 30% cap editable: change the values in the `calculator_settings` table (Supabase → Table Editor). Without the rows the app uses the same values as built-in defaults.
 5. **Users:** nobody has to be added. Anyone with an address on `STAFF_EMAIL_DOMAINS` gets a one-time code by email; every other address is refused.
    - Supabase → Authentication → Sign In / Providers: keep **Email** on and **Allow new users to sign up** off (the server creates accounts itself). Set the email code's expiry to 600 seconds.
    - Their `app_users` row (role `ae`) is created on first sign-in, and lookups and edits are recorded against it.
    - Testing without email: run `supabase/fixed-sign-in-code.sql` in Supabase, which makes a code and shows it once (no redeploy needed). Anyone who knows the code can then sign in as any address on `STAFF_EMAIL_DOMAINS`, so change it when someone leaves, and never commit it (the repo is public).
    - Codes: one a minute per address and 30 an hour in total (`src/lib/services/login-code.ts`).
    - To block someone, close their mailbox and delete them in Supabase → Authentication → Users.
-   - Only `/login`, `/privacy`, `/share/{id}` and `/p/{token}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
+   - Only `/login`, `/privacy`, `/share/{id}`, `/p/{token}` and `/s/{token}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
 
 ### 2. n8n
 
@@ -165,7 +163,7 @@ The site follows the Techjays Brand Guidelines 2026. DRG is the secondary brand.
 - **Name:** always "Techjays" (capital T, lowercase j). The logo is supplied artwork, never retyped.
 - **Colours** are CSS variables in `src/app/globals.css`, mapped to Tailwind names in `tailwind.config.ts`:
   - Deep Indigo `#191A42`: buttons, tabs, dark panels and the dark theme's ground.
-  - Techjays Indigo `#6872FF` (`jay`): emphasis, eyebrows, rules. Use `#4048C8` (`jay-ink`, `accent-ink`) when the text is small.
+  - Techjays Indigo `#6872FF` (`jay`): emphasis, eyebrows, rules. Use `#4048C8` (`accent-ink`) when the text is small.
   - Plume Lavender `#EEF0FE`: tiles.
   - Ink `#121212`: text.
   - Signal Amber `#E3A03C` and Jaywing Teal `#1FA98A`: signals only.
@@ -186,15 +184,15 @@ All formulas are in `src/lib/calculator.ts` (pure functions, tested in `calculat
   One department can free at most 30% of its people across all its areas.
 - **Year 1** counts nothing for the months it takes to go live; **3 years** = year 1 + two full years.
 - There is no TechJays price, ROI or payback in the calculator: it shows the cost of the work today and what AI saves.
-- **Win-rate revenue** (B2) is not counted in the CXO summary (`COUNTED_AREAS`).
-- **Discovery inputs replace assumptions:** estimates × minutes replace estimating time-on-task share; estimates × job value × win rates replace bookings per rep and bid share.
-- Constants come from `calculator_settings`. Any setting a result uses that is flagged `is_assumption` is listed under the result with an assumption tag.
+- Only cost savings count. Extra revenue from a higher win rate (once area B2) was dropped, so the ids go B1, B3–B15.
+- **Discovery inputs replace assumptions:** estimates × minutes replace the estimators' time-on-task share. The win rates and average job value are recorded with the call, but no formula uses them.
+- Constants come from `calculator_settings`, else `DEFAULT_SETTINGS`. Assumptions are coloured orange wherever they are shown.
 
-> **Check against `reference-calculator.html`.** The reference calculator wasn't available while this was built. The rules above follow the product brief. The B1–B10 rows, their pitch membership (C1–C4) and the default time-on-task shares are our reading of it. Compare `USE_CASES` and `DEFAULT_SETTINGS` with the reference before using numbers with prospects.
+> **Check against `reference-calculator.html`.** The reference calculator wasn't available while this was built. The areas and their default time-on-task shares are our reading of the product brief. Compare `AREAS` and `DEFAULT_SETTINGS` with the reference before using numbers with prospects.
 
 ## Data-trust rules in the UI
 
-- Every value shows a source badge: Apollo, Clay, MoltSets, Manual (edited, with the source value on hover), Assumption, or Empty ("Enter value").
+- Every value shows a source badge: Apollo, Clay, MoltSets, Manual (edited, with the source value on hover), or Empty ("Enter value").
 - When sources disagree, the chosen value (per `source_priority`) is shown, with the other sources' values beside it and on hover.
 - Revenue from Apollo, Clay or MoltSets is never shown: the app selects only named columns and never sends raw provider payloads to the browser.
 - The database spells the source `moldsets`; the UI shows **MoltSets** (one constant in `src/lib/fields.ts`).
@@ -202,24 +200,34 @@ All formulas are in `src/lib/calculator.ts` (pure functions, tested in `calculat
 ## Project layout
 
 ```
+src/app/login/                      Staff sign-in
 src/app/(app)/page.tsx              Search page + recent lookups
 src/app/(app)/sessions/[id]/        Prospect dashboard
 src/app/(app)/companies/[id]/       Opens a company's latest calculator
+src/app/(app)/shares/               Who shared what with whom
 src/app/(app)/preview/              Dashboard with sample data (development only)
 src/app/share/[id]/                 Read-only CXO summary
+src/app/p/[token]/                  A prospect's calculator and CXO summary
+src/app/s/[token]/                  A summary a prospect passed on
 src/app/api/lookup/                 → n8n webhook
+src/app/api/sessions/               manual entry when nothing is found (create_prefilled_session)
 src/app/api/sessions/[id]/          read · edit_input · reset_input · save to calculator_results
+src/app/api/sessions/[id]/links/    prospect links: list, make, email, switch off
 src/app/api/sessions/[id]/people/   people behind the staff counts (paged, searchable)
 src/app/api/sessions/[id]/summary/  what a lookup found, per source
-src/app/api/sessions/               manual entry when nothing is found (create_prefilled_session)
-src/components/search/              search form and lookup results
-src/components/home/                home page stat tiles
+src/app/api/p|shares/[token]/       a prospect's changes, and passing the summary on
+src/components/search/              search form, lookup results and recent lookups
 src/components/dashboard/           prospect dashboard (inputs, calculation, people)
+src/components/prospect/            the prospect's page
 src/components/cxo/                 CXO summary deck
-src/components/layout/              top bar
-src/components/brand|motion|ui/     logo, animation and base UI pieces
-src/lib/calculator.ts               the calculator
+src/components/brand|home|layout|motion|ui/
+src/lib/calculator.ts               every formula
+src/lib/regions.ts                  cost per hour by region
 src/lib/session-data.ts             one query set for the dashboard
-supabase/                           hardening, extra settings
+src/lib/services/                   saving, sign-in codes, email, prospect links and shares
+src/lib/supabase/                   database and sign-in clients
+src/lib/samples/                    made-up data for the development previews
+src/middleware.ts                   keeps everything but the public pages behind sign-in
+supabase/                           SQL to run once in the Supabase SQL editor
 n8n/                                workflow with the two changes above
 ```
