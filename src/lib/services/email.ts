@@ -8,12 +8,14 @@ export interface Email {
   replyTo?: string;
 }
 
+/** Names of the email settings this server can't see. */
+export const missingEmailSettings = () => ["RESEND_API_KEY", "EMAIL_FROM"].filter((name) => !process.env[name]?.trim());
+
 /**
  * True on test sites whose email settings are missing: the email is shown on screen, marked as not sent, instead.
  * Never on the live site, where missing settings are an error.
  */
-export const emailIsDemo = () =>
-  process.env.LIVE_SITE !== "yes" && !(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+export const emailIsDemo = () => process.env.LIVE_SITE !== "yes" && missingEmailSettings().length > 0;
 
 /** Sends one email from the organisation's address (EMAIL_FROM) through Resend. Throws when it wasn't accepted. */
 export async function sendEmail({ to, subject, text, html, replyTo }: Email): Promise<void> {

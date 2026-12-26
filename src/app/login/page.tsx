@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TechjaysLockup } from "@/components/brand/logos";
-import { emailIsDemo } from "@/lib/services/email";
+import { missingEmailSettings } from "@/lib/services/email";
 import { fixedCodeHash } from "@/lib/services/login-code";
 import { safeNext, staffDomains } from "@/lib/staff";
 import { LoginForm } from "./login-form";
@@ -10,7 +10,10 @@ import { LoginForm } from "./login-form";
 export const generateMetadata = (): Metadata => ({
   title: "Sign in · Techjays ValueSight",
   robots: { index: false, follow: false },
-  other: { "build-commit": process.env.BUILD_COMMIT ?? "local", "email-mode": emailIsDemo() ? "demo" : "real" },
+  other: {
+    "build-commit": process.env.BUILD_COMMIT ?? "local",
+    "email-missing": missingEmailSettings().join(" and ") || "ready",
+  },
 });
 
 export const dynamic = "force-dynamic";
