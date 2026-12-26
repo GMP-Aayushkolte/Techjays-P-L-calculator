@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { json, readBody, requireUser } from "@/lib/http";
+import { json, readBody, openServer } from "@/lib/http";
 import { detectInput, unqualifiedReason } from "@/lib/input-kind";
 import { overHourlyLimit, refreshAllowed } from "@/lib/lookup-guard";
 import { latestSessionId } from "@/lib/session-data";
@@ -11,9 +11,9 @@ export const maxDuration = 120; // Apollo + MoltSets calls run inside n8n before
 type LookupBody = { input: string; choose_domain: string; force_refresh: boolean };
 
 export async function POST(req: Request) {
-  const auth = await requireUser();
-  if (auth.error) return auth.error;
-  const { supabase, user } = auth;
+  const server = await openServer();
+  if (server.error) return server.error;
+  const { supabase, user } = server;
 
   const body = await readBody<LookupBody>(req);
   const input = String(body.input ?? "")

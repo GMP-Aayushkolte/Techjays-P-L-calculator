@@ -13,6 +13,9 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variab
 export const metadata: Metadata = {
   title: "ValueSight · Techjays",
   description: "ValueSight: prospect lookup and ROI calculator for Techjays account executives.",
+  // The app is open, so keep it out of search engines. The commit shows which build a site runs.
+  robots: { index: false, follow: false },
+  other: { "build-commit": process.env.BUILD_COMMIT ?? "local" },
 };
 
 // Light by default (numbers read best on a light screen share); dark is opt-in and remembered.

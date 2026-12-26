@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Eye, EyeOff, Link2, Mail, TriangleAlert } from "lucide-react";
 import { LocalTime } from "@/components/ui/local-time";
-import { requirePageUser } from "@/lib/app-user";
 import { isUuid } from "@/lib/http";
 import { LINKS_SHOWN, trackShares, type TrackedLink } from "@/lib/services/share-tracking";
 import type { ShareNode } from "@/lib/share-tree";
@@ -12,9 +11,8 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sharing · Techjays ValueSight" };
 
-/** For staff: every prospect link, who passed the summary on to whom, and when each was opened. */
+/** Every prospect link, who passed the summary on to whom, and when each was opened. */
 export default async function SharesPage({ searchParams }: { searchParams: Promise<{ session?: string }> }) {
-  await requirePageUser();
   const { session } = await searchParams;
   const only = isUuid(session) ? session : null;
   const links = await trackShares(createAdminClient(), only);

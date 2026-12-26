@@ -8,8 +8,13 @@ export interface Author {
   email: string;
 }
 
+/** The app_users row the open app records changes against. Not a person: never a name or a reply address. */
+export const GUEST_EMAIL = "guest@p-l-calculator.app";
+
+/** Who made something, or null when it was made in the open app. */
 export const authorName = (v: Joined<Author>): string | null => {
   const author = one(v);
+  if (author?.email === GUEST_EMAIL) return null;
   return author?.full_name || author?.email || null;
 };
 

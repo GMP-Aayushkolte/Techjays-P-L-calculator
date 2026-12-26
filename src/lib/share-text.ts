@@ -40,18 +40,17 @@ export function shareEmail({ sender, company, url }: { sender: string; company: 
   };
 }
 
-/** The email a prospect gets with their private link. `from` is the AE's name, when we know it. */
-export function prospectEmail({ from, company, url }: { from: string | null; company: string; url: string }) {
-  const who = from ? `${from} at Techjays` : "Techjays";
+/** The email a prospect gets with their private link. */
+export function prospectEmail({ company, url }: { company: string; url: string }) {
   const what =
     "It shows what repetitive work costs you today, and what AI could save. You can change the numbers to match your company, and the summary updates with them.";
   const end = "This link is private to you. Reply to this email with any questions.";
   return {
     subject: `Your AI business case for ${company}`,
-    text: `Hello,\n\n${who} prepared an AI business case for ${company}.\n\n${what}\n\n${url}\n\n${end}`,
+    text: `Hello,\n\nTechjays prepared an AI business case for ${company}.\n\n${what}\n\n${url}\n\n${end}`,
     html: layout(
       `<p>Hello,</p>
-<p>${escape(who)} prepared an AI business case for <strong>${escape(company)}</strong>.</p>
+<p>Techjays prepared an AI business case for <strong>${escape(company)}</strong>.</p>
 <p>${what}</p>`,
       "Open your business case",
       url,

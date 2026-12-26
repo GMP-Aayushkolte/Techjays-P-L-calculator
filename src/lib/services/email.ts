@@ -13,7 +13,7 @@ interface Email {
 }
 
 /** The key and sender in use, or what is missing. Read each time, so a change in Supabase needs no rebuild. */
-export async function emailSettings() {
+async function emailSettings() {
   const { data, error } = await createAdminClient().from("email_settings").select("resend_key, sender").maybeSingle();
   // No table: supabase/email-settings.sql was never run, so only the server's own settings count.
   if (error && !isMissingTable(error)) throw new Error(`Could not read the email settings: ${error.message}`);
@@ -21,7 +21,7 @@ export async function emailSettings() {
 }
 
 /** Sends one email from the organisation's address through Resend. Throws when it wasn't accepted. */
-export async function sendEmail({ to, subject, text, html, replyTo }: Email): Promise<void> {
+async function sendEmail({ to, subject, text, html, replyTo }: Email): Promise<void> {
   const settings = await emailSettings();
   if ("missing" in settings) throw new Error(`Missing on the server: ${settings.missing}.`);
   const { key, from } = settings;

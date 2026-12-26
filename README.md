@@ -4,7 +4,7 @@ Prospect lookup and cost / AI-savings calculator for TechJays account executives
 
 Powered by Dollar Revenue Group.
 
-**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui-style components (Radix), Supabase (Postgres). Staff sign in with a one-time code sent to their work email (Supabase Auth, Resend); the server talks to the database with the project's secret key.
+**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui-style components (Radix), Supabase (Postgres). There is no sign-in; the server talks to the database with the project's secret key.
 
 ## How it fits together
 
@@ -30,13 +30,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 2. Optional: run `supabase/security-hardening.sql`. The app itself doesn't need it (the server's secret key bypasses RLS), but it stops anyone who signs up through the Supabase API from writing to `app_users` or the settings.
 3. Run `supabase/calculator-v2.sql` once. It lets an AE's changed percentages and rates be saved with each calculator, and adds the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live).
 4. Optional: run `supabase/extra-settings.sql`, `supabase/new-areas.sql` and `supabase/cxo-caps.sql` to make the time-on-task shares (B1–B10, then B11–B15) and the 30% cap editable: change the values in the `calculator_settings` table (Supabase → Table Editor). Without the rows the app uses the same values as built-in defaults.
-5. **Users:** nobody has to be added. Anyone with an address on `STAFF_EMAIL_DOMAINS` gets a one-time code by email; every other address is refused.
-   - Supabase → Authentication → Sign In / Providers: keep **Email** on and **Allow new users to sign up** off (the server creates accounts itself). Set the email code's expiry to 600 seconds.
-   - Their `app_users` row (role `ae`) is created on first sign-in, and lookups and edits are recorded against it.
-   - Testing without email: run `supabase/fixed-sign-in-code.sql` in Supabase, which makes a code and shows it once (no redeploy needed). Anyone who knows the code can then sign in as any address on `STAFF_EMAIL_DOMAINS`, so change it when someone leaves, and never commit it (the repo is public).
-   - Codes: one a minute per address and 30 an hour in total (`src/lib/services/login-code.ts`).
-   - To block someone, close their mailbox and delete them in Supabase → Authentication → Users.
-   - Only `/login`, `/privacy`, `/share/{id}`, `/p/{token}` and `/s/{token}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
+5. **Users:** there is no sign-in. Anyone with the site's address can open every page. Lookups, edits and links are recorded against one shared `Guest` row in `app_users`, created on first use.
 
 ### 2. n8n
 
@@ -61,19 +55,17 @@ Still to fill in from the original workflow: the Clay table webhook URL and call
 
 Copy `.env.example` to `.env.local` (locally) or set these in your host:
 
-| Variable                               | Where it's used | Notes                                                                                                                              |
-| -------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | server          | Supabase → Settings → API                                                                                                          |
-| `SUPABASE_SECRET_KEY`                  | server only     | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | sign-in         | Optional. Without it the server signs people in with the secret key.                                                               |
-| `STAFF_EMAIL_DOMAINS`                  | server          | Optional. Email domains that may sign in; defaults to `techjays.com`.                                                              |
-| `RESEND_API_KEY`                       | server only     | Resend → API Keys, with sending access only.                                                                                       |
-| `EMAIL_FROM`                           | server only     | e.g. `Sender Name <sender@example.com>`; verify the domain in Resend first.                                                        |
-| `N8N_URL`                              | server only     | e.g. `https://n8n.example.com` (no trailing path)                                                                                  |
-| `N8N_WEBHOOK_SECRET`                   | server only     | Same value as the n8n Header Auth credential                                                                                       |
-| `N8N_WEBHOOK_SECRET_HEADER`            | server only     | Defaults to `x-techjays-secret`                                                                                                    |
+| Variable                    | Where it's used | Notes                                                                                                                              |
+| --------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`  | server          | Supabase → Settings → API                                                                                                          |
+| `SUPABASE_SECRET_KEY`       | server only     | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
+| `RESEND_API_KEY`            | server only     | Resend → API Keys, with sending access only.                                                                                       |
+| `EMAIL_FROM`                | server only     | e.g. `Sender Name <sender@example.com>`; verify the domain in Resend first.                                                        |
+| `N8N_URL`                   | server only     | e.g. `https://n8n.example.com` (no trailing path)                                                                                  |
+| `N8N_WEBHOOK_SECRET`        | server only     | Same value as the n8n Header Auth credential                                                                                       |
+| `N8N_WEBHOOK_SECRET_HEADER` | server only     | Defaults to `x-techjays-secret`                                                                                                    |
 
-**Internal pages need a staff sign-in.** Shared CXO summaries (`/share/{id}`) and prospect links (`/p/{token}`) open for anyone who has the link.
+**Every page is open to anyone who has the site's address**, including company data, lookups and the Sharing page. Search engines are asked not to list it.
 
 ### 4. Run it
 
@@ -129,13 +121,12 @@ Any Node 20+ server works too: `npm run build && npm start`.
 ## Prospect links
 
 **Share with prospect** on the calculator makes a private link, `/p/{token}`. It opens that company's Calculation view
-and CXO summary without a sign-in, and nothing else in the app.
+and CXO summary, with no links to the rest of the app.
 
-- **Send** emails the link to the prospect from the sender address, with replies to the AE; **Copy link** makes one to send yourself.
+- **Send** emails the link to the prospect from the sender address, which also gets the replies; **Copy link** makes one to send yourself.
 - Email settings: `RESEND_API_KEY` and `EMAIL_FROM`, or the one row of `email_settings` in Supabase (run
   `supabase/email-settings.sql`, then fill it in the Table Editor), which comes first and needs no rebuild.
-- Demo: on test sites without them, sending shows the email on screen, marked as not sent, from
-  the signed-in AE's address. Real sending starts once both are set. The live site never does this.
+- Demo: on test sites without them, sending shows the email on screen, marked as not sent. Real sending starts once both are set. The live site never does this.
 - Run `supabase/prospect-links.sql`, then `supabase/prospect-edits.sql`, once first.
 - The prospect can change staff, time on task and cost per hour (`canEdit` in `src/lib/prospect-case.ts`); the AI time
   cut and safety cut are locked. Changes are saved on the link (`prospect_links.edits`), never in the AE's calculator.
@@ -144,10 +135,10 @@ and CXO summary without a sign-in, and nothing else in the app.
 - Sharing: **Send by email** and **Copy link** on the CXO summary make a link of their own, `/s/{token}`, that shows only
   the summary, frozen as it was. Run `supabase/prospect-shares.sql` once first. Each row in `prospect_shares` holds who
   shared it, with whom, and when it was first and last opened; `parent_id` is set when a recipient passes it on.
-- Emails go from the sender address, replies to the AE who made the link. Limits (`src/lib/services/prospect-shares.ts`): 10
+- Emails go from the sender address, which gets the replies (links made while there was a sign-in: the AE who made them). Limits (`src/lib/services/prospect-shares.ts`): 10
   emails a day per prospect link, 60 a day in total, and one per address every 10 minutes.
-- **Sharing** (`/shares`, staff only) lists the newest 100 links with the whole chain: who shared, with whom, and when it
-  was first and last opened. Opens by signed-in staff aren't counted.
+- **Sharing** (`/shares`) lists the newest 100 links with the whole chain: who shared, with whom, and when it
+  was first and last opened. Opens by staff count too.
 - `src/lib/services/prospect-links.ts` holds the logic. The older `/share/{id}` summary links can't be switched off.
 
 ## Guided tour
@@ -200,7 +191,6 @@ All formulas are in `src/lib/calculator.ts` (pure functions, tested in `calculat
 ## Project layout
 
 ```
-src/app/login/                      Staff sign-in
 src/app/(app)/page.tsx              Search page + recent lookups
 src/app/(app)/sessions/[id]/        Prospect dashboard
 src/app/(app)/companies/[id]/       Opens a company's latest calculator
@@ -224,10 +214,9 @@ src/components/brand|home|layout|motion|ui/
 src/lib/calculator.ts               every formula
 src/lib/regions.ts                  cost per hour by region
 src/lib/session-data.ts             one query set for the dashboard
-src/lib/services/                   saving, sign-in codes, email, prospect links and shares
-src/lib/supabase/                   database and sign-in clients
+src/lib/services/                   saving, email, prospect links and shares
+src/lib/supabase/                   database client
 src/lib/samples/                    made-up data for the development previews
-src/middleware.ts                   keeps everything but the public pages behind sign-in
 supabase/                           SQL to run once in the Supabase SQL editor
 n8n/                                workflow with the two changes above
 ```

@@ -1,12 +1,12 @@
-import { isUuid, json, readBody, requireUser } from "@/lib/http";
+import { isUuid, json, readBody, openServer } from "@/lib/http";
 import { cleanDomain } from "@/lib/input-kind";
 
 // POST { name, domain? }: start a calculator by hand when no source found the company.
 // Uses create_prefilled_session, so any facts we already hold still prefill.
 export async function POST(req: Request) {
-  const auth = await requireUser();
-  if (auth.error) return auth.error;
-  const { supabase, user } = auth;
+  const server = await openServer();
+  if (server.error) return server.error;
+  const { supabase, user } = server;
   const body = await readBody<{ name: string; domain: string; lookup_id: string }>(req);
   const name = String(body.name ?? "")
     .trim()

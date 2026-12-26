@@ -1,5 +1,4 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requirePageUser } from "@/lib/app-user";
 import { SearchPanel } from "@/components/search/search-panel";
 import type { RecentLookup } from "@/components/search/types";
 import { one } from "@/lib/supabase/rows";
@@ -8,7 +7,6 @@ import { StatTiles, type HomeStats } from "@/components/home/home-overview";
 export const dynamic = "force-dynamic";
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await requirePageUser();
   const { q } = await searchParams;
   const supabase = createAdminClient();
   const [recentRes, allRes, companiesRes] = await Promise.all([

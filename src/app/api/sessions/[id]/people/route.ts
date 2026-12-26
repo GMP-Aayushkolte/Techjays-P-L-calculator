@@ -1,6 +1,6 @@
 import { loadMoltMix, mixFrom } from "@/lib/country-mix";
 import { STAFF_KEYS } from "@/lib/fields";
-import { json, requireSession, type SessionContext } from "@/lib/http";
+import { json, openSession, type SessionContext } from "@/lib/http";
 
 export interface Person {
   name: string;
@@ -32,9 +32,9 @@ export interface PeoplePage {
  * have thousands.
  */
 export async function GET(req: Request, ctx: SessionContext) {
-  const auth = await requireSession(ctx);
-  if (auth.error) return auth.error;
-  const { supabase: db, id } = auth;
+  const server = await openSession(ctx);
+  if (server.error) return server.error;
+  const { supabase: db, id } = server;
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 80);
   const dept = url.searchParams.get("dept") ?? "";

@@ -5,11 +5,10 @@ import { isToken, newToken } from "@/lib/link-token";
 import { cleanEdits, type ProspectEdits } from "@/lib/prospect-case";
 import { openSavedCase, type SavedRow } from "@/lib/saved-case";
 import { cleanEmail, cleanName, shareEmail, type DemoEmail } from "@/lib/share-text";
-import { one, type Joined } from "@/lib/supabase/rows";
+import { GUEST_EMAIL, one, type Joined } from "@/lib/supabase/rows";
 import { sendOrDemo } from "./email";
 
-// Anyone with a link can send, so sending is capped: per prospect link, and for everyone together (which also
-// leaves room for sign-in codes in the email service's daily quota).
+// Anyone with a link can send, so sending is capped: per prospect link, and for everyone together.
 const DAY_MS = 24 * 3_600_000;
 const PER_LINK = { email: 10, link: 30 };
 const EMAILS_PER_DAY = 60;
@@ -33,6 +32,7 @@ interface Source {
   sender: string | null;
   saved: SavedRow;
   edits: ProspectEdits;
+  /** Where replies go: the staff member who made the link, when known. */
   contact: string | null;
 }
 
@@ -62,13 +62,14 @@ export async function openShare(db: SupabaseClient, token: string): Promise<Sour
 function toSource(link: LinkRow, share: ShareSource | null): Source | null {
   const saved = one(link.result);
   if (!link.active || !saved) return null;
+  const author = one(link.author)?.email;
   return {
     linkId: link.id,
     shareId: share?.id ?? null,
     sender: share?.sender ?? null,
     saved,
     edits: cleanEdits((share ?? link).edits),
-    contact: one(link.author)?.email ?? null,
+    contact: author && author !== GUEST_EMAIL ? author : null,
   };
 }
 

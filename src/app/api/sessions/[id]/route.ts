@@ -1,18 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppUser } from "@/lib/app-user";
 import { ALL_INPUT_KEYS } from "@/lib/fields";
-import { json, readBody, requireSession, type SessionContext } from "@/lib/http";
+import { json, readBody, openSession, type SessionContext } from "@/lib/http";
 import { saveResult } from "@/lib/services/results";
 import { cleanOverrides, fillFromSources, loadSession } from "@/lib/session-data";
 import { isMissingColumn } from "@/lib/supabase/rows";
 
 // GET: everything the dashboard shows for one session.
 export async function GET(_req: Request, ctx: SessionContext) {
-  const auth = await requireSession(ctx);
-  if (auth.error) return auth.error;
+  const server = await openSession(ctx);
+  if (server.error) return server.error;
   // Clay can answer after the dashboard opens: fill its values into empty fields too.
-  await fillFromSources(auth.supabase, auth.id, auth.user.id).catch(() => {});
-  return sessionJson(auth.supabase, auth.id);
+  await fillFromSources(server.supabase, server.id, server.user.id).catch(() => {});
+  return sessionJson(server.supabase, server.id);
 }
 
 type Change = { action: string; field: unknown; value: unknown; note: unknown; overrides: unknown };
@@ -22,9 +22,9 @@ type Change = { action: string; field: unknown; value: unknown; note: unknown; o
 //   { action: "reset", field }                 -> reset_input()
 //   { action: "meta",  overrides }
 export async function PATCH(req: Request, ctx: SessionContext) {
-  const auth = await requireSession(ctx);
-  if (auth.error) return auth.error;
-  const { supabase, user, id } = auth;
+  const server = await openSession(ctx);
+  if (server.error) return server.error;
+  const { supabase, user, id } = server;
   const body = await readBody<Change>(req);
 
   const problem =
@@ -38,10 +38,10 @@ export async function PATCH(req: Request, ctx: SessionContext) {
 
 // POST { action: "save" | "share" }: save a result snapshot to calculator_results.
 export async function POST(req: Request, ctx: SessionContext) {
-  const auth = await requireSession(ctx);
-  if (auth.error) return auth.error;
+  const server = await openSession(ctx);
+  if (server.error) return server.error;
   const { action } = await readBody<{ action: string }>(req);
-  const saved = await saveResult(auth.supabase, auth.id, action === "share");
+  const saved = await saveResult(server.supabase, server.id, action === "share");
   if ("error" in saved) return json({ error: saved.error }, 400);
   return json({ share_path: `/share/${saved.resultId}` });
 }

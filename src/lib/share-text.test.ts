@@ -24,13 +24,12 @@ describe("share details", () => {
     for (const e of ["", "jane", "a@b", "a@b.com,c@d.com", "Jane <a@b.com>", "a@b.com\nx", null])
       expect(cleanEmail(e)).toBeNull();
   });
-  it("writes to the prospect with or without the AE's name", () => {
+  it("writes to the prospect", () => {
     const url = "https://x.test/p/1";
-    const mail = prospectEmail({ from: null, company: "A&B <b>", url });
+    const mail = prospectEmail({ company: "A&B <b>", url });
     expect(mail.text).toContain("\n\nTechjays prepared an AI business case for A&B <b>.");
     expect(mail.text).toContain(url);
     expect(mail.html).not.toContain("<b>");
-    expect(prospectEmail({ from: "Jo", company: "A", url }).text).toContain("Jo at Techjays prepared");
   });
   it("escapes what goes into the email", () => {
     const { html } = shareEmail({ sender: "O'Neil", company: 'A&B <img src="x">', url: "https://x.test/s/1" });

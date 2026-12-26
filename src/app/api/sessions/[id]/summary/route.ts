@@ -1,4 +1,4 @@
-import { json, requireSession, type SessionContext } from "@/lib/http";
+import { json, openSession, type SessionContext } from "@/lib/http";
 
 export interface LookupSummary {
   company: {
@@ -43,9 +43,9 @@ export interface LookupSummary {
 // What a lookup found, grouped by source, for the results shown under the search form.
 // Only explicit columns: raw provider payloads (which can include revenue) never leave the server.
 export async function GET(_req: Request, ctx: SessionContext) {
-  const auth = await requireSession(ctx);
-  if (auth.error) return auth.error;
-  const { supabase: db, id } = auth;
+  const server = await openSession(ctx);
+  if (server.error) return server.error;
+  const { supabase: db, id } = server;
 
   const { data: session } = await db
     .from("calculator_sessions")

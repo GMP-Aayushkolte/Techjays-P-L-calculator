@@ -89,7 +89,7 @@ const EMAILS_PER_DAY = 20;
 export async function emailLink(
   db: SupabaseClient,
   sessionId: string,
-  user: Author & { id: string },
+  userId: string,
   to: unknown,
   site: string,
 ): Promise<{ link: ProspectLink; sent?: string; demo?: DemoEmail } | Problem> {
@@ -105,13 +105,13 @@ export async function emailLink(
   if (today.length >= EMAILS_PER_DAY)
     return { error: `This company already has ${EMAILS_PER_DAY} new links today. Copy one of those instead.` };
 
-  const made = await makeLink(db, sessionId, user.id, email);
+  const made = await makeLink(db, sessionId, userId, email);
   if ("error" in made) return made;
   const { link, company } = made;
   const url = site + link.path;
   try {
-    const mail = prospectEmail({ from: user.full_name, company, url });
-    const demo = await sendOrDemo({ ...mail, to: email, replyTo: user.email }, url);
+    const mail = prospectEmail({ company, url });
+    const demo = await sendOrDemo({ ...mail, to: email }, url);
     return demo ? { link, demo } : { link, sent: email };
   } catch (e) {
     console.error("Emailing the prospect link failed:", (e as Error).message);
