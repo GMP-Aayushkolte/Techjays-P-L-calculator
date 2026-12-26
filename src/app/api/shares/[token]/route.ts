@@ -1,4 +1,4 @@
-import { json } from "@/lib/http";
+import { json, siteUrl } from "@/lib/http";
 import { makeShare } from "@/lib/services/prospect-shares";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -15,8 +15,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     return json({ error: "Bad request." }, 400);
   }
   try {
-    // SITE_URL is fixed at build time: emails must never point at an address taken from the request.
-    const made = await makeShare(createAdminClient(), token, body, process.env.SITE_URL || new URL(req.url).origin);
+    const made = await makeShare(createAdminClient(), token, body, siteUrl(req));
     return "error" in made ? json({ error: made.error }, made.status) : json(made);
   } catch (e) {
     console.error((e as Error).message);

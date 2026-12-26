@@ -1,104 +1,82 @@
-import { isUuid, json, requireUser } from "@/lib/http";
-import { cleanOverrides, fillFromSources, loadSession } from "@/lib/session-data";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AppUser } from "@/lib/app-user";
 import { ALL_INPUT_KEYS } from "@/lib/fields";
-import { USE_CASES } from "@/lib/calculator";
+import { json, readBody, requireSession, type SessionContext } from "@/lib/http";
 import { saveResult } from "@/lib/services/results";
-
-type Ctx = { params: Promise<{ id: string }> };
+import { cleanOverrides, fillFromSources, loadSession } from "@/lib/session-data";
+import { isMissingColumn } from "@/lib/supabase/rows";
 
 // GET: everything the dashboard shows for one session.
-export async function GET(_req: Request, { params }: Ctx) {
-  const { id } = await params;
-  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
-  const auth = await requireUser();
+export async function GET(_req: Request, ctx: SessionContext) {
+  const auth = await requireSession(ctx);
   if (auth.error) return auth.error;
   // Clay can answer after the dashboard opens: fill its values into empty fields too.
-  await fillFromSources(auth.supabase, id, auth.user.id).catch(() => false);
-  const data = await loadSession(auth.supabase, id);
-  return data ? json(data) : json({ error: "Session not found." }, 404);
+  await fillFromSources(auth.supabase, auth.id, auth.user.id).catch(() => {});
+  return sessionJson(auth.supabase, auth.id);
 }
 
-// PATCH: edit a field, reset it to its source, or change pitch / scenario / project settings.
+type Change = { action: string; field: unknown; value: unknown; note: unknown; overrides: unknown };
+
+// PATCH: edit a field, reset it to its source, or change the settings of this calculator.
 //   { action: "edit",  field, value, note? }   -> edit_input()
 //   { action: "reset", field }                 -> reset_input()
-//   { action: "meta",  pitch?, scenario?, project_name?, areas?, overrides? }
-export async function PATCH(req: Request, { params }: Ctx) {
-  const { id } = await params;
-  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
-  const auth = await requireUser();
+//   { action: "meta",  overrides }
+export async function PATCH(req: Request, ctx: SessionContext) {
+  const auth = await requireSession(ctx);
   if (auth.error) return auth.error;
-  const { supabase, user } = auth;
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const { supabase, user, id } = auth;
+  const body = await readBody<Change>(req);
 
-  if (body.action === "edit" || body.action === "reset") {
-    const field = String(body.field ?? "");
-    if (!ALL_INPUT_KEYS.includes(field)) return json({ error: `Unknown field "${field}".` }, 400);
+  const problem =
+    body.action === "edit" || body.action === "reset"
+      ? await changeInput(supabase, id, user, body)
+      : body.action === "meta"
+        ? await changeOverrides(supabase, id, body.overrides)
+        : "Unknown action.";
+  return problem ? json({ error: problem }, 400) : sessionJson(supabase, id);
+}
 
-    if (body.action === "edit") {
-      const value = body.value === null || body.value === "" ? null : Number(body.value);
-      if (value !== null && (!Number.isFinite(value) || value < 0))
-        return json({ error: "Enter a number of 0 or more." }, 400);
-      const note = body.note ? String(body.note).slice(0, 500) : null;
-      const { error } = await supabase.rpc("edit_input", {
-        p_session: id,
-        p_field: field,
-        p_value: value,
-        p_user: user.id,
-        p_note: note,
-      });
-      if (error) return json({ error: error.message }, 400);
-    } else {
-      const { error } = await supabase.rpc("reset_input", { p_session: id, p_field: field, p_user: user.id });
-      if (error) return json({ error: error.message }, 400);
-    }
-  } else if (body.action === "meta") {
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (body.pitch !== undefined) {
-      if (!["C1", "C2", "C3", "C4"].includes(String(body.pitch))) return json({ error: "Unknown pitch." }, 400);
-      patch.pitch = body.pitch;
-    }
-    if (body.scenario !== undefined) {
-      if (!["low", "base", "high"].includes(String(body.scenario))) return json({ error: "Unknown scenario." }, 400);
-      patch.scenario = body.scenario;
-    }
-    if (body.project_name !== undefined) patch.project_name = String(body.project_name).trim().slice(0, 120) || null;
-    if (body.areas !== undefined) {
-      if (!Array.isArray(body.areas) || body.areas.some((a) => !USE_CASES.some((u) => u.id === a)))
-        return json({ error: "Unknown area." }, 400);
-      patch.areas = body.areas;
-    }
-    if (body.overrides !== undefined) {
-      const clean = cleanOverrides(body.overrides);
-      if (Object.keys(clean).length !== Object.keys((body.overrides as object) ?? {}).length)
-        return json({ error: "Enter a number of 0 or more." }, 400);
-      patch.overrides = clean;
-    }
-    const { error } = await supabase.from("calculator_sessions").update(patch).eq("id", id);
-    if (error && /project_name|areas|overrides/.test(error.message)) {
-      return json(
-        { error: "This change can't be saved yet: run supabase/calculator-v2.sql in the Supabase SQL editor once." },
-        400,
-      );
-    }
-    if (error) return json({ error: error.message }, 400);
-  } else {
-    return json({ error: "Unknown action." }, 400);
-  }
+// POST { action: "save" | "share" }: save a result snapshot to calculator_results.
+export async function POST(req: Request, ctx: SessionContext) {
+  const auth = await requireSession(ctx);
+  if (auth.error) return auth.error;
+  const { action } = await readBody<{ action: string }>(req);
+  const saved = await saveResult(auth.supabase, auth.id, action === "share");
+  if ("error" in saved) return json({ error: saved.error }, 400);
+  return json({ share_path: `/share/${saved.resultId}` });
+}
 
-  const data = await loadSession(supabase, id);
+async function sessionJson(db: SupabaseClient, id: string) {
+  const data = await loadSession(db, id);
   return data ? json(data) : json({ error: "Session not found." }, 404);
 }
 
-// POST: save a result snapshot to calculator_results. { action: "save" | "share" }
-export async function POST(req: Request, { params }: Ctx) {
-  const { id } = await params;
-  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
-  const auth = await requireUser();
-  if (auth.error) return auth.error;
-  const body = (await req.json().catch(() => ({}))) as { action?: string };
+/** Saves or resets one input. Returns what went wrong, or null. */
+async function changeInput(db: SupabaseClient, id: string, user: AppUser, body: Partial<Change>) {
+  const field = String(body.field ?? "");
+  if (!ALL_INPUT_KEYS.includes(field)) return `Unknown field "${field}".`;
+  const target = { p_session: id, p_field: field, p_user: user.id };
+  if (body.action === "reset") {
+    const { error } = await db.rpc("reset_input", target);
+    return error?.message ?? null;
+  }
+  const value = body.value == null || body.value === "" ? null : Number(body.value);
+  if (value !== null && (!Number.isFinite(value) || value < 0)) return "Enter a number of 0 or more.";
+  const note = body.note ? String(body.note).slice(0, 500) : null;
+  const { error } = await db.rpc("edit_input", { ...target, p_value: value, p_note: note });
+  return error?.message ?? null;
+}
 
-  const saved = await saveResult(auth.supabase, id, body.action === "share");
-  if (!saved) return json({ error: "Session not found." }, 404);
-  if ("error" in saved) return json({ error: saved.error }, 400);
-  return json({ result_id: saved.resultId, computed_at: saved.computedAt, share_path: saved.sharePath });
+/** Replaces the settings changed for this calculator only. Returns what went wrong, or null. */
+async function changeOverrides(db: SupabaseClient, id: string, overrides: unknown) {
+  if (!overrides || typeof overrides !== "object") return "Nothing to change.";
+  const clean = cleanOverrides(overrides);
+  if (Object.keys(clean).length !== Object.keys(overrides).length) return "Enter a number of 0 or more.";
+  const { error } = await db
+    .from("calculator_sessions")
+    .update({ overrides: clean, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  return isMissingColumn(error)
+    ? "This change can't be saved yet: run supabase/calculator-v2.sql in the Supabase SQL editor once."
+    : (error?.message ?? null);
 }

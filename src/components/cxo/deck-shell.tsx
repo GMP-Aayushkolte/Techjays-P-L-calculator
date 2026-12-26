@@ -18,7 +18,7 @@ export function DeckShell({ company, date, children }: { company: string; date: 
             <span className="text-sm text-deck-ink/70">
               Business case for <strong className="font-semibold text-deck-ink">{company}</strong> · {date}
             </span>
-            <PrintButton tone="light" />
+            <PrintButton />
           </div>
         </div>
       </header>

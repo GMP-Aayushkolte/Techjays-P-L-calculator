@@ -14,13 +14,11 @@ const buttonVariants = cva(
         outline:
           "border border-line bg-card text-ink hover:-translate-y-px hover:border-accent/50 hover:text-accent-ink motion-reduce:hover:translate-y-0",
         ghost: "text-ink-muted hover:bg-line/60 hover:text-ink",
-        // Quiet secondary action in the header.
-        band: "border border-line bg-card/70 font-semibold text-ink hover:-translate-y-px hover:border-accent/50 hover:text-accent-ink motion-reduce:hover:translate-y-0",
         // The one call to action on a page (the CXO summary): Techjays Indigo, white text, a soft glow.
         cta: "bg-[#4048C8] text-white font-semibold shadow-[0_8px_24px_rgb(64_72_200/0.45)] ring-1 ring-[#6872FF]/60 hover:-translate-y-px hover:bg-[#363DB0] hover:shadow-[0_12px_30px_rgb(64_72_200/0.55)] motion-reduce:hover:translate-y-0",
         link: "px-0 text-accent-ink underline-offset-4 hover:underline",
       },
-      size: { sm: "h-8 px-3", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-9 w-9" },
+      size: { sm: "h-8 px-3", md: "h-10 px-4", lg: "h-12 px-6 text-base" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

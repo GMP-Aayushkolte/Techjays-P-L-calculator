@@ -1,10 +1,4 @@
-export interface DemoEmailData {
-  from: string;
-  to: string;
-  subject: string;
-  text: string;
-  url: string;
-}
+import type { DemoEmail as DemoEmailData } from "@/lib/share-text";
 
 /** Shown on test sites without email settings: the email that would have gone out. */
 export function DemoEmail({ from, to, subject, text, url }: DemoEmailData) {

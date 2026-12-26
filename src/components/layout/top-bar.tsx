@@ -55,7 +55,7 @@ export function TopBar({ last, email }: { last: LastLookup | null; email: string
 
         <div className="ml-auto flex flex-wrap items-center gap-2 md:gap-2.5">
           <span className="hidden h-9 items-center gap-2 rounded-full border border-line bg-card/70 px-3.5 text-xs text-ink-muted md:inline-flex md:text-sm">
-            <span className={cn("relative flex h-2 w-2")} aria-hidden>
+            <span className="relative flex h-2 w-2" aria-hidden>
               {ok && (
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good/50 motion-reduce:hidden" />
               )}

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, Link2, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DemoEmail, type DemoEmailData } from "@/components/ui/demo-email";
+import { DemoEmail } from "@/components/ui/demo-email";
+import type { DemoEmail as DemoEmailData } from "@/lib/share-text";
 import type { ProspectLink } from "@/lib/services/prospect-links";
 import { cn } from "@/lib/utils";
 import type { SessionApi } from "./use-session";
@@ -66,7 +67,7 @@ export function SharePanel({ api }: { api: SessionApi }) {
     setLinks((l) => (l ?? []).map((x) => (x.id === link.id ? r.link! : x)));
   }
 
-  const noValue = api.result.annualValue <= 0;
+  const noValue = api.result.costSavings <= 0;
   return (
     <div className="space-y-6">
       <form

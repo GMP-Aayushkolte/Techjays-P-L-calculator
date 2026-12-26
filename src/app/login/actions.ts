@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
-import { failedPart, matchesFixedCode } from "@/lib/fixed-code";
+import { failedPart } from "@/lib/failed-part";
+import { matchesFixedCode } from "@/lib/fixed-code";
 import { codeForFixedSignIn, fixedCodeHash, sendLoginCode } from "@/lib/services/login-code";
 import { createAuthClient } from "@/lib/supabase/auth";
 import { isStaffEmail, safeNext, staffDomains } from "@/lib/staff";

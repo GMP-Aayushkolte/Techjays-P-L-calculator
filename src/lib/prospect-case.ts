@@ -1,13 +1,4 @@
-import {
-  COUNTED_AREAS,
-  USE_CASES,
-  alignStaff,
-  calculate,
-  isDeptRateKey,
-  type CalcResult,
-  type Inputs,
-  type Settings,
-} from "./calculator";
+import { AREAS, alignStaff, calculate, isDeptRateKey, type CalcResult, type Inputs, type Settings } from "./calculator";
 import { DEPARTMENTS } from "./fields";
 
 /** What a prospect changed on their link. Everything else stays as Techjays saved it. */
@@ -26,7 +17,7 @@ export interface ProspectBase {
 // Prospects change facts about their own company: staff, time on the task and cost per hour. The AI time cut
 // and the safety cut are Techjays' to set, so they are shown but locked.
 const INPUTS = new Set<string>([...DEPARTMENTS.map((d) => d.key), "estimates_per_year", "minutes_per_estimate"]);
-const SHARES = new Set<string>(USE_CASES.filter((u) => !u.upside && u.share).map((u) => u.share as string));
+const SHARES = new Set<string>(AREAS.map((a) => a.share));
 
 export const canEdit = (key: string) => INPUTS.has(key) || SHARES.has(key) || isDeptRateKey(key);
 
@@ -63,8 +54,8 @@ export function prospectBase(inputs: Inputs, origins: Record<string, string | nu
 
 /** The case with the prospect's changes in it. Runs in the prospect's browser on every change. */
 export function prospectResult(base: ProspectBase, edits: ProspectEdits): { r: CalcResult; settings: Settings } {
-  const settings = { ...base.settings, ...edits.settings } as Settings;
+  const settings: Settings = { ...base.settings, ...edits.settings };
   const inputs = { ...base.inputs, ...edits.inputs };
-  const r = calculate({ inputs, settings, areas: COUNTED_AREAS, scenario: "base" });
+  const r = calculate({ inputs, settings });
   return { r: { ...r, flags: [], caps: [] }, settings };
 }

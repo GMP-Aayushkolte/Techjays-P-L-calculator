@@ -2,31 +2,22 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { cn, fmt } from "@/lib/utils";
-import { Swatch, inputTone, type Tone } from "./outcomes-panels";
+import type { InputTone } from "@/lib/tones";
+import { Swatch } from "./legend";
 import type { SessionApi } from "./use-session";
 
-const BORDER: Record<Tone, string> = {
+const BORDER: Record<InputTone, string> = {
   prospect: "border-accent bg-tile/60",
   ae: "border-dashed border-accent bg-card",
-  public: "border-emerald-300 bg-emerald-50/60",
-  techjays: "border-violet-300 bg-violet-50/60",
   assumption: "border-dashed border-orange-400 bg-orange-50/70 dark:bg-orange-950/30",
-  result: "border-tj-navy bg-card",
-  final: "border-accent bg-card",
   missing: "border-dashed border-ink-muted/50 bg-card",
-  yours: "border-accent bg-card",
 };
 
-const SOURCE_TEXT: Record<Tone, string> = {
+const SOURCE_TEXT: Record<InputTone, string> = {
   prospect: "Company data",
-  ae: "entered by the AE",
-  public: "public fact",
-  techjays: "Techjays",
-  assumption: "assumption",
-  result: "result",
-  final: "result",
-  missing: "not found yet",
-  yours: "changed by the prospect",
+  ae: "Entered by the AE",
+  assumption: "Assumption",
+  missing: "Not found yet",
 };
 
 /** Page title: the company and what the page is. */
@@ -55,125 +46,103 @@ export function SectionTitle({ title, note }: { title: string; note?: React.Reac
   );
 }
 
-/** The four facts the case starts from, coloured by source. */
-type Fact = {
-  key: string;
-  value: string;
-  raw: number | null | undefined;
+interface Fact {
+  field: string;
   label: string;
-  tone: Tone;
-  note: string;
-  kind: "int" | "pct" | "usd";
-  save: (v: number | null) => void;
-};
+  unit: "int" | "pct";
+}
+
+/** The facts the case starts from. */
+const FACTS: Fact[] = [
+  { field: "total_employees", label: "Total employees", unit: "int" },
+  { field: "locations", label: "Locations", unit: "int" },
+  { field: "growth_12m_pct", label: "Headcount growth, 1 year", unit: "pct" },
+];
 
 export function FactTiles({ api }: { api: SessionApi }) {
-  const tone = (field: string): Tone => {
-    if (api.drafts[field] !== undefined) return api.drafts[field] == null ? "missing" : "ae";
-    const i = api.data.inputs.find((x) => x.field_key === field);
-    return inputTone(i?.origin, i?.value_num);
-  };
-  // A company fact: a new number is saved as the AE's; clearing it brings back the company data.
-  const input = (field: string) => (v: number | null) => (v == null ? api.reset(field) : api.commit(field, v));
-  const growth = api.inputs.growth_12m_pct;
-  const tiles: Fact[] = [
-    {
-      key: "total_employees",
-      value: fmt.int(api.inputs.total_employees),
-      raw: api.inputs.total_employees,
-      label: "Total employees",
-      tone: tone("total_employees"),
-      note: SOURCE_TEXT[tone("total_employees")],
-      kind: "int",
-      save: input("total_employees"),
-    },
-    {
-      key: "locations",
-      value: fmt.int(api.inputs.locations),
-      raw: api.inputs.locations,
-      label: "Locations",
-      tone: tone("locations"),
-      note: SOURCE_TEXT[tone("locations")],
-      kind: "int",
-      save: input("locations"),
-    },
-    {
-      key: "growth_12m_pct",
-      value: growth == null ? "–" : `${fmt.one(growth)}%`,
-      raw: growth,
-      label: "Headcount growth, 1 year",
-      tone: tone("growth_12m_pct"),
-      note: SOURCE_TEXT[tone("growth_12m_pct")],
-      kind: "pct",
-      save: input("growth_12m_pct"),
-    },
-  ];
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-      {tiles.map((t) => (
-        <FactTile key={t.key} t={t} />
+      {FACTS.map((f) => (
+        <FactTile
+          key={f.field}
+          {...f}
+          value={api.inputs[f.field]}
+          tone={api.tone(f.field)}
+          // A new number is saved as the AE's; clearing it brings back the company data.
+          onSave={(v) => (v == null ? api.reset(f.field) : api.commit(f.field, v))}
+        />
       ))}
     </div>
   );
 }
 
+/** "250k" and "1.5m" work too. Null when the text isn't a number. */
+function parseAmount(text: string): number | null {
+  const m = /^(-?[\d.]+)([km])?$/i.exec(text);
+  if (!m) return null;
+  const n = Number(m[1]) * ({ k: 1e3, m: 1e6 }[m[2]?.toLowerCase()] ?? 1);
+  return Number.isFinite(n) ? n : null;
+}
+
 /** One starting fact. Click the number to change it; Enter saves, Esc cancels. */
-function FactTile({ t }: { t: Fact }) {
+function FactTile({
+  label,
+  unit,
+  value,
+  tone,
+  onSave,
+}: Fact & { value: number | null | undefined; tone: InputTone; onSave: (v: number | null) => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
+  const shown = unit === "int" ? fmt.int(value) : value == null ? "–" : `${fmt.one(value)}%`;
+  const start = () => {
+    setText(value == null ? "" : String(Math.round(value * 100) / 100));
+    setEditing(true);
+  };
   const done = (save: boolean) => {
     setEditing(false);
     if (!save) return;
-    const s = text.replace(/[$,%\s]/g, "").trim();
-    if (s === "") return t.save(null);
-    // "250k" and "1.5m" work too.
-    const m = /^(-?[\d.]+)([km])?$/i.exec(s);
-    if (!m) return;
-    let n = Number(m[1]);
-    if (m[2]?.toLowerCase() === "k") n *= 1e3;
-    if (m[2]?.toLowerCase() === "m") n *= 1e6;
-    if (!Number.isFinite(n) || (t.kind !== "pct" && n < 0)) return;
-    t.save(t.kind === "int" ? Math.round(n) : n);
+    const typed = text.replace(/[$,%\s]/g, "");
+    if (typed === "") return onSave(null);
+    const n = parseAmount(typed);
+    // Growth can be negative; counts can't.
+    if (n == null || (unit === "int" && n < 0)) return;
+    onSave(unit === "int" ? Math.round(n) : n);
   };
   return (
     <div
       className={cn(
         "group rounded-card border-[1.5px] px-4 py-3 transition-shadow",
-        BORDER[t.tone],
+        BORDER[tone],
         editing ? "ring-2 ring-accent" : "cursor-text hover:ring-2 hover:ring-accent/50",
       )}
       onClick={() => {
-        if (editing) return;
-        setText(t.raw == null ? "" : String(Math.round(t.raw * 100) / 100));
-        setEditing(true);
+        if (!editing) start();
       }}
       role={editing ? undefined : "button"}
       tabIndex={editing ? undefined : 0}
-      aria-label={editing ? undefined : `${t.label}: ${t.value}. Click to change.`}
+      aria-label={editing ? undefined : `${label}: ${shown}. Click to change.`}
       title="Click to change"
       onKeyDown={(e) => {
-        if (!editing && (e.key === "Enter" || e.key === " ")) {
-          e.preventDefault();
-          setText(t.raw == null ? "" : String(Math.round(t.raw * 100) / 100));
-          setEditing(true);
-        }
+        if (editing || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        start();
       }}
     >
       <p className="flex items-center justify-between font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted">
-        {t.label}
+        {label}
         <Pencil
-          className={cn("h-3.5 w-3.5 transition-opacity", editing ? "opacity-0" : "opacity-0 group-hover:opacity-60")}
+          className={cn("h-3.5 w-3.5 opacity-0 transition-opacity", !editing && "group-hover:opacity-60")}
           aria-hidden
         />
       </p>
       {editing ? (
         <div className="mt-1 flex items-center gap-1 font-heading text-2xl font-bold text-ink">
-          {t.kind === "usd" && <span>$</span>}
           <input
             autoFocus
             inputMode="decimal"
             value={text}
-            aria-label={t.label}
+            aria-label={label}
             onChange={(e) => setText(e.target.value)}
             onFocus={(e) => e.currentTarget.select()}
             onBlur={() => done(true)}
@@ -183,20 +152,18 @@ function FactTile({ t }: { t: Fact }) {
             }}
             className="w-full min-w-0 bg-transparent outline-none tnum"
           />
-          {t.kind === "pct" && <span>%</span>}
+          {unit === "pct" && <span>%</span>}
         </div>
       ) : (
-        <p className="mt-1 font-heading text-2xl font-bold text-ink tnum">{t.value}</p>
+        <p className="mt-1 font-heading text-2xl font-bold text-ink tnum">{shown}</p>
       )}
       <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
-        <Swatch tone={t.tone} />
-        {editing
-          ? t.kind === "usd"
-            ? "Type a number such as 350000 or 350k · Enter to save"
-            : t.tone === "prospect" || t.tone === "missing"
-              ? "Enter to save · Esc to cancel"
-              : "Enter to save · clear it to use the company data"
-          : t.note.replace(/^./, (x) => x.toUpperCase())}
+        <Swatch tone={tone} />
+        {!editing
+          ? SOURCE_TEXT[tone]
+          : tone === "prospect" || tone === "missing"
+            ? "Enter to save · Esc to cancel"
+            : "Enter to save · clear it to use the company data"}
       </p>
     </div>
   );

@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  alignStaff,
-  calculate,
-  COUNTED_AREAS,
-  costToday,
-  DEFAULT_SETTINGS,
-  resolveSettings,
-  type Inputs,
-} from "./calculator";
+import { AREAS, alignStaff, calculate, costToday, DEFAULT_SETTINGS, resolveSettings, type Inputs } from "./calculator";
 
 const s = { ...DEFAULT_SETTINGS };
 
@@ -24,7 +16,7 @@ const gprs: Inputs = {
   dept_hr: 20,
   dept_operations: 686,
 };
-const base = { inputs: gprs, settings: s, areas: ["B1", "B2", "B3"], scenario: "base" as const };
+const base = { inputs: gprs, settings: s };
 const row = (r: ReturnType<typeof calculate>, id: string) => r.rows.find((x) => x.id === id)!;
 
 describe("matches the reference sheet for GPRS", () => {
@@ -45,38 +37,20 @@ describe("matches the reference sheet for GPRS", () => {
     expect(b3.people).toBeCloseTo(9.6, 2);
     expect(b3.savedPerYear / 1000).toBeCloseTo(936.3, 0);
   });
-  it("B2 win rate: 59 × $1.2M × 50% × 27% × 0.6 = $5.73M new revenue → $1.72M profit", () => {
-    const b2 = row(r, "B2");
-    expect(b2.newRevenue).toBeCloseTo(5_734_800, 0);
-    expect(b2.profitPerYear).toBeCloseTo(1_720_440, 0);
-  });
-  it("adds up to the annual and year-1 value", () => {
-    expect(r.costSavings / 1e6).toBeCloseTo(1.89, 2);
-    expect(r.annualValue / 1e6).toBeCloseTo(3.62, 2);
-    expect(r.year1Value / 1e6).toBeCloseTo(2.71, 2);
+  it("B1 and B3 together save $1.89M a year", () => {
+    expect((row(r, "B1").savedPerYear + row(r, "B3").savedPerYear) / 1e6).toBeCloseTo(1.89, 2);
   });
 });
 
 describe("areas", () => {
-  it("only ticked areas count", () => {
-    const r = calculate({ ...base, areas: ["B5", "B8"] });
-    expect(r.rows.filter((x) => x.inPitch).map((x) => x.id)).toEqual(["B5", "B8"]);
-    expect(r.annualValue).toBeCloseTo(row(r, "B5").savedPerYear + row(r, "B8").savedPerYear, 6);
-  });
-  it("no areas: no value", () => {
-    const r = calculate({ ...base, areas: [] });
-    expect(r.annualValue).toBe(0);
-    expect(r.threeYearValue).toBe(0);
-  });
-  it("falls back to the old pitch when no areas are saved", () => {
-    const r = calculate({ inputs: gprs, settings: s, pitch: "C1", scenario: "base" });
-    expect(r.rows.filter((x) => x.inPitch).map((x) => x.id)).toEqual(["B1", "B2", "B3", "B13"]);
-  });
-  it("lists only settings the ticked areas use", () => {
+  it("counts every area, and never revenue from a higher win rate (B2)", () => {
     const r = calculate(base);
-    expect(r.usedSettings).toContain("share_estimating");
-    expect(r.usedSettings).not.toContain("share_dispatch");
-    expect(r.usedSettings).not.toContain("cut_default");
+    expect(r.rows.map((x) => x.id)).toEqual(AREAS.map((a) => a.id));
+    expect(AREAS.some((a) => a.id === "B2")).toBe(false);
+    expect(r.costSavings).toBeCloseTo(
+      r.rows.reduce((a, x) => a + x.counted, 0),
+      6,
+    );
   });
 });
 
@@ -86,29 +60,10 @@ describe("discovery inputs replace assumptions", () => {
     const b1 = row(r, "B1");
     expect(b1.basis).toBe("discovery");
     expect(b1.hoursSaved).toBeCloseTo(((2400 * 240) / 60) * 0.7 * 0.6, 6);
-    expect(r.usedSettings).not.toContain("share_estimating");
-  });
-  it("win rates and job value replace sales per person and bid share", () => {
-    const r = calculate({
-      ...base,
-      inputs: { ...gprs, estimates_per_year: 2400, win_rate_pct: 18, target_win_rate_pct: 23, avg_job_value: 45_000 },
-    });
-    const b2 = row(r, "B2");
-    expect(b2.basis).toBe("discovery");
-    expect(b2.newRevenue).toBeCloseTo(2400 * 45_000 * 0.05, 4);
-    expect(b2.profitPerYear).toBeCloseTo(2400 * 45_000 * 0.05 * 0.3, 4);
-    expect(r.usedSettings).not.toContain("bookings_per_rep");
   });
 });
 
 describe("edge cases", () => {
-  it("scenarios order low < base < high", () => {
-    const lo = calculate({ ...base, scenario: "low" });
-    const hi = calculate({ ...base, scenario: "high" });
-    const mid = calculate(base);
-    expect(lo.annualValue).toBeLessThan(mid.annualValue);
-    expect(hi.annualValue).toBeGreaterThan(mid.annualValue);
-  });
   it("empty inputs give zeros, not NaN", () => {
     const r = calculate({ ...base, inputs: {} });
     expect(Number.isNaN(r.threeYearValue)).toBe(false);
@@ -137,22 +92,16 @@ describe("credibility caps", () => {
     const b1 = row(r, "B1");
     expect(b1.people).toBeCloseTo(39 * 0.7 * 0.6, 6); // 16.4 people before the cap
     expect(b1.counted).toBeCloseTo(39 * 0.3 * r.costPerEmployee, 2); // 11.7 people counted
-    expect(r.caps[0].key).toBe("cap_dept_share");
-  });
-
-  it("profit on new revenue counts at most the cost savings", () => {
-    const r = calculate({ ...base, inputs: { ...gprs, dept_sales: 590 } });
-    expect(r.profitNewRevenue).toBeCloseTo(r.costSavings, 2);
-    expect(row(r, "B2").profitPerYear).toBeGreaterThan(r.costSavings);
-    expect(r.caps.some((c) => c.key === "cap_upside_ratio")).toBe(true);
+    expect(r.caps).toHaveLength(1);
+    expect(r.caps[0].text).toContain("counted at most 30%");
   });
 });
 
 describe("3 years", () => {
-  it("year 1 counts the months live, years 2 and 3 the full annual value", () => {
+  it("year 1 counts the months live, years 2 and 3 the full saving", () => {
     const r = calculate(base);
-    expect(r.year1Value).toBeCloseTo((r.annualValue * (12 - r.monthsToLive)) / 12, 6);
-    expect(r.threeYearValue).toBeCloseTo(r.year1Value + 2 * r.annualValue, 6);
+    expect(r.year1Value).toBeCloseTo((r.costSavings * (12 - r.monthsToLive)) / 12, 6);
+    expect(r.threeYearValue).toBeCloseTo(r.year1Value + 2 * r.costSavings, 6);
   });
 });
 
@@ -192,8 +141,6 @@ describe("staff never add up to more than total employees", () => {
       inputs: { total_employees: 10, dept_admin: 12 },
       origins: { dept_admin: "manual" },
       settings: s,
-      areas: ["B3"],
-      scenario: "base",
     });
     expect(r.staff.manualOver).toBe(true);
     expect(r.flags.some((f) => f.includes("entered by hand"))).toBe(true);
@@ -207,8 +154,6 @@ describe("staff never add up to more than total employees", () => {
     const r = calculate({
       inputs: { total_employees: 100, dept_admin: 150, dept_other: 50 },
       settings: s,
-      areas: ["B3"],
-      scenario: "base",
     });
     expect(r.rows.find((x) => x.id === "B3")!.staff).toBe(75);
     expect(r.staff.values.dept_other).toBe(25);
@@ -216,23 +161,17 @@ describe("staff never add up to more than total employees", () => {
 });
 
 describe("CXO summary numbers match the calculator", () => {
-  it("counts no win-rate (sales) revenue, only cost savings", () => {
-    expect(COUNTED_AREAS).not.toContain("B2");
-  });
   it("cost today is staff × time on task × hours × rate, and AI saves part of it", () => {
     const r = calculate({
       inputs: gprs,
       settings: DEFAULT_SETTINGS,
-      areas: COUNTED_AREAS,
-      scenario: "base",
     });
-    const rows = r.rows.filter((x) => x.inPitch && x.kind === "hours" && x.basis !== "missing");
+    const rows = r.rows.filter((x) => x.basis !== "missing");
     const now = rows.reduce((a, x) => a + costToday(x, r), 0);
     for (const x of rows)
       if (x.basis !== "discovery")
-        expect(costToday(x, r)).toBeCloseTo(x.staff * x.share * r.hoursYear * r.costPerHour, 6);
+        expect(costToday(x, r)).toBeCloseTo(x.staff * x.timeShare * r.hoursYear * r.costPerHour, 6);
     expect(r.costSavings).toBeGreaterThan(0);
     expect(r.costSavings).toBeLessThan(now);
-    expect(r.annualValue).toBeCloseTo(r.costSavings, 6);
   });
 });

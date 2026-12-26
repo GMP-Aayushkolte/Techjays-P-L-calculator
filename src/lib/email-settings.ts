@@ -1,4 +1,4 @@
-export interface EmailSettings {
+interface EmailSettings {
   key: string;
   from: string;
 }

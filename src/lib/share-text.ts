@@ -1,3 +1,13 @@
+/** An email that would have gone out, shown on screen by test sites without email settings. */
+export interface DemoEmail {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  /** The link in the text, shown as "Open the link". */
+  url: string;
+}
+
 /** A person's name as typed, or null. No web addresses: the name goes into an email sent from our own domain. */
 export function cleanName(v: unknown): string | null {
   if (typeof v !== "string") return null;

@@ -1,9 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEPARTMENTS } from "./fields";
+import { STAFF_KEYS } from "./fields";
 import type { CountryMix } from "./regions";
-
-const DEPT_KEYS = new Set<string>([...DEPARTMENTS.map((d) => d.key), "dept_other"]);
 
 /** { country: count } from stored JSON, numbers only. */
 function flat(v: unknown): Record<string, number> {
@@ -26,7 +24,7 @@ export function mixFrom(people: unknown, molt: { company?: unknown; countries?: 
   const countries: Record<string, Record<string, number>> = {};
   for (const e of Array.isArray(people) ? people : []) {
     if (!Array.isArray(e) || typeof e[7] !== "string" || !e[7].trim()) continue;
-    const d = typeof e[6] === "string" && DEPT_KEYS.has(e[6]) ? e[6] : "dept_other";
+    const d = STAFF_KEYS.includes(e[6]) ? e[6] : "dept_other";
     const c = e[7].trim().slice(0, 60);
     (countries[d] ??= {})[c] = (countries[d][c] ?? 0) + 1;
   }
@@ -34,7 +32,7 @@ export function mixFrom(people: unknown, molt: { company?: unknown; countries?: 
   const teams = molt?.countries && typeof molt.countries === "object" ? molt.countries : {};
   for (const [d, c] of Object.entries(teams as Record<string, unknown>)) {
     const f = flat(c);
-    if (DEPT_KEYS.has(d) && size(f) > size(countries[d])) countries[d] = f;
+    if (STAFF_KEYS.includes(d) && size(f) > size(countries[d])) countries[d] = f;
   }
   return { countries, companyCountries: flat(molt?.company) };
 }

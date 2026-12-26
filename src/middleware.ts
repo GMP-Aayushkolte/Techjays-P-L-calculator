@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isPublicPath, isStaffEmail } from "@/lib/staff";
+import { SIGNED_OUT, isPublicPath, isStaffEmail } from "@/lib/staff";
+import { signInEnv } from "@/lib/supabase/env";
 
 // Keeps staff signed in (refreshes the session cookie) and turns everyone else away from internal pages.
 // Pages and API routes check again themselves (requirePageUser, requireUser).
@@ -8,14 +9,13 @@ export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (isPublicPath(pathname)) return NextResponse.next();
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  const env = signInEnv();
   let response = NextResponse.next({ request });
   let email: unknown;
 
   // Without the settings nobody can be signed in, so everything internal stays closed.
-  if (url && key) {
-    const supabase = createServerClient(url, key, {
+  if (env) {
+    const supabase = createServerClient(env.url, env.key, {
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (list, headers) => {
@@ -31,10 +31,8 @@ export async function middleware(request: NextRequest) {
   }
   if (typeof email === "string" && isStaffEmail(email)) return response;
 
-  if (pathname.startsWith("/api/")) {
-    const message = "You're signed out. Reload the page and sign in again.";
-    return NextResponse.json({ status: "error", error: message, message }, { status: 401 });
-  }
+  if (pathname.startsWith("/api/"))
+    return NextResponse.json({ status: "error", error: SIGNED_OUT, message: SIGNED_OUT }, { status: 401 });
   const login = new URL("/login", request.url);
   if (pathname !== "/") login.searchParams.set("next", pathname + search);
   return NextResponse.redirect(login);

@@ -2,47 +2,34 @@
   Techjays ValueSight calculator: pure functions, no I/O.
   Runs in the browser on every keystroke and on the server when a result is saved.
 
-  Follows the reference "how the value is calculated" sheet:
    • hours saved   = staff × work hours a year × time on the task × AI time cut × safety cut
    • people        = hours saved ÷ work hours a year
    • saved a year  = people × cost per employee (cost per hour × work hours a year)
-   • new revenue   = sales people × sales per person × share won by bidding × win-rate lift × safety cut
-   • profit        = new revenue × profit margin
-   • annual value  = cost savings + profit on new revenue
-   • year-1 value  = annual value × (12 − months to go live) ÷ 12
-   • 3-year value  = year-1 value + 2 × annual value
-  Discovery inputs from the call replace the matching assumptions.
+   • year-1 value  = saved a year × (12 − months to go live) ÷ 12
+   • 3-year value  = year-1 value + 2 × saved a year
+  Estimates and minutes from the call replace the assumptions for estimating (B1).
 
-  Credibility caps, so a CXO never sees a number they would dismiss:
-   • one department can free at most cap_dept_share of its people (30%), across all its areas
-   • profit on new revenue counts at most cap_upside_ratio × cost savings (1×): the case rests on savings
+  Credibility cap, so a CXO never sees a number they would dismiss: one department can free at most
+  cap_dept_share of its people (30%), across all its areas.
 */
-import { DEPARTMENTS, type DeptKey, type PitchKey, type Scenario } from "./fields";
+import { DEPARTMENTS, STAFF_KEYS, type DeptKey } from "./fields";
+import { fmt } from "./utils";
 
 // ---------- Settings ---------------------------------------------------------
 
-/**
- * Values used when a key is missing from calculator_settings.
- * The first 13 match supabase-full-setup.sql. The share_* and scenario_* keys
- * are added by supabase/extra-settings.sql so admins can edit them; until then
- * these defaults apply and are shown as assumptions.
- */
+/** Values used when a key is missing from the calculator_settings table. */
 export const DEFAULT_SETTINGS = {
   // Public facts (US Bureau of Labor Statistics; 40 hours × 52 weeks).
   cost_per_hour: 46.89,
   work_hours_year: 2080,
   // Techjays facts: time cut by AI per task type.
   cut_estimating: 0.7,
-  cut_win_rate: 0.27,
   cut_reporting: 0.8,
   cut_documents: 8 / 11, // (11 − 3) ÷ 11 = 72.7%
   // Assumptions, to replace with facts.
   cut_default: 0.4,
   safety_cut: 0.6,
   months_to_live: 3,
-  bookings_per_rep: 1_200_000,
-  bid_share: 0.5,
-  gross_margin: 0.3,
   // Share of a department's time spent on each task (time on task).
   share_estimating: 0.6,
   share_proposals: 0.25,
@@ -58,16 +45,8 @@ export const DEFAULT_SETTINGS = {
   share_marketing_content: 0.3,
   share_contract_review: 0.3,
   share_exec_reporting: 0.1,
-  // Multiplier on every AI time cut for the low and high scenarios (base = 1).
-  scenario_low: 0.75,
-  scenario_high: 1.15,
-  // Credibility caps (see the header).
+  // Credibility cap (see the header).
   cap_dept_share: 0.3,
-  cap_upside_ratio: 1,
-  // No longer used by the maths; kept so older saved settings still load.
-  productive_hours: 1800,
-  cost_per_hire: 5475,
-  discount_rate: 0.1,
 } as const;
 
 /** Where each setting comes from, for colouring: public fact, Techjays fact or assumption. */
@@ -75,15 +54,11 @@ export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumptio
   cost_per_hour: "public",
   work_hours_year: "public",
   cut_estimating: "techjays",
-  cut_win_rate: "techjays",
   cut_reporting: "techjays",
   cut_documents: "techjays",
   cut_default: "assumption",
   safety_cut: "assumption",
   months_to_live: "techjays",
-  bookings_per_rep: "assumption",
-  bid_share: "assumption",
-  gross_margin: "assumption",
   share_estimating: "assumption",
   share_proposals: "assumption",
   share_coordination: "assumption",
@@ -98,18 +73,16 @@ export const SETTING_KIND: Record<SettingKey, "public" | "techjays" | "assumptio
   share_marketing_content: "assumption",
   share_contract_review: "assumption",
   share_exec_reporting: "assumption",
-  scenario_low: "assumption",
-  scenario_high: "assumption",
   cap_dept_share: "assumption",
-  cap_upside_ratio: "assumption",
-  productive_hours: "assumption",
-  cost_per_hire: "assumption",
-  discount_rate: "assumption",
 };
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;
-export type Settings = Record<SettingKey, number>;
+/** Every setting, plus cost-per-hour rates by team (deptRateKey) and from where the employees work (peopleKey). */
+export type Settings = Record<SettingKey, number> & {
+  [rate: `rate:${string}` | `people:${string}`]: number | undefined;
+};
 
+/** The defaults with the values from the calculator_settings table on top. Keys the app doesn't know are ignored. */
 export function resolveSettings(rows: { key: string; value: number | string }[]): Settings {
   const s: Settings = { ...DEFAULT_SETTINGS };
   for (const r of rows) {
@@ -118,120 +91,57 @@ export function resolveSettings(rows: { key: string; value: number | string }[])
   return s;
 }
 
-// ---------- Use cases (B1–B15) ---------------------------------------------
+// ---------- Areas of work ----------------------------------------------------
 
-type CutKey = "cut_estimating" | "cut_reporting" | "cut_documents" | "cut_default";
+type CutKey = Extract<SettingKey, `cut_${string}`>;
 type ShareKey = Extract<SettingKey, `share_${string}`>;
 
-interface UseCase {
+export interface Area {
   id: string;
   name: string;
   dept: DeptKey;
-  pitches: PitchKey[];
-  /** Hours-saving rows: the cut and time-on-task share that apply. */
-  cut?: CutKey;
-  share?: ShareKey;
-  /** Revenue-upside row (win rate), counted separately from hard savings. */
-  upside?: true;
+  /** The settings that hold the area's AI time cut and its share of the team's time. */
+  cut: CutKey;
+  share: ShareKey;
 }
 
-export const USE_CASES: UseCase[] = [
-  {
-    id: "B1",
-    name: "Estimate turnaround",
-    dept: "dept_estimating",
-    cut: "cut_estimating",
-    share: "share_estimating",
-    pitches: ["C1", "C3"],
-  },
-  { id: "B2", name: "Win-rate lift", dept: "dept_sales", upside: true, pitches: ["C1"] },
-  {
-    id: "B3",
-    name: "Proposals and documents",
-    dept: "dept_admin",
-    cut: "cut_documents",
-    share: "share_proposals",
-    pitches: ["C1", "C3"],
-  },
-  {
-    id: "B4",
-    name: "Project coordination",
-    dept: "dept_admin",
-    cut: "cut_default",
-    share: "share_coordination",
-    pitches: ["C2", "C4"],
-  },
-  {
-    id: "B5",
-    name: "Invoicing and AP / AR",
-    dept: "dept_finance",
-    cut: "cut_default",
-    share: "share_invoicing",
-    pitches: ["C2"],
-  },
-  {
-    id: "B6",
-    name: "Management reporting",
-    dept: "dept_finance",
-    cut: "cut_reporting",
-    share: "share_reporting",
-    pitches: ["C2", "C4"],
-  },
+/** The areas every calculator counts. B2 (win-rate lift) was retired: a case is only ever cost saved by AI. */
+export const AREAS: Area[] = [
+  { id: "B1", name: "Estimate turnaround", dept: "dept_estimating", cut: "cut_estimating", share: "share_estimating" },
+  { id: "B3", name: "Proposals and documents", dept: "dept_admin", cut: "cut_documents", share: "share_proposals" },
+  { id: "B4", name: "Project coordination", dept: "dept_admin", cut: "cut_default", share: "share_coordination" },
+  { id: "B5", name: "Invoicing and AP / AR", dept: "dept_finance", cut: "cut_default", share: "share_invoicing" },
+  { id: "B6", name: "Management reporting", dept: "dept_finance", cut: "cut_reporting", share: "share_reporting" },
   {
     id: "B7",
     name: "Customer service inbox",
     dept: "dept_customer_service",
     cut: "cut_default",
     share: "share_service_inbox",
-    pitches: ["C2", "C3"],
   },
-  {
-    id: "B8",
-    name: "HR onboarding and admin",
-    dept: "dept_hr",
-    cut: "cut_default",
-    share: "share_hr_admin",
-    pitches: ["C2", "C3"],
-  },
+  { id: "B8", name: "HR onboarding and admin", dept: "dept_hr", cut: "cut_default", share: "share_hr_admin" },
   {
     id: "B9",
     name: "Field dispatch and scheduling",
     dept: "dept_operations",
     cut: "cut_default",
     share: "share_dispatch",
-    pitches: ["C3", "C4"],
   },
-  {
-    id: "B10",
-    name: "Multi-site roll-up",
-    dept: "dept_operations",
-    cut: "cut_reporting",
-    share: "share_site_rollup",
-    pitches: ["C4"],
-  },
+  { id: "B10", name: "Multi-site roll-up", dept: "dept_operations", cut: "cut_reporting", share: "share_site_rollup" },
   {
     id: "B11",
     name: "Engineering documents and specs",
     dept: "dept_engineering",
     cut: "cut_default",
     share: "share_engineering_docs",
-    pitches: ["C3"],
   },
-  {
-    id: "B12",
-    name: "IT helpdesk tickets",
-    dept: "dept_it",
-    cut: "cut_default",
-    share: "share_it_helpdesk",
-    pitches: ["C2"],
-  },
+  { id: "B12", name: "IT helpdesk tickets", dept: "dept_it", cut: "cut_default", share: "share_it_helpdesk" },
   {
     id: "B13",
     name: "Marketing content",
     dept: "dept_marketing",
     cut: "cut_documents",
     share: "share_marketing_content",
-    pitches: ["C1"],
   },
   {
     id: "B14",
@@ -239,7 +149,6 @@ export const USE_CASES: UseCase[] = [
     dept: "dept_legal",
     cut: "cut_default",
     share: "share_contract_review",
-    pitches: ["C2"],
   },
   {
     id: "B15",
@@ -247,31 +156,13 @@ export const USE_CASES: UseCase[] = [
     dept: "dept_management",
     cut: "cut_reporting",
     share: "share_exec_reporting",
-    pitches: ["C4"],
   },
 ];
 
-/** Every area: the calculator always counts all of them. */
-/**
- * The areas every calculator counts: the hours-saving areas. The win-rate area (B2) stays defined but is
- * not counted, so the value of every case is cost saved by AI, the number the calculator shows.
- */
-export const COUNTED_AREAS = USE_CASES.filter((u) => !u.upside).map((u) => u.id);
-
-/** Hours a year a team spends on the task today, before AI: staff × time share, or the AE's estimates × minutes. */
-function hoursOnTask(row: OutputRow, hoursYear: number): number {
-  return row.basis === "discovery"
-    ? ((row.estimates ?? 0) * (row.minutes ?? 0)) / 60
-    : row.staff * row.share * hoursYear;
-}
-
-/** What that time costs the company today, before AI, at the row's team rate (0 for an area with no staff). */
-export function costToday(row: OutputRow, r: { hoursYear: number }): number {
-  return row.basis === "missing" ? 0 : hoursOnTask(row, r.hoursYear) * row.rate;
-}
+// ---------- Cost per hour ----------------------------------------------------
 
 /** Override key for one department's cost per hour, when its staff work somewhere else than the rest. */
-export function deptRateKey(dept: DeptKey): string {
+export function deptRateKey(dept: DeptKey): `rate:${DeptKey}` {
   return `rate:${dept}`;
 }
 
@@ -287,19 +178,16 @@ export type RateFrom = "default" | "people" | "set";
  * Rates worked out from where the employees work are kept apart from the AE's own, as "people:<key>", so the
  * AE's choice always wins and a rate can say where it came from.
  */
-export function peopleKey(key: string): string {
+export function peopleKey<K extends string>(key: K): `people:${K}` {
   return `people:${key}`;
 }
 
-const num = (s: Settings, key: string): number | undefined => {
-  const v = (s as Record<string, number | undefined>)[key];
-  return v != null && Number.isFinite(v) ? v : undefined;
-};
+const has = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
 /** The company's cost per hour: the AE's rate, else where the employees work, else the default. */
 function companyRate(settings: Settings): { rate: number; from: RateFrom } {
-  const people = num(settings, peopleKey("cost_per_hour"));
-  if (people != null && people >= 0) return { rate: people, from: "people" };
+  const people = settings[peopleKey("cost_per_hour")];
+  if (has(people) && people >= 0) return { rate: people, from: "people" };
   const set = Math.abs(settings.cost_per_hour - DEFAULT_SETTINGS.cost_per_hour) >= 0.005;
   return { rate: settings.cost_per_hour, from: set ? "set" : "default" };
 }
@@ -309,18 +197,12 @@ function companyRate(settings: Settings): { rate: number; from: RateFrom } {
  * team's employees work, else the company rate.
  */
 function deptRate(settings: Settings, dept: DeptKey): { rate: number; from: RateFrom } {
-  const own = num(settings, deptRateKey(dept));
   const company = companyRate(settings);
-  if (own != null && own < 0) return company;
-  if (own != null) return { rate: own, from: "set" };
-  const people = num(settings, peopleKey(deptRateKey(dept)));
-  if (people != null && people >= 0) return { rate: people, from: "people" };
+  const own = settings[deptRateKey(dept)];
+  if (has(own)) return own < 0 ? company : { rate: own, from: "set" };
+  const people = settings[peopleKey(deptRateKey(dept))];
+  if (has(people) && people >= 0) return { rate: people, from: "people" };
   return company;
-}
-
-/** Which output rows each department feeds ("used in" column). */
-export function outputsForDept(dept: DeptKey): string[] {
-  return USE_CASES.filter((u) => u.dept === dept).map((u) => u.id);
 }
 
 // ---------- Inputs and outputs -------------------------------------------
@@ -329,9 +211,6 @@ export function outputsForDept(dept: DeptKey): string[] {
 export type Inputs = Record<string, number | null | undefined>;
 
 // ---------- Staff alignment ----------------------------------------------------
-
-/** Every staff count the lookup fills: the calculator's departments plus "Other". */
-const STAFF_KEYS: string[] = [...DEPARTMENTS.map((d) => d.key), "dept_other"];
 
 export interface StaffAlignment {
   /** Staff the calculator uses, per department key (null = no count). */
@@ -389,292 +268,173 @@ export function alignStaff(inputs: Inputs, origins?: Record<string, string | nul
   return { ...result, values: aligned, scaled: true };
 }
 
+// ---------- Calculation ------------------------------------------------------
+
 interface CalcParams {
   inputs: Inputs;
   /** Where each input came from ("manual" = typed by the AE), so staff alignment keeps the AE's numbers. */
   origins?: Record<string, string | null | undefined>;
   settings: Settings;
-  /** Use-case ids (B1–B15) the project covers. When missing, the old pitch's rows are used. */
-  areas?: string[] | null;
-  pitch?: PitchKey;
-  scenario: Scenario;
 }
 
-/** The use-case ids a project counts: its chosen areas, else its pitch's rows, else all. */
-export function selectedAreas(areas: string[] | null | undefined, pitch?: PitchKey): string[] {
-  if (areas) return areas.filter((a) => USE_CASES.some((u) => u.id === a));
-  if (pitch) return USE_CASES.filter((u) => u.pitches.includes(pitch)).map((u) => u.id);
-  return USE_CASES.map((u) => u.id);
-}
-
-export interface OutputRow {
-  id: string;
-  name: string;
-  dept: DeptKey;
-  kind: "hours" | "revenue";
-  inPitch: boolean;
+export interface OutputRow extends Area {
   /** "discovery" when the AE's call numbers replaced assumptions; "missing" when there is nothing to count. */
   basis: "discovery" | "assumption" | "missing";
   staff: number;
-  /** Employer cost per hour for this row's team (the company rate, or the team's own region). */
-  rate: number;
-  /** Where that rate came from. */
-  rateFrom: RateFrom;
   /** True when the department has a count, even 0; false when no count exists yet. */
   staffKnown: boolean;
-  /** AI time cut after the scenario multiplier (hours rows) or win-rate lift (revenue row). */
-  ai: number;
-  safety: number;
-  // Hours rows.
-  share: number;
+  /** Employer cost per hour for this row's team, and where it came from. */
+  rate: number;
+  rateFrom: RateFrom;
+  /** Time cut by AI, and the share of the team's time spent on the task. */
+  timeCut: number;
+  timeShare: number;
+  /** From the call, used instead of staff × share. */
+  estimates: number | null;
+  minutes: number | null;
+  /** Before the cap. */
   hoursSaved: number;
   people: number;
   savedPerYear: number;
-  // Revenue row.
-  perPerson: number;
-  bidShare: number;
-  newRevenue: number;
-  margin: number;
-  profitPerYear: number;
-  /** Value this row adds to the totals after the caps (saved a year, or profit a year). */
+  /** Saved a year after the cap: what this row adds to the total. */
   counted: number;
-  /** Multiplier a cap applied to this row (1 = not capped). */
+  /** Multiplier the cap applied to this row (1 = not capped). */
   capFactor: number;
-  // Discovery values used instead of assumptions.
-  estimates: number | null;
-  minutes: number | null;
-  jobValue: number | null;
-  winNow: number | null;
-  winTarget: number | null;
 }
 
-export interface CalcResult {
-  version: 2;
-  rows: OutputRow[];
-  hoursYear: number;
-  /** The company's cost per hour; a team with its own region uses rateForDept instead. */
-  costPerHour: number;
-  costPerEmployee: number;
-  /** True when at least one counted team uses a rate other than costPerHour. */
-  mixedRates: boolean;
-  /** Where the company rate came from: the default (BLS), where the employees work, or set by the AE. */
-  rateFrom: RateFrom;
-  safety: number;
-  /** Multiplier the scenario put on every AI %, so an edited % can be stored unscaled. */
-  scenarioFactor: number;
-  costSavings: number;
-  newRevenue: number;
-  profitNewRevenue: number;
-  annualValue: number;
-  monthsToLive: number;
-  year1Value: number;
-  /** Year-1 value + two full years. */
-  threeYearValue: number;
-  /** Settings the ticked areas used, so the UI can tag the assumptions. */
-  usedSettings: SettingKey[];
-  /** Caps that lowered a value, in plain words. */
-  caps: CapNote[];
-  /** Warnings for the AE: the result would not survive a CFO's first question. */
-  flags: string[];
-  /** Staff per department as used, aligned to total employees (see alignStaff). */
-  staff: StaffAlignment;
-}
-
-export interface CapNote {
-  key: "cap_dept_share" | "cap_upside_ratio";
-  areas: string[];
+interface CapNote {
+  /** What the cap did, in plain words. */
   text: string;
   before: number;
   after: number;
 }
 
-const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const has = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
+export interface CalcResult {
+  /** Stored with every saved result, so later versions can tell them apart (see saved-case.ts). */
+  version: 2;
+  rows: OutputRow[];
+  hoursYear: number;
+  /** The company's cost per hour, and where it came from; a team can have its own (OutputRow.rate). */
+  costPerHour: number;
+  rateFrom: RateFrom;
+  costPerEmployee: number;
+  /** True when at least one team uses a rate other than costPerHour. */
+  mixedRates: boolean;
+  safety: number;
+  /** Saved a year, over every area, after the cap. */
+  costSavings: number;
+  monthsToLive: number;
+  year1Value: number;
+  /** Year-1 value + two full years. */
+  threeYearValue: number;
+  /** For the AE only: where the cap lowered a value, and what a CFO would question. */
+  caps: CapNote[];
+  flags: string[];
+  /** Staff per department as used, aligned to total employees (see alignStaff). */
+  staff: StaffAlignment;
+}
 
-export function calculate(p: CalcParams): CalcResult {
-  const { settings: s } = p;
-  // Staff counts aligned to total employees: every row, cap and total below uses these.
-  const staffAlign = alignStaff(p.inputs, p.origins);
-  const inputs: Inputs = { ...p.inputs, ...staffAlign.values };
-  const selected = new Set(selectedAreas(p.areas, p.pitch));
-  const scen = p.scenario === "low" ? s.scenario_low : p.scenario === "high" ? s.scenario_high : 1;
-  const used = new Set<SettingKey>(["cost_per_hour", "work_hours_year", "safety_cut", "months_to_live"]);
-  if (p.scenario !== "base") used.add(p.scenario === "low" ? "scenario_low" : "scenario_high");
-
+export function calculate({ inputs: given, origins, settings: s }: CalcParams): CalcResult {
+  // Every row, cap and total below uses the aligned staff counts.
+  const staff = alignStaff(given, origins);
+  const inputs: Inputs = { ...given, ...staff.values };
   const hoursYear = s.work_hours_year;
-  const company = companyRate(s);
-  const costPerEmployee = company.rate * hoursYear;
   const safety = s.safety_cut;
+  const company = companyRate(s);
 
-  const estimates = has(inputs.estimates_per_year) ? inputs.estimates_per_year : null;
-  const minutes = has(inputs.minutes_per_estimate) ? inputs.minutes_per_estimate : null;
-  const jobValue = has(inputs.avg_job_value) ? inputs.avg_job_value : null;
-  const winNow = has(inputs.win_rate_pct) ? inputs.win_rate_pct : null;
-  const winTarget = has(inputs.target_win_rate_pct) ? inputs.target_win_rate_pct : null;
-
-  const rows: OutputRow[] = USE_CASES.map((u) => {
-    const staff = n(inputs[u.dept]);
-    const on = selected.has(u.id);
-    const note = (...keys: SettingKey[]) => on && keys.forEach((k) => used.add(k));
+  const rows = AREAS.map((area): OutputRow => {
+    const count = inputs[area.dept];
+    const { rate, from } = deptRate(s, area.dept);
     const row: OutputRow = {
-      id: u.id,
-      name: u.name,
-      dept: u.dept,
-      kind: u.upside ? "revenue" : "hours",
-      inPitch: on,
-      basis: "assumption",
-      staff,
-      ...(({ rate, from }) => ({ rate, rateFrom: from }))(deptRate(s, u.dept)),
-      staffKnown: has(inputs[u.dept]),
-      ai: 0,
-      safety,
-      share: 0,
+      ...area,
+      basis: "missing",
+      staff: has(count) ? count : 0,
+      staffKnown: has(count),
+      rate,
+      rateFrom: from,
+      timeCut: Math.min(1, s[area.cut]),
+      timeShare: 0,
+      estimates: null,
+      minutes: null,
       hoursSaved: 0,
       people: 0,
       savedPerYear: 0,
-      perPerson: 0,
-      bidShare: 0,
-      newRevenue: 0,
-      margin: s.gross_margin,
-      profitPerYear: 0,
       counted: 0,
       capFactor: 1,
-      estimates: null,
-      minutes: null,
-      jobValue: null,
-      winNow: null,
-      winTarget: null,
     };
+    const { estimates_per_year: estimates, minutes_per_estimate: minutes } = inputs;
+    if (area.id === "B1" && has(estimates) && has(minutes))
+      Object.assign(row, { basis: "discovery", estimates, minutes });
+    else if (row.staff > 0) Object.assign(row, { basis: "assumption", timeShare: s[area.share] });
 
-    if (u.upside) {
-      row.ai = Math.min(1, s.cut_win_rate * scen);
-      if (estimates != null && jobValue != null && winNow != null) {
-        // From the call: bids a year × job value × points of win rate gained.
-        const now = winNow / 100;
-        const target = winTarget != null ? winTarget / 100 : Math.min(1, now * (1 + row.ai * safety));
-        if (winTarget == null) note("cut_win_rate");
-        Object.assign(row, { basis: "discovery", estimates, jobValue, winNow, winTarget });
-        row.newRevenue = estimates * jobValue * Math.max(0, target - now);
-      } else if (staff > 0) {
-        row.perPerson = s.bookings_per_rep;
-        row.bidShare = s.bid_share;
-        row.newRevenue = staff * s.bookings_per_rep * s.bid_share * row.ai * safety;
-        note("bookings_per_rep", "bid_share", "cut_win_rate");
-      } else row.basis = "missing";
-      if (row.basis !== "missing") note("gross_margin");
-      row.profitPerYear = row.newRevenue * s.gross_margin;
-    } else {
-      row.ai = Math.min(1, s[u.cut!] * scen);
-      note(u.cut!);
-      if (u.id === "B1" && estimates != null && minutes != null) {
-        // From the call: real hours spent estimating replace staff × hours × share.
-        Object.assign(row, { basis: "discovery", estimates, minutes });
-        row.hoursSaved = ((estimates * minutes) / 60) * row.ai * safety;
-      } else if (staff > 0) {
-        row.share = s[u.share!];
-        row.hoursSaved = staff * hoursYear * row.share * row.ai * safety;
-        note(u.share!);
-      } else row.basis = "missing";
-      row.people = hoursYear > 0 ? row.hoursSaved / hoursYear : 0;
-      row.savedPerYear = row.people * (row.rate * hoursYear);
-    }
+    row.hoursSaved = hoursOnTask(row, hoursYear) * row.timeCut * safety;
+    row.people = hoursYear > 0 ? row.hoursSaved / hoursYear : 0;
+    row.savedPerYear = row.people * (rate * hoursYear);
+    row.counted = row.savedPerYear;
     return row;
   });
 
-  const on = rows.filter((r) => r.inPitch);
-  const caps: CapNote[] = [];
-  const flags: string[] = [];
-  for (const r of on) r.counted = r.kind === "hours" ? r.savedPerYear : r.profitPerYear;
-
-  // Cap 1: one department frees at most cap_dept_share of its people.
-  const depts = Array.from(new Set(on.filter((r) => r.kind === "hours").map((r) => r.dept)));
-  for (const d of depts) {
-    const staff = n(inputs[d]);
-    const mine = on.filter((r) => r.kind === "hours" && r.dept === d && r.basis !== "missing");
-    const people = mine.reduce((a, r) => a + r.people, 0);
-    const max = staff * s.cap_dept_share;
-    if (staff > 0 && people > max && people > 0) {
-      const f = max / people;
-      const before = mine.reduce((a, r) => a + r.counted, 0);
-      mine.forEach((r) => {
-        r.capFactor *= f;
-        r.counted *= f;
-      });
-      used.add("cap_dept_share");
-      caps.push({
-        key: "cap_dept_share",
-        areas: mine.map((r) => r.id),
-        text: `${mine.map((r) => r.id).join(" + ")} would free ${people.toFixed(1)} of ${fmt0(staff)} people; counted at most ${Math.round(s.cap_dept_share * 100)}% (${max.toFixed(1)} people).`,
-        before,
-        after: before * f,
-      });
-    }
-  }
-  const costSavings = on.reduce((a, r) => a + (r.kind === "hours" ? r.counted : 0), 0);
-
-  // Cap 2: profit on new revenue counts at most cap_upside_ratio × cost savings.
-  const rev = on.filter((r) => r.kind === "revenue" && r.basis !== "missing");
-  const rawProfit = rev.reduce((a, r) => a + r.profitPerYear, 0);
-  const maxProfit = costSavings * s.cap_upside_ratio;
-  if (rawProfit > 0 && costSavings > 0 && rawProfit > maxProfit) {
-    const f = maxProfit / rawProfit;
-    rev.forEach((r) => {
-      r.capFactor *= f;
-      r.counted *= f;
-    });
-    used.add("cap_upside_ratio");
-    caps.push({
-      key: "cap_upside_ratio",
-      areas: rev.map((r) => r.id),
-      text: `Profit on new revenue (${usdShort(rawProfit)}) is counted at most ${s.cap_upside_ratio}× the cost savings (${usdShort(maxProfit)}), so the case rests on savings.`,
-      before: rawProfit,
-      after: maxProfit,
-    });
-  } else if (rawProfit > 0 && costSavings === 0) {
-    flags.push(
-      "All the value comes from new revenue. Add staff for the hours-saving areas so the case also shows cost savings.",
-    );
-  }
-  const newRevenue = on.reduce((a, r) => a + r.newRevenue * (r.kind === "revenue" ? r.capFactor : 0), 0);
-  const profitNewRevenue = rev.reduce((a, r) => a + r.counted, 0);
-  const annualValue = costSavings + profitNewRevenue;
+  const caps = DEPARTMENTS.flatMap(
+    ({ key }) =>
+      capTeam(
+        rows.filter((r) => r.dept === key),
+        s.cap_dept_share,
+      ) ?? [],
+  );
+  const costSavings = rows.reduce((a, r) => a + r.counted, 0);
   const monthsToLive = Math.min(12, Math.max(0, s.months_to_live));
-  const year1Value = (annualValue * (12 - monthsToLive)) / 12;
-  const threeYearValue = year1Value + 2 * annualValue;
-  if (staffAlign.manualOver) {
-    flags.push(
-      `The staff counts entered by hand add up to more than the ${fmt0(staffAlign.total!)} total employees. Check the department numbers or the total.`,
-    );
-  }
+  const year1Value = (costSavings * (12 - monthsToLive)) / 12;
   return {
     version: 2,
     rows,
     hoursYear,
     costPerHour: company.rate,
-    costPerEmployee,
-    mixedRates: on.some((r) => r.kind === "hours" && Math.abs(r.rate - company.rate) >= 0.005),
     rateFrom: company.from,
+    costPerEmployee: company.rate * hoursYear,
+    mixedRates: rows.some((r) => Math.abs(r.rate - company.rate) >= 0.005),
     safety,
-    scenarioFactor: scen,
     costSavings,
-    newRevenue,
-    profitNewRevenue,
-    annualValue,
     monthsToLive,
     year1Value,
-    threeYearValue,
-    usedSettings: Array.from(used),
+    threeYearValue: year1Value + 2 * costSavings,
     caps,
-    flags,
-    staff: staffAlign,
+    flags: staff.manualOver
+      ? [
+          `The staff counts entered by hand add up to more than the ${fmt.int(staff.total)} total employees. Check the department numbers or the total.`,
+        ]
+      : [],
+    staff,
   };
 }
 
-const fmt0 = (v: number) => Math.round(v).toLocaleString("en-US");
-function usdShort(v: number) {
-  const a = Math.abs(v);
-  if (a >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
-  if (a >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
-  if (a >= 1e3) return `$${Math.round(v / 1e3)}k`;
-  return `$${Math.round(v)}`;
+/** Lowers a team's rows in place when together they would free more than `share` of its people. Null when they don't. */
+function capTeam(rows: OutputRow[], share: number): CapNote | null {
+  const live = rows.filter((r) => r.basis !== "missing");
+  const staff = live[0]?.staff ?? 0;
+  const people = live.reduce((a, r) => a + r.people, 0);
+  const max = staff * share;
+  if (staff <= 0 || people <= max) return null;
+
+  const before = live.reduce((a, r) => a + r.counted, 0);
+  for (const r of live) {
+    r.capFactor = max / people;
+    r.counted *= r.capFactor;
+  }
+  return {
+    text: `${live.map((r) => r.id).join(" + ")} would free ${people.toFixed(1)} of ${fmt.int(staff)} people; counted at most ${Math.round(share * 100)}% (${max.toFixed(1)} people).`,
+    before,
+    after: before * (max / people),
+  };
+}
+
+/** Hours a year a team spends on the task today, before AI: the call's estimates × minutes, or staff × time share. */
+function hoursOnTask(row: OutputRow, hoursYear: number): number {
+  return row.basis === "discovery"
+    ? ((row.estimates ?? 0) * (row.minutes ?? 0)) / 60
+    : row.staff * row.timeShare * hoursYear;
+}
+
+/** What that time costs the company today, before AI, at the row's team rate (0 for an area with no staff). */
+export function costToday(row: OutputRow, { hoursYear }: Pick<CalcResult, "hoursYear">): number {
+  return hoursOnTask(row, hoursYear) * row.rate;
 }

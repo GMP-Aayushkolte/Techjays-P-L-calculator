@@ -25,6 +25,12 @@ const initials = (name: string) =>
     .map((w) => w.charAt(0).toUpperCase())
     .join("");
 
+async function fetchPeople(sessionId: string, search: Record<string, string>): Promise<PeoplePage> {
+  const res = await fetch(`/api/sessions/${sessionId}/people?${new URLSearchParams(search)}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
+}
+
 /** The LinkedIn mark, drawn: the icon set has no brand icons. */
 function InMark({ muted }: { muted?: boolean }) {
   return (
@@ -57,6 +63,7 @@ export function PeoplePanel({
   company: string;
   dept: string;
   onDept: (dept: string) => void;
+  /** Local preview: made-up people. */
   preview?: boolean;
   /** Changes when a new staff count lands: the list reloads. */
   refreshKey?: string;
@@ -83,16 +90,8 @@ export function PeoplePanel({
     setFailed(false);
     try {
       const data = preview
-        ? samplePage(query, dept, offset)
-        : await fetch(
-            `/api/sessions/${sessionId}/people?${new URLSearchParams({ q: query, dept, offset: String(offset), limit: String(PAGE) })}`,
-            {
-              cache: "no-store",
-            },
-          ).then((r) => {
-            if (!r.ok) throw new Error(String(r.status));
-            return r.json() as Promise<PeoplePage>;
-          });
+        ? (await import("@/lib/samples/sample-people")).samplePeople(query, dept, offset, PAGE)
+        : await fetchPeople(sessionId, { q: query, dept, offset: String(offset), limit: String(PAGE) });
       if (n !== req.current) return;
       setPage(data);
       setItems((prev) => (offset === 0 ? data.people : [...prev, ...data.people]));
@@ -278,60 +277,4 @@ export function PeoplePanel({
       </div>
     </div>
   );
-}
-
-// ---------- Local preview (development only): made-up people --------------------------
-
-function samplePage(q: string, dept: string, offset: number): PeoplePage {
-  const first = ["Jane", "Omar", "Priya", "Lucas", "Mei", "Tom", "Ana", "Sam", "Nia", "Raj", "Elena", "Kofi"];
-  const last = ["Smith", "Garcia", "Patel", "Brown", "Chen", "Okafor", "Silva", "Nguyen", "Kim", "Rossi"];
-  const roles: [string, string][] = [
-    ["sales manager", "dept_sales"],
-    ["estimator", "dept_estimating"],
-    ["project coordinator", "dept_admin"],
-    ["accountant", "dept_finance"],
-    ["customer service representative", "dept_customer_service"],
-    ["hr generalist", "dept_hr"],
-    ["operations manager", "dept_operations"],
-    ["mechanical engineer", "dept_engineering"],
-    ["it support specialist", "dept_it"],
-    ["marketing manager", "dept_marketing"],
-    ["legal counsel", "dept_legal"],
-    ["vice president of operations", "dept_management"],
-    ["", "dept_other"],
-  ];
-  const all: Person[] = Array.from({ length: 180 }, (_, i) => {
-    const [title, d] = roles[i % roles.length];
-    const f = first[i % first.length];
-    const l = last[(i * 7) % last.length];
-    const full = i % 3 !== 0;
-    return {
-      name: full ? `${f} ${l}` : `${f} ${l.charAt(0)}.`,
-      title,
-      dept: d,
-      url: i % 2 === 0 ? `https://www.linkedin.com/in/${f.toLowerCase()}-${l.toLowerCase()}-${i}` : null,
-      src: ["a", "am", "m", "mc"][i % 4],
-      country: [null, "United States", "India", "United States", "Philippines", null, "Canada"][i % 7],
-    };
-  });
-  const byDept: Record<string, number> = {};
-  for (const p of all) byDept[p.dept] = (byDept[p.dept] ?? 0) + 1;
-  const hits = all.filter(
-    (p) =>
-      (!dept || p.dept === dept) &&
-      (!q ||
-        p.name.toLowerCase().includes(q.toLowerCase()) ||
-        p.title.includes(q.toLowerCase()) ||
-        !!p.country?.toLowerCase().includes(q.toLowerCase())),
-  );
-  return {
-    total: all.length,
-    matched: hits.length,
-    withLinkedIn: all.filter((p) => p.url).length,
-    byDept,
-    countries: {},
-    companyCountries: {},
-    people: hits.slice(offset, offset + PAGE),
-    fetchedAt: null,
-  };
 }

@@ -1,12 +1,12 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { failedPart } from "@/lib/fixed-code";
+import { failedPart } from "@/lib/failed-part";
+import { isToken, newToken } from "@/lib/link-token";
 import { cleanEdits, type ProspectEdits } from "@/lib/prospect-case";
 import { openSavedCase, type SavedRow } from "@/lib/saved-case";
-import { cleanEmail, cleanName, shareEmail } from "@/lib/share-text";
-import type { DemoEmailData } from "@/components/ui/demo-email";
-import { emailIsDemo, sendEmail } from "./email";
+import { cleanEmail, cleanName, shareEmail, type DemoEmail } from "@/lib/share-text";
+import { one, type Joined } from "@/lib/supabase/rows";
+import { sendOrDemo } from "./email";
 
 // Anyone with a link can send, so sending is capped: per prospect link, and for everyone together (which also
 // leaves room for sign-in codes in the email service's daily quota).
@@ -15,18 +15,16 @@ const PER_LINK = { email: 10, link: 30 };
 const EMAILS_PER_DAY = 60;
 const SAME_PERSON_MS = 10 * 60_000;
 
-const isToken = (v: string) => /^[\w-]{40,64}$/.test(v);
-const one = <T>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] : v) ?? null;
-
 const LINK =
   "id, active, edits, author:app_users(email), result:calculator_results(inputs, settings, outputs, computed_at)";
 type LinkRow = {
   id: string;
   active: boolean;
   edits: unknown;
-  author: { email: string } | { email: string }[] | null;
-  result: SavedRow | SavedRow[] | null;
+  author: Joined<{ email: string }>;
+  result: Joined<SavedRow>;
 };
+type ShareSource = { id: string; sender: string; edits: unknown };
 
 interface Source {
   linkId: string;
@@ -44,10 +42,11 @@ async function findSource(db: SupabaseClient, token: string): Promise<Source | n
   const direct = await db.from("prospect_links").select(LINK).eq("token", token).maybeSingle();
   if (direct.error) throw new Error(`Could not open the link: ${direct.error.message}`);
   if (direct.data) return toSource(direct.data as unknown as LinkRow, null);
-  return openShareSource(db, token);
+  return openShare(db, token);
 }
 
-async function openShareSource(db: SupabaseClient, token: string): Promise<Source | null> {
+/** What a shared summary shows, or null when it is unknown or switched off. */
+export async function openShare(db: SupabaseClient, token: string): Promise<Source | null> {
   if (!isToken(token)) return null;
   const { data, error } = await db
     .from("prospect_shares")
@@ -55,12 +54,12 @@ async function openShareSource(db: SupabaseClient, token: string): Promise<Sourc
     .eq("token", token)
     .maybeSingle();
   if (error) throw new Error(`Could not open the shared summary: ${error.message}`);
-  const share = data as unknown as { id: string; sender: string; edits: unknown; link: LinkRow | LinkRow[] } | null;
+  const share = data as unknown as (ShareSource & { link: Joined<LinkRow> }) | null;
   const link = one(share?.link);
   return share && link ? toSource(link, share) : null;
 }
 
-function toSource(link: LinkRow, share: { id: string; sender: string; edits: unknown } | null): Source | null {
+function toSource(link: LinkRow, share: ShareSource | null): Source | null {
   const saved = one(link.result);
   if (!link.active || !saved) return null;
   return {
@@ -73,10 +72,7 @@ function toSource(link: LinkRow, share: { id: string; sender: string; edits: unk
   };
 }
 
-/** What a shared summary shows, or null when it is unknown or switched off. */
-export const openShare = (db: SupabaseClient, token: string) => openShareSource(db, token);
-
-type Made = { url: string; demo?: DemoEmailData } | { error: string; status: number };
+type Made = { url: string; demo?: DemoEmail } | { error: string; status: number };
 
 /** Shares the CXO summary as it is now: by email, or as a new link of its own so its opens can be told apart. */
 export async function makeShare(
@@ -93,11 +89,9 @@ export async function makeShare(
 
   const source = await findSource(db, token);
   if (!source) return { error: "This link has been switched off.", status: 404 };
-  const saved = openSavedCase(source.saved);
-  if (!saved) return { error: "This link has been switched off.", status: 404 };
 
   // Saved first, then counted: several requests sent at once can't all slip under the limit.
-  const shareToken = randomBytes(32).toString("base64url");
+  const shareToken = newToken();
   const { data: row, error } = await db
     .from("prospect_shares")
     .insert({
@@ -121,23 +115,19 @@ export async function makeShare(
   }
 
   const url = `${site}/s/${shareToken}`;
-  if (kind === "email") {
-    try {
-      const mail = shareEmail({ sender, company: saved.company.name, url });
-      if (await emailIsDemo()) {
-        // Left as 'pending', so the Sharing page never says it was sent.
-        const { subject, text } = mail;
-        return { url, demo: { from: source.contact ?? "Techjays", to: to!, subject, text, url } };
-      }
-      await sendEmail({ ...mail, to: to!, replyTo: source.contact ?? undefined });
-    } catch (e) {
-      console.error("Sending the shared summary failed:", (e as Error).message);
-      await db.from("prospect_shares").update({ status: "failed" }).eq("id", row.id);
-      const why = failedPart(e).match(/error \d{3}/)?.[0] ?? "email isn't available";
-      return { error: `The email couldn't be sent (${why}). You can copy a link instead.`, status: 502 };
-    }
-    await db.from("prospect_shares").update({ status: "sent" }).eq("id", row.id);
+  if (kind === "link") return { url };
+  try {
+    const mail = shareEmail({ sender, company: openSavedCase(source.saved).company.name, url });
+    const demo = await sendOrDemo({ ...mail, to: to!, replyTo: source.contact ?? undefined }, url);
+    // Left as 'pending', so the Sharing page never says it was sent.
+    if (demo) return { url, demo };
+  } catch (e) {
+    console.error("Sending the shared summary failed:", (e as Error).message);
+    await db.from("prospect_shares").update({ status: "failed" }).eq("id", row.id);
+    const why = failedPart(e).match(/error \d{3}/)?.[0] ?? "email isn't available";
+    return { error: `The email couldn't be sent (${why}). You can copy a link instead.`, status: 502 };
   }
+  await db.from("prospect_shares").update({ status: "sent" }).eq("id", row.id);
   return { url };
 }
 

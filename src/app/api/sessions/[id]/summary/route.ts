@@ -1,9 +1,6 @@
-import { isUuid, json, requireUser } from "@/lib/http";
-
-type Ctx = { params: Promise<{ id: string }> };
+import { json, requireSession, type SessionContext } from "@/lib/http";
 
 export interface LookupSummary {
-  session_id: string;
   company: {
     name: string;
     domain: string | null;
@@ -11,7 +8,6 @@ export interface LookupSummary {
     industry: string | null;
     hq_city: string | null;
     hq_country: string | null;
-    last_enriched_at: string | null;
   };
   person: {
     full_name: string | null;
@@ -46,16 +42,14 @@ export interface LookupSummary {
 
 // What a lookup found, grouped by source, for the results shown under the search form.
 // Only explicit columns: raw provider payloads (which can include revenue) never leave the server.
-export async function GET(_req: Request, { params }: Ctx) {
-  const { id } = await params;
-  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
-  const auth = await requireUser();
+export async function GET(_req: Request, ctx: SessionContext) {
+  const auth = await requireSession(ctx);
   if (auth.error) return auth.error;
-  const db = auth.supabase;
+  const { supabase: db, id } = auth;
 
   const { data: session } = await db
     .from("calculator_sessions")
-    .select("id, company_id, lookup_id")
+    .select("company_id, lookup_id")
     .eq("id", id)
     .maybeSingle();
   if (!session) return json({ error: "Session not found." }, 404);
@@ -63,7 +57,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   const [company, facts, best, snaps, apolloSnap, lookup] = await Promise.all([
     db
       .from("companies")
-      .select("name, domain, linkedin_url, industry, hq_city, hq_country, last_enriched_at")
+      .select("name, domain, linkedin_url, industry, hq_city, hq_country")
       .eq("id", session.company_id)
       .single(),
     db
@@ -123,7 +117,6 @@ export async function GET(_req: Request, { params }: Ctx) {
   }));
 
   const body: LookupSummary = {
-    session_id: id,
     company: company.data as LookupSummary["company"],
     person,
     info,

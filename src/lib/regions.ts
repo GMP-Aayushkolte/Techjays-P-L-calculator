@@ -1,63 +1,44 @@
-import { DEFAULT_SETTINGS, deptRateKey, peopleKey, type CalcResult } from "./calculator";
-import { DEPARTMENTS, type DeptKey } from "./fields";
+import { DEFAULT_SETTINGS, deptRateKey, peopleKey, type CalcResult, type RateFrom, type Settings } from "./calculator";
+import { DEPARTMENTS } from "./fields";
 
-/**
- * Employer cost per hour (salary + benefits and employer taxes, USD) by region, for companies whose staff
- * are not US-based. The US rate is the BLS figure the calculator uses by default; the others are rounded
- * estimates from national statistics and are shown as estimates to confirm with the prospect.
- */
+/** Employer cost per hour (salary, benefits and employer taxes, in USD) for staff in one part of the world. */
 interface Region {
   key: string;
   label: string;
   rate: number;
-  source: string;
-  estimate: boolean;
 }
 
+/**
+ * The US rate is the public figure the calculator uses by default. The others are rounded estimates from the
+ * national statistics named beside them, and are shown as estimates to confirm with the prospect.
+ */
 export const REGIONS: Region[] = [
-  {
-    key: "us",
-    label: "United States",
-    rate: DEFAULT_SETTINGS.cost_per_hour,
-    source: "US Bureau of Labor Statistics, private-sector average with benefits",
-    estimate: false,
-  },
-  { key: "ca", label: "Canada", rate: 32, source: "Statistics Canada earnings + employer costs", estimate: true },
-  { key: "uk", label: "United Kingdom", rate: 32, source: "ONS earnings + employer NI and pension", estimate: true },
-  {
-    key: "weu",
-    label: "Western Europe",
-    rate: 47,
-    source: "Eurostat hourly labour cost, Germany, France, Netherlands, Belgium",
-    estimate: true,
-  },
-  {
-    key: "eeu",
-    label: "Eastern Europe",
-    rate: 16,
-    source: "Eurostat hourly labour cost, Poland and region",
-    estimate: true,
-  },
-  { key: "au", label: "Australia", rate: 40, source: "ABS earnings + superannuation and payroll tax", estimate: true },
-  {
-    key: "latam",
-    label: "Latin America",
-    rate: 7,
-    source: "Office-staff pay + benefits, Mexico, Brazil, Colombia",
-    estimate: true,
-  },
-  { key: "in", label: "India", rate: 6, source: "Office and IT staff pay + benefits", estimate: true },
-  { key: "ph", label: "Philippines", rate: 4, source: "Office and BPO staff pay + benefits", estimate: true },
-  { key: "ru", label: "Russia", rate: 8, source: "Rosstat office pay + employer social contributions", estimate: true },
-  {
-    key: "za",
-    label: "South Africa",
-    rate: 10,
-    source: "Stats SA formal-sector earnings + employer costs",
-    estimate: true,
-  },
-  { key: "my", label: "Malaysia", rate: 6, source: "DOSM salaries + EPF and SOCSO", estimate: true },
-  { key: "ke", label: "Kenya", rate: 3, source: "KNBS formal-sector earnings + employer costs", estimate: true },
+  // US Bureau of Labor Statistics, private-sector average with benefits
+  { key: "us", label: "United States", rate: DEFAULT_SETTINGS.cost_per_hour },
+  // Statistics Canada earnings + employer costs
+  { key: "ca", label: "Canada", rate: 32 },
+  // ONS earnings + employer NI and pension
+  { key: "uk", label: "United Kingdom", rate: 32 },
+  // Eurostat hourly labour cost: Germany, France, Netherlands, Belgium
+  { key: "weu", label: "Western Europe", rate: 47 },
+  // Eurostat hourly labour cost: Poland and region
+  { key: "eeu", label: "Eastern Europe", rate: 16 },
+  // ABS earnings + superannuation and payroll tax
+  { key: "au", label: "Australia", rate: 40 },
+  // Office-staff pay + benefits: Mexico, Brazil, Colombia
+  { key: "latam", label: "Latin America", rate: 7 },
+  // Office and IT staff pay + benefits
+  { key: "in", label: "India", rate: 6 },
+  // Office and BPO staff pay + benefits
+  { key: "ph", label: "Philippines", rate: 4 },
+  // Rosstat office pay + employer social contributions
+  { key: "ru", label: "Russia", rate: 8 },
+  // Stats SA formal-sector earnings + employer costs
+  { key: "za", label: "South Africa", rate: 10 },
+  // DOSM salaries + EPF and SOCSO
+  { key: "my", label: "Malaysia", rate: 6 },
+  // KNBS formal-sector earnings + employer costs
+  { key: "ke", label: "Kenya", rate: 3 },
 ];
 
 /** The region whose rate is in use, or null for a rate typed by hand. */
@@ -66,127 +47,60 @@ export function regionForRate(rate: number): Region | null {
 }
 
 /** One line for the screen and the CXO summary: which region and rate the costs use. */
-export function rateLabel(rate: number, from?: "default" | "people" | "set"): string {
+export function rateLabel(rate: number, from?: RateFrom): string {
   if (from === "people") return `$${rate.toFixed(2)} an hour, blended from where the employees work (estimate)`;
   const r = regionForRate(rate);
   const usd = `$${rate.toFixed(2)} an hour`;
   if (!r) return `${usd} (rate entered for this company)`;
-  return `${r.label}: ${usd}${r.estimate ? " (estimate)" : ""}`;
+  return `${r.label}: ${usd}${r.key === "us" ? "" : " (estimate)"}`;
 }
 
-const COUNTRY_REGION: Record<string, string> = {
-  "united states": "us",
-  usa: "us",
-  us: "us",
-  "united states of america": "us",
-  canada: "ca",
-  "united kingdom": "uk",
-  uk: "uk",
-  "great britain": "uk",
-  england: "uk",
-  scotland: "uk",
-  wales: "uk",
-  "northern ireland": "uk",
-  ...Object.fromEntries(
-    [
-      "germany",
-      "france",
-      "netherlands",
-      "belgium",
-      "luxembourg",
-      "austria",
-      "switzerland",
-      "ireland",
-      "denmark",
-      "sweden",
-      "norway",
-      "finland",
-      "iceland",
-      "spain",
-      "portugal",
-      "italy",
-    ].map((c) => [c, "weu"]),
-  ),
-  ...Object.fromEntries(
-    [
-      "poland",
-      "czech republic",
-      "czechia",
-      "slovakia",
-      "hungary",
-      "romania",
-      "bulgaria",
-      "croatia",
-      "serbia",
-      "slovenia",
-      "ukraine",
-      "lithuania",
-      "latvia",
-      "estonia",
-    ].map((c) => [c, "eeu"]),
-  ),
-  australia: "au",
-  "new zealand": "au",
-  ...Object.fromEntries(
-    [
-      "mexico",
-      "brazil",
-      "argentina",
-      "colombia",
-      "chile",
-      "peru",
-      "costa rica",
-      "uruguay",
-      "ecuador",
-      "guatemala",
-      "dominican republic",
-    ].map((c) => [c, "latam"]),
-  ),
-  india: "in",
-  philippines: "ph",
-  russia: "ru",
-  "russian federation": "ru",
-  "south africa": "za",
-  malaysia: "my",
-  kenya: "ke",
+/** Country names as the data providers give them, by region. */
+const COUNTRIES: Record<string, string[]> = {
+  us: ["united states", "usa", "us", "united states of america"],
+  ca: ["canada"],
+  uk: ["united kingdom", "uk", "great britain", "england", "scotland", "wales", "northern ireland"],
+  weu: [
+    ...["germany", "france", "netherlands", "belgium", "luxembourg", "austria", "switzerland", "ireland"],
+    ...["denmark", "sweden", "norway", "finland", "iceland", "spain", "portugal", "italy"],
+  ],
+  eeu: [
+    ...["poland", "czech republic", "czechia", "slovakia", "hungary", "romania", "bulgaria", "croatia"],
+    ...["serbia", "slovenia", "ukraine", "lithuania", "latvia", "estonia"],
+  ],
+  au: ["australia", "new zealand"],
+  latam: [
+    ...["mexico", "brazil", "argentina", "colombia", "chile", "peru", "costa rica", "uruguay", "ecuador"],
+    ...["guatemala", "dominican republic"],
+  ],
+  in: ["india"],
+  ph: ["philippines"],
+  ru: ["russia", "russian federation"],
+  za: ["south africa"],
+  my: ["malaysia"],
+  ke: ["kenya"],
 };
 
-/** The region a country falls in (country name as a data provider gives it), or null when it has no region here. */
+/** The region a country falls in, or null when it has none here. */
 export function regionForCountry(country: string): Region | null {
-  const key = COUNTRY_REGION[country.trim().toLowerCase()];
-  return REGIONS.find((r) => r.key === key) ?? null;
+  const name = country.trim().toLowerCase();
+  return REGIONS.find((r) => COUNTRIES[r.key].includes(name)) ?? null;
 }
 
-/** Where a group of people work, blended into one cost per hour (weighted by people in each region). */
-interface Blend {
-  rate: number;
-  /** People in a country with a region, and people in countries without one (left out of the rate). */
-  known: number;
-  unknown: number;
-  parts: { region: Region; n: number }[];
-}
-
-/** Every employee with a known country counts: one is enough to set a team's rate, or the company's. */
-export const MIN_TEAM_PEOPLE = 1;
-const MIN_COMPANY_PEOPLE = 1;
-
-/** Blends { country: people } into one rate, or null when fewer than `min` people have a country with a region. */
-export function blendRate(countries: Record<string, number> | undefined, min = 1): Blend | null {
-  const by = new Map<string, number>();
-  let unknown = 0;
-  for (const [c, n] of Object.entries(countries ?? {})) {
-    if (!(n > 0)) continue;
-    const r = regionForCountry(c);
-    if (r) by.set(r.key, (by.get(r.key) ?? 0) + n);
-    else unknown += n;
+/**
+ * One cost per hour for a group of people, { country: people }, weighted by how many work in each region.
+ * People in a country without a region are left out; null when nobody else is left. One person is enough.
+ */
+export function blendRate(countries: Record<string, number> = {}): number | null {
+  let people = 0;
+  let cost = 0;
+  for (const [country, n] of Object.entries(countries)) {
+    const region = regionForCountry(country);
+    if (!region || !(n > 0)) continue;
+    people += n;
+    cost += region.rate * n;
   }
-  const parts = [...by.entries()]
-    .map(([k, n]) => ({ region: REGIONS.find((r) => r.key === k)!, n }))
-    .sort((a, b) => b.n - a.n);
-  const known = parts.reduce((a, p) => a + p.n, 0);
-  if (!known || known < min) return null;
-  const rate = Math.round((parts.reduce((a, p) => a + p.region.rate * p.n, 0) / known) * 100) / 100;
-  return { rate, known, unknown, parts };
+  return people > 0 ? Math.round((cost / people) * 100) / 100 : null;
 }
 
 /** Where a company's people work: per team ({ dept_finance: { India: 241 } }) and, from MoltSets, overall. */
@@ -195,53 +109,45 @@ export interface CountryMix {
   companyCountries: Record<string, number>;
 }
 
-/** The whole company's blend: MoltSets' company counts when there are enough, else every team's people added up. */
-function companyBlend(mix: CountryMix): Blend | null {
-  return blendRate(companyCountries(mix), MIN_COMPANY_PEOPLE);
-}
-
-/**
- * The calculator's settings with the rates from where the employees work: the company's and each team's with
- * enough people, stored as "people:<key>" under the AE's own changes, which always win.
- */
-export function withPeopleRates<T extends object>(
-  settings: T,
-  overrides: Record<string, number>,
-  mix: CountryMix | null | undefined,
-): T {
-  const out: Record<string, number> = {};
-  if (mix) {
-    const co = companyBlend(mix);
-    if (co && !("cost_per_hour" in overrides)) out[peopleKey("cost_per_hour")] = co.rate;
-    for (const d of DEPARTMENTS) {
-      const b = blendRate(mix.countries[d.key], MIN_TEAM_PEOPLE);
-      if (b) out[peopleKey(deptRateKey(d.key))] = b.rate;
-    }
-  }
-  return { ...settings, ...out, ...overrides };
-}
-
-/** Every employee's country added up for the whole company: MoltSets' company counts if any, else every team's. */
-function companyCountries(mix: CountryMix): Record<string, number> {
+/** Everyone's country for the whole company: MoltSets' own totals if there are any, else every team added up. */
+function wholeCompany(mix: CountryMix): Record<string, number> {
   if (Object.keys(mix.companyCountries).length) return mix.companyCountries;
   const all: Record<string, number> = {};
-  for (const c of Object.values(mix.countries)) for (const [k, n] of Object.entries(c)) all[k] = (all[k] ?? 0) + n;
+  for (const team of Object.values(mix.countries))
+    for (const [country, n] of Object.entries(team)) all[country] = (all[country] ?? 0) + n;
   return all;
 }
 
-/** Teams whose staff use another rate than the company's, in plain words ("Finance: India, $6.00 an hour"). */
-export function teamRates(r: CalcResult): { dept: DeptKey; label: string; rate: number; text: string }[] {
-  const seen = new Set<string>();
-  const out: { dept: DeptKey; label: string; rate: number; text: string }[] = [];
-  for (const x of r.rows) {
-    if (!x.inPitch || x.kind !== "hours" || seen.has(x.dept) || Math.abs(x.rate - r.costPerHour) < 0.005) continue;
-    seen.add(x.dept);
-    const label = DEPARTMENTS.find((d) => d.key === x.dept)?.label ?? x.dept;
-    const text =
-      x.rateFrom === "people"
-        ? `${label}: $${x.rate.toFixed(2)} an hour, from where its employees work`
-        : `${label}: ${rateLabel(x.rate)}`;
-    out.push({ dept: x.dept, label, rate: x.rate, text });
+/**
+ * The calculator's settings with the rates from where the employees work, for the company and each team, stored as
+ * "people:<key>" under the AE's own changes, which always win.
+ */
+export function withPeopleRates(
+  settings: Settings,
+  overrides: Record<string, number>,
+  mix: CountryMix | null | undefined,
+): Settings {
+  const rates: Record<string, number> = {};
+  if (mix) {
+    const company = blendRate(wholeCompany(mix));
+    if (company != null && !("cost_per_hour" in overrides)) rates[peopleKey("cost_per_hour")] = company;
+    for (const { key } of DEPARTMENTS) {
+      const team = blendRate(mix.countries[key]);
+      if (team != null) rates[peopleKey(deptRateKey(key))] = team;
+    }
   }
-  return out;
+  return { ...settings, ...rates, ...overrides };
+}
+
+/** Teams whose staff use another rate than the company's, in plain words ("Finance: India, $6.00 an hour"). */
+export function teamRates(r: CalcResult): { label: string; rate: number; text: string }[] {
+  return DEPARTMENTS.flatMap(({ key, label }) => {
+    const row = r.rows.find((x) => x.dept === key);
+    if (!row || Math.abs(row.rate - r.costPerHour) < 0.005) return [];
+    const text =
+      row.rateFrom === "people"
+        ? `${label}: $${row.rate.toFixed(2)} an hour, from where its employees work`
+        : `${label}: ${rateLabel(row.rate)}`;
+    return [{ label, rate: row.rate, text }];
+  });
 }

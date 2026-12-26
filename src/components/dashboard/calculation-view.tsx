@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { runCascade } from "@/components/motion/liquid-light";
 import type { SessionApi } from "./use-session";
 import { SectionTitle } from "./calc-header";
-import { CalcSteps, Legend, type StaffTone } from "./outcomes-panels";
+import type { StaffTone } from "@/lib/tones";
+import { HoursTable } from "./hours-table";
+import { Legend } from "./legend";
 
-/**
- * The working behind the return: staff time, AI time cut, hours and people saved, area by area.
- */
+/** The working behind the return: staff time, AI time cut, hours and people saved, area by area. */
 export function CalculationView({
   api,
   staffTone,
@@ -64,7 +64,7 @@ export function CalculationView({
       <section id="calc-steps" className="scroll-mt-40 space-y-3">
         <SectionTitle title="Hours saved, area by area" note={undo} />
         <Legend />
-        <CalcSteps r={api.result} staffTone={staffTone} scenario={api.meta.scenario} />
+        <HoursTable r={api.result} staffTone={staffTone} />
       </section>
     </div>
   );

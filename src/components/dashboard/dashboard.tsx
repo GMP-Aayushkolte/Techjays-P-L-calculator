@@ -1,34 +1,33 @@
 "use client";
-import { rise } from "@/components/motion/motion";
-import { Reveal } from "@/components/motion/reveal";
-import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
-import { Sheet } from "@/components/ui/sheet";
-import { SourceBadge } from "./source-badge";
-import { GuidedTour } from "./guided-tour";
 import { CXO_OPENING, CXO_READY } from "@/components/cxo/cxo-opening";
-import { DEPARTMENTS, FIELD_LABEL } from "@/lib/fields";
-
-const num = (v: number | null) => (v == null ? "empty" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
+import { rise } from "@/components/motion/motion";
+import { Reveal } from "@/components/motion/reveal";
+import { Sheet } from "@/components/ui/sheet";
+import { DEPARTMENTS } from "@/lib/fields";
 import type { SessionData } from "@/lib/session-data";
-import { useSession } from "./use-session";
-import { CompanyBar, DiscoveryPanel, FirmographicsPanel, StaffTable } from "./inputs-panels";
-import {
-  EditContext,
-  type Editor,
-  Legend,
-  CredibilityPanel,
-  ReturnOverview,
-  inputTone,
-  type Tone,
-} from "./outcomes-panels";
-import { SharePanel } from "./share-panel";
-import { CalculationView } from "./calculation-view";
+import type { StaffTone } from "@/lib/tones";
+import { cn } from "@/lib/utils";
 import { CalcHeader, FactTiles, SectionTitle } from "./calc-header";
+import { CalculationView } from "./calculation-view";
+import { DiscoveryPanel, FirmographicsPanel } from "./call-inputs";
+import { EditContext, type Editor } from "./chip";
+import { CompanyBar } from "./company-bar";
+import { CredibilityPanel } from "./credibility-panel";
+import { EditHistory } from "./edit-history";
+import { GuidedTour } from "./guided-tour";
+import { Legend } from "./legend";
+import { ReturnOverview } from "./return-overview";
+import { SharePanel } from "./share-panel";
+import { StaffTable } from "./staff-table";
+import { useSession } from "./use-session";
 
+type View = "overview" | "calculation";
+type Panel = "call" | "share" | "history";
+
+/** The AE's calculator for one company: the overview, the Calculation view and the side sheets. */
 export function Dashboard({
   initial,
   pending,
@@ -41,19 +40,18 @@ export function Dashboard({
 }) {
   const router = useRouter();
   const api = useSession(initial, pending, preview);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [panel, setPanel] = useState<"call" | "share" | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Two views of one calculator: the overview, and the full Calculation (#calculation, so Back works).
-  const [view, setView] = useState<"overview" | "calculation">("overview");
+  const [view, setView] = useState<View>("overview");
   useEffect(() => {
     const sync = () => setView(window.location.hash === "#calculation" ? "calculation" : "overview");
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const go = useCallback((next: "overview" | "calculation") => {
+  const go = useCallback((next: View) => {
     const apply = () => {
       flushSync(() => setView(next));
       window.scrollTo({ top: 0 });
@@ -62,9 +60,8 @@ export function Dashboard({
     if (next === "calculation") window.history.pushState(null, "", url);
     else if (window.location.hash === "#calculation") window.history.replaceState(null, "", url);
     // A cross-fade between the views where the browser has it; an instant switch elsewhere.
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (doc.startViewTransition && !reduce) doc.startViewTransition(apply);
+    if ("startViewTransition" in document && !reduce) document.startViewTransition(apply);
     else apply();
   }, []);
 
@@ -72,16 +69,10 @@ export function Dashboard({
   const editor: Editor = {
     setSetting: (key, v) => api.setSetting(key, v),
     setInput: (field, v) => api.commit(field, v),
-    overridden: new Set(Object.keys(api.meta.overrides)),
+    overridden: new Set(Object.keys(api.overrides)),
   };
-  const changed = Object.keys(api.meta.overrides).length;
-  const staffTone: Record<string, Tone> = Object.fromEntries(
-    DEPARTMENTS.map(({ key }) => {
-      if (api.drafts[key] !== undefined) return [key, api.drafts[key] == null ? "missing" : "ae"];
-      const i = api.data.inputs.find((x) => x.field_key === key);
-      return [key, inputTone(i?.origin, i?.value_num)];
-    }),
-  );
+  const changed = Object.keys(api.overrides).length;
+  const staffTone: StaffTone = Object.fromEntries(DEPARTMENTS.map(({ key }) => [key, api.tone(key)]));
 
   async function refresh() {
     const domain = api.data.company.domain;
@@ -91,11 +82,7 @@ export function Dashboard({
     const res = await fetch("/api/lookup", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        input: domain,
-        choose_domain: domain,
-        force_refresh: true,
-      }),
+      body: JSON.stringify({ input: domain, choose_domain: domain, force_refresh: true }),
     });
     const data = await res.json().catch(() => ({}));
     setRefreshing(false);
@@ -144,7 +131,7 @@ export function Dashboard({
           <button
             type="button"
             className="font-semibold text-accent-ink hover:underline"
-            onClick={() => api.updateMeta({ overrides: {} })}
+            onClick={() => api.changeOverrides({})}
           >
             Undo {changed} changed {changed === 1 ? "value" : "values"}
           </button>
@@ -161,13 +148,13 @@ export function Dashboard({
           onRefresh={refresh}
           refreshing={refreshing}
           onCall={() => setPanel("call")}
-          onHistory={() => setHistoryOpen(true)}
+          onHistory={() => setPanel("history")}
           onSave={() => save("save")}
           onProspect={() => setPanel("share")}
           onShare={() => save("share")}
         />
         {(api.error || notice) && (
-          <p role="status" className={cn("animate-rise", api.error ? "text-sm text-bad" : "text-sm text-ink")}>
+          <p role="status" className={cn("animate-rise text-sm", api.error ? "text-bad" : "text-ink")}>
             {api.error ?? notice}
           </p>
         )}
@@ -191,7 +178,7 @@ export function Dashboard({
           </div>
         ) : (
           <>
-            <Reveal as="section" className="space-y-3">
+            <Reveal className="space-y-3">
               <SectionTitle
                 title="Starting facts"
                 note="What the case is built on. Dark outline comes from the company data or the AE; orange is an assumption to confirm."
@@ -201,15 +188,15 @@ export function Dashboard({
               </div>
             </Reveal>
 
-            <Reveal as="section" className="space-y-3">
+            <Reveal className="space-y-3">
               <SectionTitle
                 title="Inputs and sources"
                 note="Where the staff numbers come from. Every source is in the Calculation view."
               />
-              <StaffTable api={api} />
+              <StaffTable api={api} preview={preview} />
             </Reveal>
 
-            <Reveal as="section" className="space-y-3">
+            <Reveal className="space-y-3">
               <SectionTitle title="What you're spending at the moment" note={undo} />
               <Legend />
               <ReturnOverview r={api.result} staffTone={staffTone} onOpen={() => go("calculation")} />
@@ -240,32 +227,12 @@ export function Dashboard({
       </Sheet>
 
       <Sheet
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
+        open={panel === "history"}
+        onOpenChange={(o) => setPanel(o ? "history" : null)}
         title="Edit history"
         description="Every change to this calculator, newest first."
       >
-        {api.data.edits.length === 0 ? (
-          <p className="text-sm text-ink-muted">No edits yet.</p>
-        ) : (
-          <ol className="space-y-4">
-            {api.data.edits.map((e) => (
-              <li key={e.id} className="border-b border-line pb-4 last:border-0">
-                <p className="font-medium text-ink">{FIELD_LABEL[e.field_key] ?? e.field_key}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-2 text-sm tnum">
-                  <span className="text-ink-muted line-through decoration-ink-muted/50">{num(e.old_value)}</span>
-                  {e.old_origin && <SourceBadge kind={e.old_origin} />}
-                  <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
-                  <span className="font-semibold text-ink">{num(e.new_value)}</span>
-                </p>
-                {e.note && <p className="mt-1 text-sm text-ink">“{e.note}”</p>}
-                <p className="mt-1 text-xs text-ink-muted">
-                  {e.editor?.full_name || e.editor?.email || "Unknown"} · {new Date(e.edited_at).toLocaleString()}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
+        <EditHistory edits={api.data.edits} />
       </Sheet>
     </div>
   );

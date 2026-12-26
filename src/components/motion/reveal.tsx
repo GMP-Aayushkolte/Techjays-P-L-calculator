@@ -2,7 +2,7 @@
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { DUR, EASE, RISE, STAGGER } from "./tokens";
+import { DUR, EASE, RISE } from "./tokens";
 
 /**
  * Motion follows the visitor's "reduce motion" setting everywhere: transforms are dropped and only
@@ -17,47 +17,32 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Fades a block up into place the first time it scrolls into view. `i` staggers siblings.
+ * Fades a section up into place the first time it scrolls into view.
  * Content is always in the HTML: print and no-JS readers see it without waiting.
  */
-export function Reveal({
-  children,
-  i = 0,
-  className,
-  as = "div",
-  id,
-}: {
-  children: ReactNode;
-  i?: number;
-  className?: string;
-  as?: "div" | "section" | "li";
-  id?: string;
-}) {
-  const Comp = motion[as];
+export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <Comp
-      id={id}
+    <motion.section
       className={cn("print:!transform-none print:!opacity-100", className)}
       initial={{ opacity: 0, y: RISE }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.12, margin: "0px 0px -40px 0px" }}
-      transition={{ duration: DUR.base, ease: EASE, delay: Math.min(i, 10) * STAGGER }}
+      transition={{ duration: DUR.base, ease: EASE }}
     >
       {children}
-    </Comp>
+    </motion.section>
   );
 }
 
 /**
- * Swaps one view for another with a short cross-fade and slide: search → results → calculator,
- * expected → conservative → upside. `id` names the view that is showing.
+ * Swaps one view for another with a short cross-fade and slide: search → working → results.
+ * `id` names the view that is showing.
  */
-export function ViewSwap({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
+export function ViewSwap({ id, children }: { id: string; children: ReactNode }) {
   return (
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={id}
-        className={className}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -6 }}

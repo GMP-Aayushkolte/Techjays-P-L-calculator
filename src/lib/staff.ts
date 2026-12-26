@@ -1,3 +1,5 @@
+export const SIGNED_OUT = "You're signed out. Reload the page and sign in again.";
+
 /** Email domains allowed to sign in when STAFF_EMAIL_DOMAINS is not set. */
 const DEFAULT_DOMAINS = "techjays.com";
 

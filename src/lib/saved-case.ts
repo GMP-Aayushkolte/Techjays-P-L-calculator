@@ -1,5 +1,5 @@
-import { COUNTED_AREAS, DEFAULT_SETTINGS, calculate, type CalcResult, type Inputs, type Settings } from "./calculator";
-import { inputTone, type Tone } from "@/components/dashboard/tones";
+import { DEFAULT_SETTINGS, calculate, type CalcResult, type Inputs, type Settings } from "./calculator";
+import { inputTone, type StaffTone } from "./tones";
 
 /** The parts of a calculator_results row needed to show it again. */
 export interface SavedRow {
@@ -22,7 +22,7 @@ export interface SavedCase {
   figures: {
     r: CalcResult;
     settings: Settings;
-    staffTone: Record<string, Tone>;
+    staffTone: StaffTone;
     /** What it was worked out from. Server only: can hold numbers from the call that clients don't see. */
     source: { inputs: Inputs; origins: Record<string, string | null> };
   } | null;
@@ -44,7 +44,7 @@ export function openSavedCase(row: SavedRow): SavedCase {
     ...(row.settings as Partial<Settings>),
     ...(meta.overrides ?? {}),
   };
-  const r = calculate({ inputs, origins, settings, areas: COUNTED_AREAS, scenario: "base" });
+  const r = calculate({ inputs, origins, settings });
   return {
     ...base,
     figures: {

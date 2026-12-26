@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fillFromSources, loadSession } from "@/lib/session-data";
+import { isUuid } from "@/lib/http";
 import { requirePageUser } from "@/lib/app-user";
 import { Dashboard } from "@/components/dashboard/dashboard";
 
@@ -16,10 +17,10 @@ export default async function SessionPage({
   const user = await requirePageUser();
   const { id } = await params;
   const { pending } = await searchParams;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const supabase = createAdminClient();
   // Values found by Apollo, Clay or MoltSets go straight into empty fields.
-  await fillFromSources(supabase, id, user.id).catch(() => false);
+  await fillFromSources(supabase, id, user.id).catch(() => {});
   const data = await loadSession(supabase, id);
   if (!data) notFound();
   return <Dashboard key={data.session.id} initial={data} pending={(pending ?? "").split(",").filter(Boolean)} />;

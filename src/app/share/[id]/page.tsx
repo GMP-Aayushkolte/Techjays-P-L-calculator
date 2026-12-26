@@ -3,7 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { openSavedCase } from "@/lib/saved-case";
-import { CalcSteps, CostPerEmployeeStep, Legend } from "@/components/dashboard/outcomes-panels";
+import { CostPerEmployeeStep } from "@/components/dashboard/cost-per-employee";
+import { HoursTable } from "@/components/dashboard/hours-table";
+import { Legend } from "@/components/dashboard/legend";
+import { isUuid } from "@/lib/http";
+import { sampleSavedCase } from "@/lib/samples/sample-company";
 import { DeckShell } from "@/components/cxo/deck-shell";
 import { CxoDeck } from "@/components/cxo/cxo-deck";
 
@@ -19,13 +23,13 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   // Development only: /share/preview shows the page on sample data, without the database.
   const preview = id === "preview" && process.env.NODE_ENV !== "production";
-  if (!preview && !/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!preview && !isUuid(id)) notFound();
   const data = preview
-    ? previewResult()
+    ? sampleSavedCase()
     : (
         await createAdminClient()
           .from("calculator_results")
-          .select("id, session_id, inputs, settings, outputs, computed_at")
+          .select("session_id, inputs, settings, outputs, computed_at")
           .eq("id", id)
           .maybeSingle()
       ).data;
@@ -50,9 +54,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
   }
 
   const { r, settings, staffTone } = saved.figures;
-  const empty = r.annualValue <= 0;
-
-  if (empty) {
+  if (r.costSavings <= 0) {
     return (
       <DeckShell company={company} date={date}>
         <section className="card text-sm text-ink">
@@ -84,43 +86,10 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         </summary>
         <div className="mt-5 space-y-3">
           <Legend />
-          <CalcSteps r={r} staffTone={staffTone} scenario="base" />
+          <HoursTable r={r} staffTone={staffTone} />
           <CostPerEmployeeStep r={r} />
         </div>
       </details>
     </DeckShell>
   );
-}
-
-/** Sample saved result for the development preview (/share/preview). Made-up numbers. */
-function previewResult() {
-  const staff: Record<string, number> = {
-    total_employees: 6800,
-    locations: 14,
-    growth_12m_pct: 6.2,
-    dept_sales: 420,
-    dept_estimating: 35,
-    dept_admin: 260,
-    dept_finance: 180,
-    dept_customer_service: 150,
-    dept_hr: 90,
-    dept_operations: 2400,
-    dept_engineering: 300,
-    dept_it: 120,
-    dept_marketing: 60,
-    dept_legal: 25,
-    dept_management: 40,
-  };
-  return {
-    id: "preview",
-    session_id: "00000000-0000-0000-0000-000000000000",
-    inputs: {
-      overrides: {},
-      company: { name: "Sample Manufacturing Co", domain: "example.com" },
-      fields: Object.entries(staff).map(([field, value]) => ({ field, value, origin: "apollo" })),
-    },
-    settings: {},
-    outputs: { version: 2 },
-    computed_at: new Date().toISOString(),
-  };
 }

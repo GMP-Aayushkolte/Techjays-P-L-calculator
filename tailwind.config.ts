@@ -15,7 +15,6 @@ export default {
         "accent-ink": v("accent-ink"),
         "on-accent": v("on-accent"),
         tile: v("tile"),
-        "tj-white": v("tj-white"),
         bg: v("bg"),
         card: v("card"),
         ink: v("ink"),
@@ -25,11 +24,8 @@ export default {
         bad: v("bad"),
         assumption: v("assumption"),
         lilac: v("lilac"),
-        // Techjays brand palette (Brand Guidelines 2026). Indigo carries emphasis, amber and teal are signals.
+        // Techjays brand palette (Brand Guidelines 2026).
         jay: v("jay"), // Techjays Indigo #6872FF: large type, rules, marks (a lighter tint in dark mode)
-        "jay-ink": "#4048C8", // indigo for small text (7.1:1 on white)
-        amber: "#E3A03C", // Signal Amber
-        teal: "#1FA98A", // Jaywing Teal
         // CXO summary: fixed, light-only colours from the same palette.
         "deck-ink": "#121212",
         "deck-blue": "#4048C8",

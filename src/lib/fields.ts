@@ -2,7 +2,6 @@
 // Keys match calculator_inputs.field_key and company_facts.field_key in supabase-full-setup.sql.
 
 export type DbSource = "apollo" | "clay" | "moldsets" | "manual" | "default";
-export type ProviderSource = "apollo" | "clay" | "moldsets";
 
 /** What the AE sees for each database source value. */
 export const SOURCE_LABEL: Record<DbSource, string> = {
@@ -29,6 +28,9 @@ export const DEPARTMENTS = [
   { key: "dept_management", label: "Management" },
 ] as const;
 export type DeptKey = (typeof DEPARTMENTS)[number]["key"];
+
+/** Every staff count a lookup fills: the calculator's departments, plus people whose job title is unclear. */
+export const STAFF_KEYS: readonly string[] = [...DEPARTMENTS.map((d) => d.key), "dept_other"];
 
 const FIRMOGRAPHIC_FIELDS = [
   { key: "total_employees", label: "Total employees", unit: "count" },
@@ -59,12 +61,3 @@ export const FIELD_LABEL: Record<string, string> = Object.fromEntries([
   ["growth_6m_pct", "Headcount growth, 6 months"],
   ["growth_24m_pct", "Headcount growth, 24 months"],
 ]);
-
-export const PITCHES = [
-  { key: "C1", name: "Quote-to-Win", blurb: "Faster estimates, more bids won" },
-  { key: "C2", name: "Back-office Autopilot", blurb: "Admin, finance and HR on autopilot" },
-  { key: "C3", name: "Grow Without Hiring", blurb: "Take on more work with the same team" },
-  { key: "C4", name: "Multi-site Command Center", blurb: "One view across every location" },
-] as const;
-export type PitchKey = (typeof PITCHES)[number]["key"];
-export type Scenario = "low" | "base" | "high";

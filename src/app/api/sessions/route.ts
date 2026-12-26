@@ -1,4 +1,4 @@
-import { isUuid, json, requireUser } from "@/lib/http";
+import { isUuid, json, readBody, requireUser } from "@/lib/http";
 import { cleanDomain } from "@/lib/input-kind";
 
 // POST { name, domain? }: start a calculator by hand when no source found the company.
@@ -7,7 +7,7 @@ export async function POST(req: Request) {
   const auth = await requireUser();
   if (auth.error) return auth.error;
   const { supabase, user } = auth;
-  const body = (await req.json().catch(() => ({}))) as { name?: string; domain?: string; lookup_id?: string };
+  const body = await readBody<{ name: string; domain: string; lookup_id: string }>(req);
   const name = String(body.name ?? "")
     .trim()
     .slice(0, 200);

@@ -1,19 +1,11 @@
 "use client";
 import * as React from "react";
 import * as T from "@radix-ui/react-tooltip";
-import { cn } from "@/lib/utils";
 
 export const TooltipProvider = T.Provider;
 
-export function Tip({
-  content,
-  children,
-  className,
-}: {
-  content: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}) {
+/** Shows `content` on hover or focus; just the children when there is none. */
+export function Tip({ content, children }: { content: React.ReactNode; children: React.ReactNode }) {
   if (!content) return <>{children}</>;
   return (
     <T.Root delayDuration={150}>
@@ -21,10 +13,7 @@ export function Tip({
       <T.Portal>
         <T.Content
           sideOffset={6}
-          className={cn(
-            "z-50 max-w-xs rounded-btn bg-tj-navy px-3 py-2 text-xs leading-relaxed text-white shadow-card",
-            className,
-          )}
+          className="z-50 max-w-xs rounded-btn bg-tj-navy px-3 py-2 text-xs leading-relaxed text-white shadow-card"
         >
           {content}
           <T.Arrow className="fill-tj-navy" />

@@ -1,13 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isMissingTable } from "@/lib/supabase/rows";
 import { sendEmail } from "./email";
 
 const RESEND_AFTER_MS = 60_000;
 /** Codes sent per hour to everyone together: stops an outsider using the form to flood staff or use up the email quota. */
 const HOURLY_LIMIT = 30;
 
-export type SendResult = "sent" | "wait" | "busy";
+type SendResult = "sent" | "wait" | "busy";
 
 /**
  * Makes a one-time Supabase code, and the account on first use. Public sign-ups stay off in Supabase: with them on,
@@ -29,7 +30,7 @@ async function makeCode(admin: SupabaseClient["auth"]["admin"], email: string, k
 export async function fixedCodeHash(): Promise<string | null> {
   const { data, error } = await createAdminClient().from("staff_sign_in_code").select("code_hash").maybeSingle();
   // No table: supabase/fixed-sign-in-code.sql was never run.
-  if (error && ["42P01", "PGRST205"].includes(error.code)) return null;
+  if (isMissingTable(error)) return null;
   if (error) throw new Error(`Could not read the sign-in code: ${error.message}`);
   return data?.code_hash ?? null;
 }
@@ -37,9 +38,7 @@ export async function fixedCodeHash(): Promise<string | null> {
 /** A one-time code for someone who typed the right fixed code. Used up straight away on the server, never shown. */
 export const codeForFixedSignIn = (email: string) => makeCode(createAdminClient().auth.admin, email, false);
 
-/**
- * Emails a one-time sign-in code. The caller must already have checked the address with isStaffEmail.
- */
+/** Emails a one-time sign-in code. The caller must already have checked the address with isStaffEmail. */
 export async function sendLoginCode(email: string): Promise<SendResult> {
   const admin = createAdminClient().auth.admin;
 

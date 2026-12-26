@@ -1,35 +1,27 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionData } from "@/lib/session-data";
-import { COUNTED_AREAS, calculate, resolveSettings, selectedAreas, type Inputs } from "@/lib/calculator";
-import type { PitchKey, Scenario } from "@/lib/fields";
+import { calculate, resolveSettings, type Inputs } from "@/lib/calculator";
 import { withPeopleRates, type CountryMix } from "@/lib/regions";
+import { inputTone, type InputTone } from "@/lib/tones";
 import type { PeoplePage } from "@/app/api/sessions/[id]/people/route";
+import { PREVIEW_MIX, applyLocally } from "./preview-mode";
 
 const STAFF_WAIT_MS = 8 * 60_000; // the staff count (Apollo + MoltSets + OpenAI) takes 1-5 minutes after a lookup
 const CLAY_WAIT_MS = 45_000; // stop showing "loading" if Clay hasn't called back in 45 seconds
 const POLL_MS = 5_000;
 const STAFF_POLL_MS = 10_000;
 
-/** Sample countries for the local preview, so rates from employee locations can be seen without a lookup. */
-const PREVIEW_MIX: CountryMix = {
-  countries: {
-    dept_finance: { India: 21, "United States": 4 },
-    dept_customer_service: { Philippines: 14, "United States": 3 },
-    dept_sales: { "United States": 3 },
-  },
-  companyCountries: {},
-};
-
 /**
  * Dashboard state. Typing updates `drafts` straight away so the calculator
  * recomputes on every keystroke; the value is saved through edit_input when the
- * AE leaves the field. Pitch, scenario and project settings work the same way.
+ * AE leaves the field.
  */
 export function useSession(initial: SessionData, pendingFromLookup: string[], offline = false) {
   const [data, setData] = useState(initial);
   const [drafts, setDrafts] = useState<Record<string, number | null>>({});
-  const [meta, setMeta] = useState(metaOf(initial));
+  // Settings changed for this calculator only.
+  const [overrides, setOverrides] = useState(initial.session.overrides);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Where the company's people work, which sets each team's cost per hour (see withPeopleRates).
@@ -38,7 +30,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
 
   const apply = useCallback((d: SessionData) => {
     setData(d);
-    setMeta(metaOf(d));
+    setOverrides(d.session.overrides);
   }, []);
 
   const send = useCallback(
@@ -89,18 +81,9 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     await send({ action: "reset", field });
     clearDraft(field);
   };
-  const updateMeta = async (
-    patch: Partial<{
-      pitch: PitchKey;
-      scenario: Scenario;
-      projectName: string;
-      areas: string[];
-      overrides: Record<string, number>;
-    }>,
-  ) => {
-    setMeta((m) => ({ ...m, ...patch }));
-    const { projectName, ...rest } = patch;
-    await send({ action: "meta", ...rest, ...(projectName !== undefined && { project_name: projectName }) });
+  const changeOverrides = (next: Record<string, number>) => {
+    setOverrides(next);
+    return send({ action: "meta", overrides: next });
   };
 
   // Values used by the calculator: saved inputs overlaid with what the AE is typing.
@@ -117,23 +100,21 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   }, [data.inputs, drafts]);
 
   const settings = useMemo(
-    () => withPeopleRates(resolveSettings(data.settings), meta.overrides, mix),
-    [data.settings, meta.overrides, mix],
+    () => withPeopleRates(resolveSettings(data.settings), overrides, mix),
+    [data.settings, overrides, mix],
   );
 
   /** Change one setting for this calculator only; null goes back to the default. */
   const setSetting = (key: string, value: number | null) => {
-    const next = { ...meta.overrides };
+    const next = { ...overrides };
     if (value == null) delete next[key];
     else next[key] = value;
-    return updateMeta({ overrides: next });
+    return changeOverrides(next);
   };
-  const result = useMemo(
-    // Every hours-saving area counts (B1, B3–B15), at the published (base) figures: the value is cost saved by AI.
-    // There is no Techjays price in the calculator: it shows the cost of the work today and what AI saves.
-    () => calculate({ inputs, origins, settings, areas: COUNTED_AREAS, scenario: "base" }),
-    [inputs, origins, settings],
-  );
+  const result = useMemo(() => calculate({ inputs, origins, settings }), [inputs, origins, settings]);
+
+  /** Colour of an input: where its value came from. What the AE is typing counts as theirs. */
+  const tone = (field: string): InputTone => inputTone(origins[field], inputs[field]);
 
   /** Reloads the session from the server, unless the AE is mid-edit (their typing would be swapped out). */
   const reload = async () => {
@@ -148,9 +129,8 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   const openedAt = startedAt.current;
 
   // Clay answers through a callback after the lookup returns: poll until it lands.
-  const clay = data.sources.find((s) => s.source === "clay");
   const lookupAt = data.lookupCreatedAt ? new Date(data.lookupCreatedAt).getTime() : 0;
-  const clayArrived = !!clay?.fetched_at && new Date(clay.fetched_at).getTime() >= lookupAt - 1000;
+  const clayArrived = !!data.clayFetchedAt && new Date(data.clayFetchedAt).getTime() >= lookupAt - 1000;
   const [clayTimedOut, setClayTimedOut] = useState(false);
   const clayPending = pendingFromLookup.includes("clay") && !clayArrived && !clayTimedOut;
 
@@ -210,7 +190,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Could not save.");
-      return json as { result_id: string; share_path: string };
+      return json as { share_path: string };
     } catch (e) {
       setError((e as Error).message);
       return null;
@@ -227,11 +207,10 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     setDraft,
     commit,
     reset,
-    meta,
-    updateMeta,
+    tone,
+    overrides,
+    changeOverrides,
     setSetting,
-    settings,
-    mix,
     result,
     clayPending,
     staffPending,
@@ -259,46 +238,4 @@ function usePoll(active: boolean, everyMs: number, deadline: number, tick: () =>
     }, everyMs);
     return () => clearInterval(t);
   }, [active, everyMs, deadline]);
-}
-
-function metaOf(d: SessionData) {
-  const s = d.session;
-  return {
-    pitch: s.pitch,
-    scenario: s.scenario,
-    projectName: s.project_name ?? "",
-    // Older calculators have no areas yet: start from their pitch's rows.
-    areas: selectedAreas(s.areas, s.pitch),
-    overrides: s.overrides ?? {},
-  };
-}
-
-/** The preview's stand-in for the server: the same change the API would make, in memory. */
-function applyLocally(d: SessionData, body: Record<string, unknown>): SessionData {
-  const now = new Date().toISOString();
-  if (body.action === "edit" || body.action === "reset") {
-    const field = String(body.field);
-    const best = d.best.find((b) => b.field_key === field);
-    const value = body.action === "edit" ? (body.value as number | null) : (best?.value_num ?? null);
-    const origin = body.action === "edit" ? "manual" : (best?.source ?? "default");
-    const row = {
-      field_key: field,
-      value_num: value,
-      origin,
-      note: null,
-      updated_at: now,
-      source_fetched_at: null,
-      source_value: best?.value_num ?? null,
-      differs_from_source: false,
-    } as SessionData["inputs"][number];
-    const inputs = d.inputs.some((i) => i.field_key === field)
-      ? d.inputs.map((i) => (i.field_key === field ? { ...i, ...row } : i))
-      : [...d.inputs, row];
-    return { ...d, inputs };
-  }
-  const s = { ...d.session };
-  if (body.overrides !== undefined) s.overrides = body.overrides as Record<string, number>;
-  if (body.areas !== undefined) s.areas = body.areas as string[];
-  if (body.project_name !== undefined) s.project_name = (body.project_name as string) || null;
-  return { ...d, session: s };
 }

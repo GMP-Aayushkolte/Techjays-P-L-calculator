@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COUNTED_AREAS, DEFAULT_SETTINGS, calculate } from "./calculator";
+import { DEFAULT_SETTINGS, calculate } from "./calculator";
 import { NO_EDITS, canEdit, cleanEdits, prospectBase, prospectResult } from "./prospect-case";
 
 // The teams found add up to more than the headcount, so the calculator scales them down.
@@ -7,13 +7,13 @@ const inputs = { total_employees: 100, dept_admin: 80, dept_finance: 60, dept_sa
 const origins = Object.fromEntries(Object.keys(inputs).map((k) => [k, "apollo"]));
 const base = prospectBase(inputs, origins, DEFAULT_SETTINGS);
 const start = prospectResult(base, NO_EDITS).r;
-const row = (r: typeof start, dept: string) => r.rows.find((x) => x.dept === dept && x.kind === "hours")!;
+const row = (r: typeof start, dept: string) => r.rows.find((x) => x.dept === dept)!;
 
 describe("prospect case", () => {
   it("starts at the AE's exact numbers", () => {
-    const ae = calculate({ inputs, origins, settings: DEFAULT_SETTINGS, areas: COUNTED_AREAS, scenario: "base" });
+    const ae = calculate({ inputs, origins, settings: DEFAULT_SETTINGS });
     expect(ae.staff.scaled).toBe(true);
-    expect(start.annualValue).toBe(ae.annualValue);
+    expect(start.costSavings).toBe(ae.costSavings);
     expect(start.threeYearValue).toBe(ae.threeYearValue);
   });
   it("sends only what the page needs", () => {
@@ -29,7 +29,7 @@ describe("prospect case", () => {
   it("uses the prospect's time on task and cost per hour", () => {
     const r = prospectResult(base, { inputs: {}, settings: { share_invoicing: 0.7, "rate:dept_finance": 100 } }).r;
     expect(row(r, "dept_finance").rate).toBe(100);
-    expect(r.rows.find((x) => x.id === "B5")!.share).toBe(0.7);
+    expect(r.rows.find((x) => x.id === "B5")!.timeShare).toBe(0.7);
   });
 });
 

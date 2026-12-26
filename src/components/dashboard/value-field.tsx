@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { MessageSquareText, RotateCcw } from "lucide-react";
-import { SourceBadge, type BadgeKind } from "./source-badge";
+import { SourceBadge } from "./source-badge";
 import { Tip } from "@/components/ui/tooltip";
 import { cn, fmt } from "@/lib/utils";
 import { SOURCE_LABEL, type DbSource, type FieldUnit } from "@/lib/fields";
@@ -23,21 +23,15 @@ const parse = (s: string): number | null => {
 };
 
 /** What badge a field shows: Empty when blank, else where the value came from. */
-function badgeFor(input: SessionInput | undefined, draft: number | null | undefined): BadgeKind {
+export function badgeFor(input: SessionInput | undefined, draft: number | null | undefined): DbSource {
   if (draft !== undefined) return draft === null ? "default" : "manual";
   if (!input || input.value_num == null) return "default";
   return input.origin;
 }
 
 /** Other sources' values for a field, for the conflict hover. */
-export function conflictsFor(field: string, facts: Fact[], chosen: number | null | undefined, chosenSource?: DbSource) {
-  return facts.filter(
-    (f) =>
-      f.field_key === field &&
-      f.value_num != null &&
-      (f.source !== chosenSource || f.value_num !== chosen) &&
-      f.value_num !== chosen,
-  );
+export function conflictsFor(field: string, facts: Fact[], chosen: number | null | undefined) {
+  return facts.filter((f) => f.field_key === field && f.value_num != null && f.value_num !== chosen);
 }
 
 /**
@@ -52,19 +46,15 @@ export function ValueField({
   unit,
   label,
   withNote = false,
-  compact = false,
   dense = false,
-  placeholder,
 }: {
   api: SessionApi;
   field: string;
   unit: FieldUnit;
   label?: string;
   withNote?: boolean;
-  compact?: boolean;
   /** Small input coloured by source, no badge: for tight tables. */
   dense?: boolean;
-  placeholder?: string;
 }) {
   const input = api.data.inputs.find((i) => i.field_key === field);
   const draft = api.drafts[field];
@@ -93,12 +83,7 @@ export function ValueField({
   const kind = badgeFor(input, draft);
   const empty = value == null;
   const best = api.data.best.find((b) => b.field_key === field);
-  const conflicts = conflictsFor(
-    field,
-    api.data.facts,
-    value,
-    kind === "manual" ? undefined : (input?.origin as DbSource),
-  );
+  const conflicts = conflictsFor(field, api.data.facts, value);
   const isManual = kind === "manual";
   const hasSource = input?.source_value != null || best?.value_num != null;
 
@@ -132,7 +117,7 @@ export function ValueField({
   const hasHover = isManual || conflicts.length > 0 || !!input?.note || !!input?.source_fetched_at;
 
   return (
-    <div className={cn(compact ? "" : "space-y-1.5")}>
+    <div className={dense ? undefined : "space-y-1.5"}>
       <div className="flex items-center gap-2">
         {label && <span className="flex-1 text-sm text-ink">{label}</span>}
         {!dense && (
@@ -155,7 +140,7 @@ export function ValueField({
           aria-describedby={invalid ? `${field}-error` : undefined}
           onAnimationEnd={(e) => e.currentTarget.classList.remove("animate-shake")}
           value={text}
-          placeholder={empty ? (dense ? "–" : (placeholder ?? "Enter value")) : undefined}
+          placeholder={empty ? (dense ? "–" : "Enter value") : undefined}
           onFocus={(e) => {
             setFocused(true);
             setText(value == null ? "" : String(value));
@@ -184,7 +169,7 @@ export function ValueField({
                 ? "Empty: enter a value"
                 : isManual
                   ? "Entered by the AE"
-                  : `From ${SOURCE_LABEL[input?.origin as DbSource] ?? "a source"}`
+                  : `From ${SOURCE_LABEL[input!.origin]}`
               : undefined
           }
           className={cn(

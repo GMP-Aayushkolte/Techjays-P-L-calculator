@@ -6,7 +6,6 @@ export interface HomeStats {
   ready: number; // done + partial: a calculator is open for these
   needsChoice: number;
   notFound: number;
-  failed: number;
   last7d: number;
   companies: number;
 }

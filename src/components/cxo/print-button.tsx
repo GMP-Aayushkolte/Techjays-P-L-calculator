@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * Opens every collapsed section, then the browser's print dialog ("Save as PDF"). The button says
  * what is happening: "Preparing…" while the page gets ready, then a check once the dialog closes.
  */
-export function PrintButton({ tone = "dark" }: { tone?: "dark" | "light" }) {
+export function PrintButton() {
   const [state, setState] = useState<"idle" | "preparing" | "done">("idle");
 
   useEffect(() => {
@@ -38,13 +38,8 @@ export function PrintButton({ tone = "dark" }: { tone?: "dark" | "light" }) {
       disabled={state === "preparing"}
       aria-live="polite"
       className={cn(
-        "no-print inline-flex h-10 items-center gap-2 overflow-hidden px-4 text-sm font-semibold transition duration-200 ease-brand active:scale-[0.97] motion-reduce:transition-none",
-        tone === "light"
-          ? cn(
-              "rounded-full text-white shadow-[0_6px_18px_rgb(0_0_0/0.18)] hover:-translate-y-px",
-              state === "done" ? "bg-[#1FA98A]" : "bg-[#191A42] hover:bg-[#4048C8]",
-            )
-          : "rounded-btn border border-white/25 text-white hover:bg-white/10",
+        "no-print inline-flex h-10 items-center gap-2 overflow-hidden rounded-full px-4 text-sm font-semibold text-white shadow-[0_6px_18px_rgb(0_0_0/0.18)] transition duration-200 ease-brand hover:-translate-y-px active:scale-[0.97] motion-reduce:transition-none",
+        state === "done" ? "bg-[#1FA98A]" : "bg-[#191A42] hover:bg-[#4048C8]",
       )}
     >
       <AnimatePresence mode="wait" initial={false}>

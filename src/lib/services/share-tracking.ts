@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { shareTree, type ShareNode, type ShareRow } from "@/lib/share-tree";
+import { authorName, type Author, type Joined } from "@/lib/supabase/rows";
 
 export const LINKS_SHOWN = 100;
 
@@ -17,8 +18,6 @@ export interface TrackedLink {
   last_opened_at: string | null;
   shares: ShareNode[];
 }
-
-const one = <T>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] : v) ?? null;
 
 /** The newest prospect links with everyone the summary was passed on to; one calculator's only, if given. */
 export async function trackShares(db: SupabaseClient, sessionId: string | null): Promise<TrackedLink[]> {
@@ -49,15 +48,12 @@ export async function trackShares(db: SupabaseClient, sessionId: string | null):
   for (const { link_id, ...share } of shares.data as (ShareRow & { link_id: string })[])
     byLink.set(link_id, [...(byLink.get(link_id) ?? []), share]);
 
-  return links.data.map(({ author, ...link }) => {
-    const by = one(author as unknown as { full_name: string | null; email: string } | null);
-    return {
-      ...link,
-      company: names.get(link.session_id) ?? "Unknown company",
-      created_by: by?.full_name || by?.email || null,
-      shares: shareTree(byLink.get(link.id) ?? []),
-    };
-  });
+  return links.data.map(({ author, ...link }) => ({
+    ...link,
+    company: names.get(link.session_id) ?? "Unknown company",
+    created_by: authorName(author as unknown as Joined<Author>),
+    shares: shareTree(byLink.get(link.id) ?? []),
+  }));
 }
 
 /** Company name by calculator session id. */

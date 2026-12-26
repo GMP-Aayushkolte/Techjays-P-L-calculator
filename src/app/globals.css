@@ -10,7 +10,6 @@
 */
 :root {
   --tj-navy: 25 26 66;
-  --tj-white: 255 255 255;
   --accent: 25 26 66;
   --accent-ink: 64 72 200;
   --jay: 104 114 255;
@@ -81,7 +80,6 @@ h2,
 }
 
 @layer components {
-  /* Small uppercase, letter-spaced section labels. */
   /* Brand eyebrow: a small indigo square, then a JetBrains Mono label, uppercase at 0.14em. */
   .section-label {
     @apply inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent-ink;
@@ -92,10 +90,6 @@ h2,
   }
   .card {
     @apply rounded-card border border-line bg-card p-5 shadow-card md:p-6;
-  }
-  /* Soft blue stat tile with a big number (Techjays brand metric card). */
-  .tile {
-    @apply rounded-card bg-tile p-4 md:p-5;
   }
   .pill {
     @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm font-medium text-ink transition-colors hover:border-ink;

@@ -1,8 +1,9 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import { CxoDeck } from "@/components/cxo/cxo-deck";
-import { CalcSteps, EditContext, Legend, type Editor } from "@/components/dashboard/outcomes-panels";
-import type { Tone } from "@/components/dashboard/tones";
+import { EditContext, type Editor } from "@/components/dashboard/chip";
+import { HoursTable } from "@/components/dashboard/hours-table";
+import { Legend } from "@/components/dashboard/legend";
 import {
   NO_EDITS,
   canEdit,
@@ -11,6 +12,7 @@ import {
   type ProspectBase,
   type ProspectEdits,
 } from "@/lib/prospect-case";
+import type { StaffTone } from "@/lib/tones";
 import { ShareBar } from "./share-bar";
 import { ProspectTabs } from "./prospect-tabs";
 
@@ -27,7 +29,7 @@ export function ProspectCase({
   token: string;
   company: { name: string; domain: string | null; logoUrl: string | null };
   base: ProspectBase;
-  staffTone: Record<string, Tone>;
+  staffTone: StaffTone;
   initialEdits: ProspectEdits;
 }) {
   const [edits, setEdits] = useState(initialEdits);
@@ -58,7 +60,7 @@ export function ProspectCase({
     const bad = v == null ? null : editProblem(key, v);
     if (bad) return setProblem(bad);
     const values = { ...latest.current[part] };
-    const original = part === "inputs" ? base.inputs[key] : (base.settings as Record<string, number>)[key];
+    const original = part === "inputs" ? base.inputs[key] : base.settings[key as keyof typeof base.settings];
     // Cleared, or typed back to the starting number: no longer a change.
     if (v == null || v === original) delete values[key];
     else values[key] = v;
@@ -73,7 +75,7 @@ export function ProspectCase({
     overridden: new Set([...Object.keys(edits.inputs), ...Object.keys(edits.settings)]),
   };
   const { r, settings } = useMemo(() => prospectResult(base, edits), [base, edits]);
-  const tones = {
+  const tones: StaffTone = {
     ...staffTone,
     ...Object.fromEntries(Object.keys(edits.inputs).map((k) => [k, "yours" as const])),
   };
@@ -125,14 +127,14 @@ export function ProspectCase({
                 {problem}
               </p>
             )}
-            <CalcSteps r={r} staffTone={tones} scenario="base" />
+            <HoursTable r={r} staffTone={tones} />
             <p className="no-print text-xs text-deck-ink/60">
               Changes are saved to this link, where your Techjays contact can see them.
             </p>
           </div>
         }
         summary={
-          r.annualValue > 0 ? (
+          r.costSavings > 0 ? (
             <>
               <ShareBar token={token} ready={() => queue.current.then(() => !unsaved.current)} />
               <CxoDeck

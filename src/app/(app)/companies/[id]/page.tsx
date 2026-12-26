@@ -1,19 +1,14 @@
 import { notFound, redirect } from "next/navigation";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { requirePageUser } from "@/lib/app-user";
+import { isUuid } from "@/lib/http";
+import { latestSessionId } from "@/lib/session-data";
+import { createAdminClient } from "@/lib/supabase/admin";
 
-// Opens the latest calculator session for a company (used by the recent-lookups list).
+// Opens the latest calculator for a company (used by the recent-lookups list).
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   await requirePageUser();
   const { id } = await params;
-  const supabase = createAdminClient();
-  const { data } = await supabase
-    .from("calculator_sessions")
-    .select("id")
-    .eq("company_id", id)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (!data) notFound();
-  redirect(`/sessions/${data.id}`);
+  const session = isUuid(id) ? await latestSessionId(createAdminClient(), id) : null;
+  if (!session) notFound();
+  redirect(`/sessions/${session}`);
 }

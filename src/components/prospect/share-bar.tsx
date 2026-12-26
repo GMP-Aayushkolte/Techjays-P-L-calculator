@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { Check, Link2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DemoEmail, type DemoEmailData } from "@/components/ui/demo-email";
+import { DemoEmail } from "@/components/ui/demo-email";
+import type { DemoEmail as DemoEmailData } from "@/lib/share-text";
 
 const FIELD =
   "mt-1 h-10 w-full rounded-lg border border-[#191A42]/20 bg-white px-3 text-deck-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4048C8]";

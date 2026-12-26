@@ -1,9 +1,6 @@
-import { isUuid, json, requireUser } from "@/lib/http";
-import { DEPARTMENTS } from "@/lib/fields";
 import { loadMoltMix, mixFrom } from "@/lib/country-mix";
-
-type Ctx = { params: Promise<{ id: string }> };
-const DEPT_KEYS = new Set<string>([...DEPARTMENTS.map((d) => d.key), "dept_other"]);
+import { STAFF_KEYS } from "@/lib/fields";
+import { json, requireSession, type SessionContext } from "@/lib/http";
 
 export interface Person {
   name: string;
@@ -27,7 +24,6 @@ export interface PeoplePage {
   /** Where the whole company's people work ({ India: 700, "United States": 250 }), from MoltSets. */
   companyCountries: Record<string, number>;
   people: Person[];
-  fetchedAt: string | null;
 }
 
 /**
@@ -35,12 +31,10 @@ export interface PeoplePage {
  * from the latest staff count (Apollo + MoltSets + Clay). Filtered and paged on the server: big companies
  * have thousands.
  */
-export async function GET(req: Request, { params }: Ctx) {
-  const { id } = await params;
-  if (!isUuid(id)) return json({ error: "Bad session id." }, 400);
-  const auth = await requireUser();
+export async function GET(req: Request, ctx: SessionContext) {
+  const auth = await requireSession(ctx);
   if (auth.error) return auth.error;
-  const db = auth.supabase;
+  const { supabase: db, id } = auth;
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 80);
   const dept = url.searchParams.get("dept") ?? "";
@@ -51,7 +45,7 @@ export async function GET(req: Request, { params }: Ctx) {
   if (!session) return json({ error: "Session not found." }, 404);
   const { data: snap } = await db
     .from("source_snapshots")
-    .select("fetched_at, people:response->people")
+    .select("people:response->people")
     .eq("company_id", session.company_id)
     .eq("source", "apollo")
     .eq("endpoint", "people/departments")
@@ -76,7 +70,7 @@ export async function GET(req: Request, { params }: Ctx) {
     all.push({
       name,
       title: typeof e[2] === "string" ? e[2] : "",
-      dept: typeof e[6] === "string" && DEPT_KEYS.has(e[6]) ? e[6] : "dept_other",
+      dept: STAFF_KEYS.includes(e[6]) ? e[6] : "dept_other",
       url: link,
       src: typeof e[3] === "string" ? e[3] : "",
       country: typeof e[7] === "string" && e[7].trim() ? e[7].trim().slice(0, 60) : null,
@@ -108,7 +102,6 @@ export async function GET(req: Request, { params }: Ctx) {
     countries,
     companyCountries,
     people: hits.slice(offset, offset + limit),
-    fetchedAt: (snap?.fetched_at as string | undefined) ?? null,
   };
   return json(body);
 }

@@ -129,7 +129,7 @@ export function LookupResults({ sessionId, pending: pendingList }: { sessionId: 
             className={cn("transition-transform active:scale-[0.98]", opening && "pointer-events-none opacity-90")}
           >
             <Link
-              href={`/sessions/${data.session_id}${waiting.length ? `?pending=${waiting.join(",")}` : ""}`}
+              href={`/sessions/${sessionId}${waiting.length ? `?pending=${waiting.join(",")}` : ""}`}
               onClick={() => setOpening(true)}
               aria-busy={opening}
             >
