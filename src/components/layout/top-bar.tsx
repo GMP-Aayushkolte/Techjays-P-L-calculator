@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LogOut, Moon, Plus, Sun } from "lucide-react";
+import { LogOut, Moon, Plus, Share2, Sun } from "lucide-react";
 import { TechjaysLockup } from "@/components/brand/logos";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/app/login/actions";
@@ -63,6 +63,11 @@ export function TopBar({ last, email }: { last: LastLookup | null; email: string
             </span>
             <span suppressHydrationWarning>{statusText}</span>
           </span>
+          <Button asChild variant="ghost">
+            <Link href="/shares">
+              <Share2 className="h-4 w-4" aria-hidden /> Sharing
+            </Link>
+          </Button>
           <button
             onClick={toggleTheme}
             className="rounded-btn p-2 text-ink-muted transition duration-200 ease-brand hover:bg-tile hover:text-ink active:scale-95"

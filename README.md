@@ -143,6 +143,8 @@ and CXO summary without a sign-in, and nothing else in the app.
   shared it, with whom, and when it was first and last opened; `parent_id` is set when a recipient passes it on.
 - Emails go from `EMAIL_FROM`, replies to the AE who made the link. Limits (`src/lib/services/prospect-shares.ts`): 10
   emails a day per prospect link, 60 a day in total, and one per address every 10 minutes.
+- **Sharing** (`/shares`, staff only) lists the newest 100 links with the whole chain: who shared, with whom, and when it
+  was first and last opened. Opens by signed-in staff aren't counted.
 - `src/lib/services/prospect-links.ts` holds the logic. The older `/share/{id}` summary links can't be switched off.
 
 ## Guided tour

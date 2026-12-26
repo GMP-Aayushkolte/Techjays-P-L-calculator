@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, Link2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -97,6 +98,14 @@ export function SharePanel({ api }: { api: SessionApi }) {
 
       <div>
         <p className="section-label">Links for {api.data.company.name}</p>
+        {!!links?.length && (
+          <Link
+            href={`/shares?session=${api.data.session.id}`}
+            className="mt-2 inline-block text-sm font-semibold text-accent-ink underline-offset-4 hover:underline"
+          >
+            See who opened and shared them
+          </Link>
+        )}
         {links === null ? (
           <p className="mt-3 text-sm text-ink-muted">Loading…</p>
         ) : links.length === 0 ? (
