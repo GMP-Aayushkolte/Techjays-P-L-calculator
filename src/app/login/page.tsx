@@ -5,7 +5,11 @@ import { fixedCodeHash } from "@/lib/services/login-code";
 import { safeNext, staffDomains } from "@/lib/staff";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in · Techjays ValueSight", robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: "Sign in · Techjays ValueSight",
+  robots: { index: false, follow: false },
+  other: { "build-commit": process.env.BUILD_COMMIT ?? "local" },
+};
 
 export const dynamic = "force-dynamic";
 
