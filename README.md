@@ -35,7 +35,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 5. **Users:** nobody has to be added. Anyone with an address on `STAFF_EMAIL_DOMAINS` gets a one-time code by email; every other address is refused.
    - Supabase → Authentication → Sign In / Providers: keep **Email** on and **Allow new users to sign up** off (the server creates accounts itself). Set the email code's expiry to 600 seconds.
    - Their `app_users` row (role `ae`) is created on first sign-in, and lookups and edits are recorded against it.
-   - Testing without email: put your own code in `supabase/fixed-sign-in-code.sql` and run it in Supabase (no redeploy needed). Anyone who knows the code can then sign in as any address on `STAFF_EMAIL_DOMAINS`, so change it when someone leaves, and never commit it (the repo is public).
+   - Testing without email: run `supabase/fixed-sign-in-code.sql` in Supabase, which makes a code and shows it once (no redeploy needed). Anyone who knows the code can then sign in as any address on `STAFF_EMAIL_DOMAINS`, so change it when someone leaves, and never commit it (the repo is public).
    - Codes: one a minute per address and 30 an hour in total (`src/lib/services/login-code.ts`).
    - To block someone, close their mailbox and delete them in Supabase → Authentication → Users.
    - Only `/login`, `/privacy`, `/share/{id}` and `/p/{token}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
