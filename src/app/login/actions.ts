@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
-import { sendLoginCode } from "@/lib/services/login-code";
+import { MIN_FIXED_CODE, fixedCode, isFixedCode } from "@/lib/fixed-code";
+import { codeForFixedSignIn, sendLoginCode } from "@/lib/services/login-code";
 import { createAuthClient } from "@/lib/supabase/auth";
 import { isStaffEmail, safeNext, staffDomains } from "@/lib/staff";
 
@@ -22,6 +23,7 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
       .join(" or ");
     return { step: "email", email, error: `Only ${allowed} email addresses can sign in.` };
   }
+  if (fixedCode()) return fixed(email, form);
   return intent === "verify" ? verify(email, form) : send(email);
 }
 
@@ -42,6 +44,23 @@ async function send(email: string): Promise<LoginState> {
     console.error("Sending the sign-in code failed:", (e as Error).message);
     return { step: "email", email, error: "We couldn't send the code. Wait a minute and try again." };
   }
+}
+
+/** Email and the shared code in one step; nothing is emailed. */
+async function fixed(email: string, form: FormData): Promise<LoginState> {
+  if (fixedCode()!.length < MIN_FIXED_CODE)
+    return { step: "email", email, error: `FIXED_SIGN_IN_CODE must be at least ${MIN_FIXED_CODE} characters.` };
+  if (!isFixedCode(String(form.get("code") ?? ""))) return { step: "email", email, error: "That code is wrong." };
+  try {
+    const token = await codeForFixedSignIn(email);
+    const supabase = await createAuthClient();
+    const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    if (error) throw error;
+  } catch (e) {
+    console.error("Sign-in failed:", (e as Error).message);
+    return { step: "email", email, error: "Sign-in isn't working right now. Try again in a minute." };
+  }
+  redirect(safeNext(form.get("next")));
 }
 
 async function verify(email: string, form: FormData): Promise<LoginState> {

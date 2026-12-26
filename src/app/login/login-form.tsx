@@ -6,7 +6,7 @@ import { login, type LoginState } from "./actions";
 const FIELD =
   "mt-1.5 h-11 w-full rounded-btn border border-line bg-bg px-3 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
-export function LoginForm({ next, domain }: { next: string; domain: string }) {
+export function LoginForm({ next, domain, fixed }: { next: string; domain: string; fixed: boolean }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, { step: "email", email: "" });
   const message = state.error ? (
     <p role="alert" className="text-sm text-bad">
@@ -35,9 +35,23 @@ export function LoginForm({ next, domain }: { next: string; domain: string }) {
             className={FIELD}
           />
         </label>
+        {fixed && (
+          <label className="block text-sm font-medium text-ink">
+            Sign-in code
+            <input type="hidden" name="next" value={next} />
+            <input name="code" type="password" autoComplete="current-password" required className={FIELD} />
+          </label>
+        )}
         {message}
-        <Button type="submit" name="intent" value="send" size="lg" className="w-full" disabled={pending}>
-          {pending ? "Sending…" : "Email me a code"}
+        <Button
+          type="submit"
+          name="intent"
+          value={fixed ? "verify" : "send"}
+          size="lg"
+          className="w-full"
+          disabled={pending}
+        >
+          {fixed ? (pending ? "Checking…" : "Sign in") : pending ? "Sending…" : "Email me a code"}
         </Button>
       </form>
     );

@@ -35,6 +35,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 5. **Users:** nobody has to be added. Anyone with an address on `STAFF_EMAIL_DOMAINS` gets a one-time code by email; every other address is refused.
    - Supabase → Authentication → Sign In / Providers: keep **Email** on and **Allow new users to sign up** off (the server creates accounts itself). Set the email code's expiry to 600 seconds.
    - Their `app_users` row (role `ae`) is created on first sign-in, and lookups and edits are recorded against it.
+   - Testing without email: set `FIXED_SIGN_IN_CODE`. Anyone who knows the code can then sign in as any address on `STAFF_EMAIL_DOMAINS`, so change it when someone leaves, and never commit it (the repo is public).
    - Codes: one a minute per address and 30 an hour in total (`src/lib/services/login-code.ts`).
    - To block someone, close their mailbox and delete them in Supabase → Authentication → Users.
    - Only `/login`, `/privacy`, `/share/{id}` and `/p/{token}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
@@ -68,6 +69,7 @@ Copy `.env.example` to `.env.local` (locally) or set these in your host:
 | `SUPABASE_SECRET_KEY`                  | server only     | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | sign-in         | Optional. Without it the server signs people in with the secret key.                                                               |
 | `STAFF_EMAIL_DOMAINS`                  | server          | Optional. Email domains that may sign in; defaults to `techjays.com`.                                                              |
+| `FIXED_SIGN_IN_CODE`                   | server only     | Optional, for testing. One code all staff share (10+ characters); nothing is emailed. Remove it to email one-time codes again.     |
 | `RESEND_API_KEY`                       | server only     | Resend → API Keys, with sending access only.                                                                                       |
 | `EMAIL_FROM`                           | server only     | e.g. `Sender Name <sender@example.com>`; verify the domain in Resend first.                                                        |
 | `N8N_URL`                              | server only     | e.g. `https://n8n.example.com` (no trailing path)                                                                                  |

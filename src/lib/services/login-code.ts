@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const RESEND_AFTER_MS = 60_000;
@@ -8,9 +9,26 @@ const HOURLY_LIMIT = 30;
 export type SendResult = "sent" | "wait" | "busy";
 
 /**
+ * Makes a one-time Supabase code, and the account on first use. Public sign-ups stay off in Supabase: with them on,
+ * anyone could create an account through Supabase directly, whatever this app checks. The caller must already have
+ * checked the address with isStaffEmail.
+ */
+async function makeCode(admin: SupabaseClient["auth"]["admin"], email: string, known: boolean): Promise<string> {
+  if (!known) {
+    // Confirmed here because the app has its own check: the emailed code, or the fixed one.
+    const { error } = await admin.createUser({ email, email_confirm: true });
+    if (error && error.code !== "email_exists") throw error;
+  }
+  const { data, error } = await admin.generateLink({ type: "magiclink", email });
+  if (error) throw error;
+  return data.properties.email_otp;
+}
+
+/** A one-time code for someone who typed the right fixed code. Used up straight away on the server, never shown. */
+export const codeForFixedSignIn = (email: string) => makeCode(createAdminClient().auth.admin, email, false);
+
+/**
  * Emails a one-time sign-in code. The caller must already have checked the address with isStaffEmail.
- * The account is made here, on first use, so public sign-ups stay off in Supabase: with them on, anyone could
- * create an account through Supabase directly, whatever this app checks.
  */
 export async function sendLoginCode(email: string): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY;
@@ -26,14 +44,7 @@ export async function sendLoginCode(email: string): Promise<SendResult> {
   if (known && age(known.recovery_sent_at) < RESEND_AFTER_MS) return "wait";
   if (list.users.filter((u) => age(u.recovery_sent_at) < 3_600_000).length >= HOURLY_LIMIT) return "busy";
 
-  if (!known) {
-    // Confirmed here because the code itself proves they own the mailbox: without it the account can't be used.
-    const { error } = await admin.createUser({ email, email_confirm: true });
-    if (error && error.code !== "email_exists") throw error;
-  }
-  const { data, error } = await admin.generateLink({ type: "magiclink", email });
-  if (error) throw error;
-  const code = data.properties.email_otp;
+  const code = await makeCode(admin, email, !!known);
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
