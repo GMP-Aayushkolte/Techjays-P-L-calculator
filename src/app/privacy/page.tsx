@@ -42,7 +42,8 @@ export default function PrivacyPage() {
 
         <Section title="Cookies and tracking">
           ValueSight sets no advertising or analytics cookies and does not track how people use the calculator or the
-          CXO summary.
+          CXO summary. If you change numbers on a private link we sent you, the changes are saved with that link and
+          your Techjays contact can see them.
         </Section>
 
         <Section title="How long we keep it">

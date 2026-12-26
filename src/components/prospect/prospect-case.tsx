@@ -1,0 +1,167 @@
+"use client";
+import { useMemo, useRef, useState } from "react";
+import { CxoDeck } from "@/components/cxo/cxo-deck";
+import { CalcSteps, EditContext, Legend, type Editor } from "@/components/dashboard/outcomes-panels";
+import type { Tone } from "@/components/dashboard/tones";
+import {
+  NO_EDITS,
+  canEdit,
+  editProblem,
+  prospectResult,
+  type ProspectBase,
+  type ProspectEdits,
+} from "@/lib/prospect-case";
+import { ProspectTabs } from "./prospect-tabs";
+
+type Saving = { state: "idle" | "saving" | "saved" } | { state: "failed"; message: string };
+
+/** The prospect's calculator and CXO summary. Changing a number updates both and saves to this link's own copy. */
+export function ProspectCase({
+  token,
+  company,
+  base,
+  staffTone,
+  initialEdits,
+}: {
+  token: string;
+  company: { name: string; domain: string | null; logoUrl: string | null };
+  base: ProspectBase;
+  staffTone: Record<string, Tone>;
+  initialEdits: ProspectEdits;
+}) {
+  const [edits, setEdits] = useState(initialEdits);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState<Saving>({ state: "idle" });
+  // The newest changes, readable straight away, and the saves in order so an older one never lands last.
+  const latest = useRef(initialEdits);
+  const queue = useRef(Promise.resolve());
+
+  const save = () => {
+    setSaving({ state: "saving" });
+    queue.current = queue.current.then(async () => {
+      const sent = latest.current;
+      const message = await store(token, sent);
+      if (sent !== latest.current) return; // a newer change is about to be saved
+      setSaving(message ? { state: "failed", message } : { state: "saved" });
+    });
+  };
+  const update = (next: ProspectEdits) => {
+    latest.current = next;
+    setEdits(next);
+    setProblem(null);
+    save();
+  };
+  const change = (part: keyof ProspectEdits, key: string, v: number | null) => {
+    const bad = v == null ? null : editProblem(key, v);
+    if (bad) return setProblem(bad);
+    const values = { ...latest.current[part] };
+    const original = part === "inputs" ? base.inputs[key] : (base.settings as Record<string, number>)[key];
+    // Cleared, or typed back to the starting number: no longer a change.
+    if (v == null || v === original) delete values[key];
+    else values[key] = v;
+    update({ ...latest.current, [part]: values });
+  };
+
+  const editor: Editor = {
+    client: true,
+    canEdit,
+    setInput: (field, v) => change("inputs", field, v == null ? null : Math.round(v)),
+    setSetting: (key, v) => change("settings", key, v),
+    overridden: new Set([...Object.keys(edits.inputs), ...Object.keys(edits.settings)]),
+  };
+  const { r, settings } = useMemo(() => prospectResult(base, edits), [base, edits]);
+  const tones = {
+    ...staffTone,
+    ...Object.fromEntries(Object.keys(edits.inputs).map((k) => [k, "yours" as const])),
+  };
+  const count = Object.keys(edits.inputs).length + Object.keys(edits.settings).length;
+
+  const status = (
+    <div className="no-print flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-deck-ink/70">
+      <span role="status">
+        {saving.state === "saving"
+          ? "Saving…"
+          : saving.state === "failed"
+            ? null
+            : count === 0
+              ? "Change any number to match your company. The CXO summary updates with it."
+              : `${count} ${count === 1 ? "number" : "numbers"} changed · saved`}
+      </span>
+      {saving.state === "failed" && (
+        <span role="alert" className="text-bad">
+          {saving.message}{" "}
+          <button type="button" onClick={save} className="font-semibold underline">
+            Try again
+          </button>
+        </span>
+      )}
+      {count > 0 && (
+        <button
+          type="button"
+          onClick={() => update(NO_EDITS)}
+          className="font-semibold text-[#4048C8] underline-offset-2 hover:underline"
+        >
+          Go back to the original numbers
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <EditContext.Provider value={editor}>
+      <ProspectTabs
+        status={status}
+        calculation={
+          <div className="space-y-3">
+            <h1 className="text-2xl font-bold text-deck-ink">
+              What {company.name} spends today, and what AI could save
+            </h1>
+            <Legend />
+            {problem && (
+              <p role="alert" className="text-sm font-semibold text-bad">
+                {problem}
+              </p>
+            )}
+            <CalcSteps r={r} staffTone={tones} scenario="base" />
+            <p className="no-print text-xs text-deck-ink/60">
+              Changes are saved to this link, where your Techjays contact can see them.
+            </p>
+          </div>
+        }
+        summary={
+          r.annualValue > 0 ? (
+            <CxoDeck
+              company={company.name}
+              domain={company.domain}
+              logoUrl={company.logoUrl}
+              r={r}
+              settings={settings}
+            />
+          ) : (
+            <p className="rounded-[28px] bg-white p-8 text-deck-ink">
+              There are no savings to show with these numbers. Enter staff for at least one area in the Calculator tab.
+            </p>
+          )
+        }
+      />
+    </EditContext.Provider>
+  );
+}
+
+/** Saves the changes; returns what went wrong, or null. */
+async function store(token: string, edits: ProspectEdits): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/p/${token}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(edits),
+      keepalive: true, // finish even if the tab closes
+    });
+    if (res.ok) return null;
+    return res.status === 404
+      ? "This link has been switched off, so your changes can't be saved."
+      : "Your changes couldn't be saved.";
+  } catch {
+    return "Your changes couldn't be saved. Check your connection.";
+  }
+}

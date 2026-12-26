@@ -14,6 +14,7 @@ const BORDER: Record<Tone, string> = {
   result: "border-tj-navy bg-card",
   final: "border-accent bg-card",
   missing: "border-dashed border-ink-muted/50 bg-card",
+  yours: "border-accent bg-card",
 };
 
 const SOURCE_TEXT: Record<Tone, string> = {
@@ -25,6 +26,7 @@ const SOURCE_TEXT: Record<Tone, string> = {
   result: "result",
   final: "result",
   missing: "not found yet",
+  yours: "changed by the prospect",
 };
 
 /** Page title: the company and what the page is. */

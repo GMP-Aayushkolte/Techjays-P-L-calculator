@@ -46,7 +46,7 @@ describe("safeNext", () => {
 
 describe("isPublicPath", () => {
   it("opens only the sign-in, privacy, shared summary and prospect pages", () => {
-    for (const p of ["/login", "/privacy", "/share/123", "/p/abc"]) expect(isPublicPath(p)).toBe(true);
+    for (const p of ["/login", "/privacy", "/share/123", "/p/abc", "/api/p/abc"]) expect(isPublicPath(p)).toBe(true);
     for (const p of [
       "/",
       "/sessions/1",
@@ -56,6 +56,8 @@ describe("isPublicPath", () => {
       "/share",
       "/p",
       "/p/abc/x",
+      "/api/p",
+      "/api/p/abc/x",
       "/preview",
       "/loginx",
     ])

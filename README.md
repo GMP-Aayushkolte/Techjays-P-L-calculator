@@ -132,7 +132,9 @@ Any Node 20+ server works too: `npm run build && npm start`.
 **Share with prospect** on the calculator makes a private link, `/p/{token}`. It opens that company's Calculation view
 and CXO summary without a sign-in, and nothing else in the app.
 
-- Run `supabase/prospect-links.sql` once first.
+- Run `supabase/prospect-links.sql`, then `supabase/prospect-edits.sql`, once first.
+- The prospect can change staff, time on task and cost per hour (`canEdit` in `src/lib/prospect-case.ts`); the AI time
+  cut and safety cut are locked. Changes are saved on the link (`prospect_links.edits`), never in the AE's calculator.
 - A link shows the numbers saved when it was made (a `calculator_results` row); later edits need a new link.
 - Staff can switch a link off, and on again, in the same panel. Unknown and switched-off links show the same page.
 - `src/lib/services/prospect-links.ts` holds the logic. The older `/share/{id}` summary links can't be switched off.

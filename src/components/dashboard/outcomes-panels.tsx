@@ -34,6 +34,7 @@ const TONE: Record<Tone, string> = {
   result: "border-tj-navy bg-tj-navy text-white dark:border-white dark:bg-white dark:text-black",
   final: "border-accent bg-accent text-on-accent",
   missing: "border-dashed border-ink-muted/50 bg-card text-ink-muted",
+  yours: "border-[#4048C8] bg-[#4048C8] text-white",
 };
 
 const LEGEND: { tone: Tone; label: string }[] = [
@@ -59,10 +60,12 @@ const CLIENT_LABEL: Partial<Record<Tone, string>> = {
 };
 
 export function Legend() {
-  const client = !useContext(EditContext);
+  const ed = useContext(EditContext);
+  const client = !ed || ed.client;
+  const items = ed?.client ? [{ tone: "yours" as const, label: "Changed by you" }, ...LEGEND] : LEGEND;
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink">
-      {LEGEND.map((l) => (
+      {items.map((l) => (
         <span key={l.tone} className="inline-flex items-center gap-1.5">
           <Swatch tone={l.tone} /> {(client && CLIENT_LABEL[l.tone]) || l.label}
         </span>
@@ -78,12 +81,15 @@ interface ChipEdit {
   onSave: (v: number | null) => void;
 }
 
-/** Lets the dashboard make chips editable; the share page leaves it empty (read-only). */
+/** Lets the dashboard and a prospect's link make chips editable; the share page leaves it empty (read-only). */
 export interface Editor {
   /** A setting, or a per-team override such as `rate:<dept>` (a team's cost per hour). */
   setSetting: (key: SettingKey | `rate:${string}`, v: number | null) => void;
   setInput: (field: string, v: number | null) => void;
   overridden: Set<string>;
+  /** Set on a prospect's own link: client wording, and only the numbers canEdit allows can change. */
+  client?: boolean;
+  canEdit?: (key: string) => boolean;
 }
 export const EditContext = createContext<Editor | null>(null);
 
@@ -186,14 +192,20 @@ function Chip({
 /** Edit helpers for a step: undefined on read-only pages. */
 function useEdits() {
   const ed = useContext(EditContext);
+  const may = (key: string) => !!ed && (ed.canEdit?.(key) ?? true);
   return {
     /** A setting chip: shows `shown`, stores `shown ÷ scale` (e.g. a scenario-scaled AI %). */
     setting: (key: SettingKey, shown: number, kind: ChipEdit["kind"], scale = 1): ChipEdit | undefined =>
-      ed ? { value: shown, kind, onSave: (v) => ed.setSetting(key, v == null ? null : v / scale) } : undefined,
+      ed && may(key)
+        ? { value: shown, kind, onSave: (v) => ed.setSetting(key, v == null ? null : v / scale) }
+        : undefined,
     input: (field: string, value: number | null, kind: ChipEdit["kind"] = "num"): ChipEdit | undefined =>
-      ed ? { value, kind, onSave: (v) => ed.setInput(field, v) } : undefined,
+      ed && may(field) ? { value, kind, onSave: (v) => ed.setInput(field, v) } : undefined,
     /** Tone of a setting: dashed once the AE changed it for this calculator. */
-    tone: (key: SettingKey, base?: Tone): Tone => (ed?.overridden.has(key) ? "ae" : (base ?? settingTone(key))),
+    tone: (key: SettingKey, base?: Tone): Tone =>
+      ed?.overridden.has(key) ? (ed.client ? "yours" : "ae") : (base ?? settingTone(key)),
+    /** Tone of a number from the call: the prospect's own once they change it. */
+    typed: (field: string): Tone => (ed?.client && ed.overridden.has(field) ? "yours" : "ae"),
     ed,
   };
 }
@@ -358,7 +370,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
   return (
     <Step
       title="Hours saved by AI, area by area"
-      sub={`Each row: staff × work hours × time on the task × AI time cut × safety cut.${e.ed ? " Click any coloured number to change it." : ""}`}
+      sub={`Each row: staff × work hours × time on the task × AI time cut × safety cut.${e.ed?.client ? " Click a number under Staff in team or Time on task, or a cost per hour, to change it." : e.ed ? " Click any coloured number to change it." : ""}`}
     >
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-xs text-ink-muted">
         <span className="mr-1 font-semibold text-ink">Same for every row</span>
@@ -448,7 +460,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                           <Chip
                             v={fmt.int(row.estimates)}
                             label="estimates a year"
-                            tone="ae"
+                            tone={e.typed("estimates_per_year")}
                             edit={e.input("estimates_per_year", row.estimates)}
                             className={cell}
                             compact
@@ -462,7 +474,7 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                           <Chip
                             v={`${fmt.int(row.minutes)} min`}
                             label="per estimate"
-                            tone="ae"
+                            tone={e.typed("minutes_per_estimate")}
                             edit={e.input("minutes_per_estimate", row.minutes)}
                             className={cell}
                             compact
@@ -483,10 +495,16 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
                         <Flash value={k(costToday(row, r))} className="px-1 -mx-1">
                           <span className="font-semibold">{k(costToday(row, r))}</span>
                         </Flash>
-                        <p className="text-[10px] leading-tight text-ink-muted">
-                          at ${row.rate.toFixed(2)}/h ·{" "}
-                          {!e.ed && row.rateFrom === "set" ? "set by Techjays" : RATE_FROM[row.rateFrom]}
-                        </p>
+                        {e.ed?.client ? (
+                          <span className="mt-1 flex flex-col items-end">
+                            <RateChip row={row} />
+                          </span>
+                        ) : (
+                          <p className="text-[10px] leading-tight text-ink-muted">
+                            at ${row.rate.toFixed(2)}/h ·{" "}
+                            {!e.ed && row.rateFrom === "set" ? "set by Techjays" : RATE_FROM[row.rateFrom]}
+                          </p>
+                        )}
                       </td>
                       <td className="px-2 py-2.5 text-center">
                         <Chip
@@ -558,7 +576,14 @@ function HoursTable({ r, staffTone, scenario }: { r: CalcResult; staffTone: Staf
 function RateChip({ row, className }: { row: OutputRow; className?: string }) {
   const { ed } = useEdits();
   const key = deptRateKey(row.dept) as `rate:${string}`;
-  const tone: Tone = row.rateFrom === "set" ? "ae" : row.rateFrom === "people" ? "prospect" : "public";
+  const yours = !!ed?.client && ed.overridden.has(key);
+  const tone: Tone = yours
+    ? "yours"
+    : row.rateFrom === "set"
+      ? "ae"
+      : row.rateFrom === "people"
+        ? "prospect"
+        : "public";
   return (
     <span className="inline-flex flex-col items-end">
       <Flash value={row.rate.toFixed(2)} className="-mx-1 px-1">
@@ -571,7 +596,9 @@ function RateChip({ row, className }: { row: OutputRow; className?: string }) {
           compact
         />
       </Flash>
-      <span className="mt-0.5 text-[10px] leading-tight text-ink-muted">{RATE_FROM[row.rateFrom]}</span>
+      <span className="mt-0.5 text-[10px] leading-tight text-ink-muted">
+        {yours ? "changed by you" : ed?.client && row.rateFrom === "set" ? "set by Techjays" : RATE_FROM[row.rateFrom]}
+      </span>
     </span>
   );
 }

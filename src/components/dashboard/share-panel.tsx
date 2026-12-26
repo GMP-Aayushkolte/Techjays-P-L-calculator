@@ -85,7 +85,7 @@ export function SharePanel({ api }: { api: SessionApi }) {
         <p className="text-xs text-ink-muted">
           {noValue
             ? "There are no savings to show yet. Fill in the staff numbers first."
-            : "The link shows the numbers as they are now. If you change the calculator later, create a new link."}
+            : "The link shows the numbers as they are now. If you change the calculator later, create a new link. The prospect can change numbers on their link, and yours stay as they are. If you open the link and change something, it changes for them too."}
         </p>
       </form>
 
@@ -115,6 +115,11 @@ export function SharePanel({ api }: { api: SessionApi }) {
                   {new Date(link.created_at).toLocaleString()}
                   {link.created_by && ` · ${link.created_by}`}
                 </p>
+                {link.edited_at && (
+                  <p className="mt-0.5 text-xs font-semibold text-accent-ink">
+                    Numbers changed on the link · {new Date(link.edited_at).toLocaleString()}
+                  </p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {link.active && (
                     <>

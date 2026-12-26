@@ -19,7 +19,13 @@ export interface SavedCase {
   company: Meta["company"];
   date: string;
   /** Null when the result was saved by an earlier version of the calculator. */
-  figures: { r: CalcResult; settings: Settings; staffTone: Record<string, Tone> } | null;
+  figures: {
+    r: CalcResult;
+    settings: Settings;
+    staffTone: Record<string, Tone>;
+    /** What it was worked out from. Server only: can hold numbers from the call that clients don't see. */
+    source: { inputs: Inputs; origins: Record<string, string | null> };
+  } | null;
 }
 
 /** Recomputes a saved result from its inputs exactly as the calculator does, so it matches number for number. */
@@ -46,6 +52,7 @@ export function openSavedCase(row: SavedRow): SavedCase {
       // warnings written for the AE.
       r: { ...r, flags: [], caps: [] },
       settings,
+      source: { inputs, origins },
       staffTone: Object.fromEntries(
         meta.fields.filter((f) => f.field.startsWith("dept_")).map((f) => [f.field, inputTone(f.origin, f.value)]),
       ),
