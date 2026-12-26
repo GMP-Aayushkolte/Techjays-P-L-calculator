@@ -27,5 +27,9 @@ export function safeNext(next: unknown): string {
 
 /** Pages anyone can open. Everything else needs a staff sign-in, so new pages are private by default. */
 export function isPublicPath(pathname: string): boolean {
-  return pathname === "/login" || pathname === "/privacy" || /^\/(share|p|api\/p)\/[^/]+$/.test(pathname);
+  return (
+    pathname === "/login" ||
+    pathname === "/privacy" ||
+    /^\/(share|p|s|api\/p|api\/shares|api\/opened)\/[^/]+$/.test(pathname)
+  );
 }

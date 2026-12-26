@@ -11,6 +11,7 @@ import {
   type ProspectBase,
   type ProspectEdits,
 } from "@/lib/prospect-case";
+import { ShareBar } from "./share-bar";
 import { ProspectTabs } from "./prospect-tabs";
 
 type Saving = { state: "idle" | "saving" | "saved" } | { state: "failed"; message: string };
@@ -35,12 +36,14 @@ export function ProspectCase({
   // The newest changes, readable straight away, and the saves in order so an older one never lands last.
   const latest = useRef(initialEdits);
   const queue = useRef(Promise.resolve());
+  const unsaved = useRef(false);
 
   const save = () => {
     setSaving({ state: "saving" });
     queue.current = queue.current.then(async () => {
       const sent = latest.current;
       const message = await store(token, sent);
+      unsaved.current = !!message;
       if (sent !== latest.current) return; // a newer change is about to be saved
       setSaving(message ? { state: "failed", message } : { state: "saved" });
     });
@@ -130,13 +133,16 @@ export function ProspectCase({
         }
         summary={
           r.annualValue > 0 ? (
-            <CxoDeck
-              company={company.name}
-              domain={company.domain}
-              logoUrl={company.logoUrl}
-              r={r}
-              settings={settings}
-            />
+            <>
+              <ShareBar token={token} ready={() => queue.current.then(() => !unsaved.current)} />
+              <CxoDeck
+                company={company.name}
+                domain={company.domain}
+                logoUrl={company.logoUrl}
+                r={r}
+                settings={settings}
+              />
+            </>
           ) : (
             <p className="rounded-[28px] bg-white p-8 text-deck-ink">
               There are no savings to show with these numbers. Enter staff for at least one area in the Calculator tab.

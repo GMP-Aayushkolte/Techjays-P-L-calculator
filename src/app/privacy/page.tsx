@@ -5,7 +5,7 @@ import { DisclaimerBand } from "@/components/layout/disclaimer-band";
 
 export const metadata: Metadata = { title: "Privacy notice · Techjays ValueSight" };
 
-const UPDATED = "December 17, 2026";
+const UPDATED = "December 26, 2026";
 
 // What ValueSight collects and why. Keep in step with what the lookup gathers (n8n workflow) and stores.
 export default function PrivacyPage() {
@@ -35,15 +35,21 @@ export default function PrivacyPage() {
           figures in the business case.
         </Section>
 
+        <Section title="Sharing a summary">
+          If you share a CXO summary, we store the name you enter, the name or email address of the person you share it
+          with, and when it was shared and opened. We use this to send the email and so that your Techjays contact knows
+          who has seen the business case, not for mailing lists.
+        </Section>
+
         <Section title="Who processes the data">
           Supabase (database), Netlify (hosting), Resend (sending email) and the data providers above, each under their
           own data-processing terms. Data may be processed outside the UK and the EU under standard contractual clauses.
         </Section>
 
         <Section title="Cookies and tracking">
-          ValueSight sets no advertising or analytics cookies and does not track how people use the calculator or the
-          CXO summary. If you change numbers on a private link we sent you, the changes are saved with that link and
-          your Techjays contact can see them.
+          ValueSight sets no advertising or analytics cookies. For private links we send you, and summaries shared from
+          them, we record when they are first and last opened. If you change numbers on a private link we sent you, the
+          changes are saved with that link and your Techjays contact can see them.
         </Section>
 
         <Section title="How long we keep it">

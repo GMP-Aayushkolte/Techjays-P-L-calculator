@@ -5,6 +5,7 @@ import { openLink } from "@/lib/services/prospect-links";
 import { openSavedCase } from "@/lib/saved-case";
 import { DeckShell } from "@/components/cxo/deck-shell";
 import { ProspectCase } from "@/components/prospect/prospect-case";
+import { NoteOpened } from "@/components/prospect/note-opened";
 import { prospectBase } from "@/lib/prospect-case";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ token
 
   return (
     <DeckShell company={name} date={saved.date}>
+      <NoteOpened token={token} />
       <ProspectCase
         token={token}
         company={{ name, domain, logoUrl: logo_url ?? null }}
