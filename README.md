@@ -4,7 +4,7 @@ Prospect lookup and cost / AI-savings calculator for TechJays account executives
 
 Powered by Dollar Revenue Group.
 
-**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui-style components (Radix), Supabase (Postgres). There is no sign-in: the app is open to anyone with the URL, and the server talks to Supabase with the project's secret key.
+**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui-style components (Radix), Supabase (Postgres). Staff sign in with a work email and password (Supabase Auth); the server talks to the database with the project's secret key.
 
 ## How it fits together
 
@@ -32,7 +32,11 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 4. Run `supabase/calculator-v2.sql` once. It adds the project name and areas to each calculator, and the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live) so they can be edited in Settings. Until it runs the calculator uses built-in defaults and can't save a project name or areas.
    Then run `supabase/cxo-caps.sql` once, so the credibility caps (30% of a department, new-revenue profit ≤ cost savings) can be changed in Settings.
    Then run `supabase/new-areas.sql` once, so the time-on-task percentages for areas B11–B15 (Engineering / R&D, IT, Marketing, Legal / compliance, Management) can be changed in Settings.
-5. **Users:** there is no sign-in. On first use the app creates one shared `app_users` row, `guest@p-l-calculator.app` ("Guest", role `admin`), and records every lookup, edit and saved result against it. Settings is open to everyone.
+5. **Users:** staff only, by email and password.
+   - Supabase → Authentication → Sign In / Providers: keep **Email** on and turn **Allow new users to sign up** off.
+   - Add each person under Authentication → Users → **Add user**, with **Auto Confirm User** ticked. Only addresses on `STAFF_EMAIL_DOMAINS` can sign in.
+   - Their `app_users` row (role `ae`) is created on first sign-in, and lookups and edits are recorded against it. Deleting the user in Supabase locks them out at once.
+   - Only `/login`, `/privacy` and `/share/{id}` are open without signing in (`isPublicPath` in `src/lib/staff.ts`).
 
 ### 2. n8n
 
@@ -57,15 +61,17 @@ Still to fill in from the original workflow: the Clay table webhook URL and call
 
 Copy `.env.example` to `.env.local` (locally) or set these in your host:
 
-| Variable                    | Where it's used | Notes                                                                                                                              |
-| --------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`  | server          | Supabase → Settings → API                                                                                                          |
-| `SUPABASE_SECRET_KEY`       | server only     | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
-| `N8N_URL`                   | server only     | e.g. `https://n8n.example.com` (no trailing path)                                                                                  |
-| `N8N_WEBHOOK_SECRET`        | server only     | Same value as the n8n Header Auth credential                                                                                       |
-| `N8N_WEBHOOK_SECRET_HEADER` | server only     | Defaults to `x-techjays-secret`                                                                                                    |
+| Variable                               | Where it's used | Notes                                                                                                                              |
+| -------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | server          | Supabase → Settings → API                                                                                                          |
+| `SUPABASE_SECRET_KEY`                  | server only     | Supabase → Settings → API Keys → **Secret key** (`sb_secret_…`). Mark it secret in your host. Never prefix it with `NEXT_PUBLIC_`. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | sign-in         | Supabase → Settings → API Keys → **Publishable key**. Set it **before** building: without it nobody can sign in.                   |
+| `STAFF_EMAIL_DOMAINS`                  | server          | Optional. Email domains that may sign in; defaults to `techjays.com,dollarrevenuegroup.com`.                                       |
+| `N8N_URL`                              | server only     | e.g. `https://n8n.example.com` (no trailing path)                                                                                  |
+| `N8N_WEBHOOK_SECRET`                   | server only     | Same value as the n8n Header Auth credential                                                                                       |
+| `N8N_WEBHOOK_SECRET_HEADER`            | server only     | Defaults to `x-techjays-secret`                                                                                                    |
 
-**The app is public.** Anyone with the URL can run lookups (each one can spend Apollo and n8n credits) and see every company and saved result. Keep the URL private, or put the site behind your host's password protection.
+**Internal pages need a staff sign-in.** Shared CXO summaries (`/share/{id}`) open for anyone who has the link.
 
 ### 4. Run it
 

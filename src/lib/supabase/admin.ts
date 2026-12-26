@@ -4,8 +4,8 @@ import { createClient as createSupabaseClient, type SupabaseClient } from "@supa
 let cached: SupabaseClient | null = null;
 
 /**
- * Server-only Supabase client using the project's secret key. The app has no sign-in,
- * so every read and write goes through here and bypasses RLS. Never import this from
+ * Server-only Supabase client using the project's secret key. Every read and
+ * write goes through here and bypasses RLS, so check the caller first (requireUser, requirePageUser). Never import this from
  * a client component, and never prefix the key with NEXT_PUBLIC_.
  */
 export function createAdminClient(): SupabaseClient {

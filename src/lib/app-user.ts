@@ -1,5 +1,9 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { createAdminClient } from "./supabase/admin";
+import { createAuthClient } from "./supabase/auth";
+import { isStaffEmail } from "./staff";
 
 export interface AppUser {
   id: string; // app_users.id: what lookups.created_by and the calculator functions expect
@@ -8,21 +12,38 @@ export interface AppUser {
   role: "ae" | "admin";
 }
 
-// The app is open (no sign-in), so every lookup and edit is recorded against one shared user.
-const GUEST_EMAIL = "guest@p-l-calculator.app";
-const GUEST_NAME = "Guest";
+/**
+ * The staff member signed in to this browser, or null. Supabase confirms the session on each request, so
+ * removing someone's account locks them out at once. Their app_users row is created on first use, as an AE.
+ */
+export const getStaffUser = cache(async (): Promise<AppUser | null> => {
+  const auth = await createAuthClient();
+  const { data } = await auth.auth.getUser();
+  const user = data.user;
+  if (!user?.email || !user.email_confirmed_at || !isStaffEmail(user.email)) return null;
 
-let cached: AppUser | null = null;
+  const db = createAdminClient();
+  const email = user.email.toLowerCase();
+  const columns = "id, email, full_name, role";
+  const found = await db.from("app_users").select(columns).eq("email", email).maybeSingle();
+  if (found.error) throw new Error(`Could not load your user: ${found.error.message}`);
+  if (found.data) return found.data as AppUser;
 
-/** The shared guest row in app_users, created on first use. It has admin rights so Settings stays usable. */
-export async function getAppUser(supabase: SupabaseClient): Promise<AppUser> {
-  if (cached) return cached;
-  const { data, error } = await supabase
+  const name = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name.slice(0, 120) : null;
+  // An upsert, so two requests arriving together on the first visit both succeed. Read the row from its
+  // answer: React reuses identical reads within a render, so asking again would return the old "no row".
+  const { data: created, error } = await db
     .from("app_users")
-    .upsert({ email: GUEST_EMAIL, full_name: GUEST_NAME, role: "admin" }, { onConflict: "email" })
-    .select("id, email, full_name, role")
+    .upsert({ email, full_name: name, role: "ae" }, { onConflict: "email" })
+    .select(columns)
     .single();
-  if (error || !data) throw new Error(`Could not load the guest user: ${error?.message ?? "no row"}`);
-  cached = data as AppUser;
-  return cached;
+  if (error) throw new Error(`Could not create your user: ${error.message}`);
+  return created as AppUser;
+});
+
+/** For internal pages: the signed-in staff member, or off to the sign-in page. */
+export async function requirePageUser(): Promise<AppUser> {
+  const user = await getStaffUser();
+  if (!user) redirect("/login");
+  return user;
 }

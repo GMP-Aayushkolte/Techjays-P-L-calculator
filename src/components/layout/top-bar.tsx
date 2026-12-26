@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Moon, Plus, Sun } from "lucide-react";
+import { LogOut, Moon, Plus, Sun } from "lucide-react";
 import { TechjaysLockup } from "@/components/brand/logos";
 import { Button } from "@/components/ui/button";
+import { signOut } from "@/app/login/actions";
 import { cn, timeAgo } from "@/lib/utils";
 
 export interface LastLookup {
@@ -14,7 +15,7 @@ export interface LastLookup {
 const OK = new Set(["done", "partial", "needs_choice", "not_found"]);
 
 /** Frosted header in the Techjays deck style: logo and title on the left, status and actions on the right. */
-export function TopBar({ last }: { last: LastLookup | null }) {
+export function TopBar({ last, email }: { last: LastLookup | null; email: string }) {
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
 
@@ -69,6 +70,15 @@ export function TopBar({ last }: { last: LastLookup | null }) {
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
+          <form action={signOut}>
+            <button
+              className="rounded-btn p-2 text-ink-muted transition duration-200 ease-brand hover:bg-tile hover:text-ink active:scale-95"
+              aria-label={`Sign out ${email}`}
+              title={`Sign out (${email})`}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </form>
           <Button asChild size="md">
             <Link href="/">
               <Plus className="h-4 w-4" /> New lookup
