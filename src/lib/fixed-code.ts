@@ -1,15 +1,18 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-/** Long enough that guessing over the internet can't work, so no lockout is needed. */
-export const MIN_FIXED_CODE = 10;
+/** Whether the typed code matches the stored SHA-256 (hex) of the code all staff share. */
+export function matchesFixedCode(typed: string, storedHash: string): boolean {
+  const stored = Buffer.from(storedHash, "hex");
+  const given = createHash("sha256").update(typed.trim()).digest();
+  return stored.length === given.length && timingSafeEqual(stored, given);
+}
 
-/** The code all staff share, from FIXED_SIGN_IN_CODE. Null when it isn't set: codes are then emailed. */
-export const fixedCode = () => process.env.FIXED_SIGN_IN_CODE?.trim() || null;
-
-/** False for a wrong code, and always false when the configured code is missing or too short. */
-export function isFixedCode(typed: string): boolean {
-  const code = fixedCode();
-  if (!code || code.length < MIN_FIXED_CODE) return false;
-  const hash = (v: string) => createHash("sha256").update(v).digest();
-  return timingSafeEqual(hash(typed.trim()), hash(code));
+/** Which part of signing in failed, safe to show on the sign-in page: no addresses, keys or messages. */
+export function failedPart(e: unknown): string {
+  const { message = "", code, status, name = "" } = (e ?? {}) as Partial<Error & { code: string; status: number }>;
+  const refused = message.match(/^Resend refused the email \(HTTP (\d{3})\)/);
+  if (refused) return `email service, error ${refused[1]}`;
+  if (message.startsWith("Missing on the server:")) return message;
+  if (/^Auth/.test(name)) return `Supabase accounts, ${code ?? `error ${status ?? "unknown"}`}`;
+  return name === "TimeoutError" ? "email service didn't answer" : "unknown";
 }

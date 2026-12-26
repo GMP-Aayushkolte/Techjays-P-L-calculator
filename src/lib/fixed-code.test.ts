@@ -1,19 +1,28 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { fixedCode, isFixedCode } from "./fixed-code";
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { failedPart, matchesFixedCode } from "./fixed-code";
 
-afterEach(() => vi.unstubAllEnvs());
+const hash = createHash("sha256").update("example-code-1").digest("hex");
 
 describe("fixed sign-in code", () => {
   it("accepts only the exact code", () => {
-    vi.stubEnv("FIXED_SIGN_IN_CODE", " example-code-1 ");
-    expect(isFixedCode("example-code-1 ")).toBe(true);
-    for (const bad of ["", "example-code-2", "example-code", "EXAMPLE-CODE-1"]) expect(isFixedCode(bad)).toBe(false);
+    expect(matchesFixedCode(" example-code-1 ", hash)).toBe(true);
+    for (const bad of ["", "example-code-2", "EXAMPLE-CODE-1", hash]) expect(matchesFixedCode(bad, hash)).toBe(false);
+    for (const broken of ["", "zz", hash.slice(2)]) expect(matchesFixedCode("example-code-1", broken)).toBe(false);
   });
-  it("lets nobody in when the code is missing or too short", () => {
-    vi.stubEnv("FIXED_SIGN_IN_CODE", "");
-    expect(fixedCode()).toBeNull();
-    expect(isFixedCode("")).toBe(false);
-    vi.stubEnv("FIXED_SIGN_IN_CODE", "123456");
-    expect(isFixedCode("123456")).toBe(false);
+});
+
+describe("failedPart", () => {
+  it("names the part that failed without its details", () => {
+    expect(failedPart(new Error("Resend refused the email (HTTP 403): only to me@x.com"))).toBe(
+      "email service, error 403",
+    );
+    const auth = Object.assign(new Error("Database error for me@x.com"), {
+      name: "AuthApiError",
+      code: "unexpected_failure",
+    });
+    expect(failedPart(auth)).toBe("Supabase accounts, unexpected_failure");
+    expect(failedPart(new Error("secret detail"))).toBe("unknown");
+    expect(failedPart(null)).toBe("unknown");
   });
 });

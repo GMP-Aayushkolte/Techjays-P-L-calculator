@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TechjaysLockup } from "@/components/brand/logos";
-import { fixedCode } from "@/lib/fixed-code";
+import { fixedCodeHash } from "@/lib/services/login-code";
 import { safeNext, staffDomains } from "@/lib/staff";
 import { LoginForm } from "./login-form";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
-  const fixed = !!fixedCode();
+  const fixed = await fixedCodeHash().then(Boolean, () => false);
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-bg px-5 py-10 text-ink">
       <div className="w-full max-w-sm">

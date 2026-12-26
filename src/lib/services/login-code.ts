@@ -24,6 +24,15 @@ async function makeCode(admin: SupabaseClient["auth"]["admin"], email: string, k
   return data.properties.email_otp;
 }
 
+/** SHA-256 of the code all staff share, or null when none is set: one-time codes are then emailed. */
+export async function fixedCodeHash(): Promise<string | null> {
+  const { data, error } = await createAdminClient().from("staff_sign_in_code").select("code_hash").maybeSingle();
+  // No table: supabase/fixed-sign-in-code.sql was never run.
+  if (error && ["42P01", "PGRST205"].includes(error.code)) return null;
+  if (error) throw new Error(`Could not read the sign-in code: ${error.message}`);
+  return data?.code_hash ?? null;
+}
+
 /** A one-time code for someone who typed the right fixed code. Used up straight away on the server, never shown. */
 export const codeForFixedSignIn = (email: string) => makeCode(createAdminClient().auth.admin, email, false);
 
