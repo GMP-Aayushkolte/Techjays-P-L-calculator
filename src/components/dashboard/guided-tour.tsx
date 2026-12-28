@@ -4,8 +4,16 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Each stop points at an element marked data-tour="<target>" on the dashboard. */
-const STEPS: { target: string; title: string; text: string }[] = [
+/** A stop points at the first element marked data-tour="<target>". */
+export interface TourStep {
+  target: string;
+  title: string;
+  text: string;
+  /** Wider than a phone, with what matters on the right: slide it to its end. */
+  showEnd?: boolean;
+}
+
+const DASHBOARD_STEPS: TourStep[] = [
   {
     target: "company",
     title: "The prospect",
@@ -28,29 +36,40 @@ const STEPS: { target: string; title: string; text: string }[] = [
   },
 ];
 
-const KEY = "tj-tour";
 const PAD = 8;
 
 /**
- * A short, skippable tour of the dashboard. It starts by itself once per browser (after the logo intro) and
- * can be replayed with startTour(). Esc or Skip ends it; the arrow keys move between stops.
+ * A short, skippable tour of the page: the dashboard, or the steps it is given. It starts by itself once per
+ * browser (after the logo intro) and can be replayed with startTour(). Esc or Skip ends it; the arrow keys move
+ * between stops.
  */
-export function GuidedTour() {
+export function GuidedTour({
+  steps = DASHBOARD_STEPS,
+  seenKey = "tj-tour",
+  finish,
+}: {
+  /** Keep the same array between renders. */
+  steps?: TourStep[];
+  /** Remembers in this browser that the tour was shown. */
+  seenKey?: string;
+  /** The last stop's button, when it does more than close the tour. */
+  finish?: { label: string; run: () => void };
+}) {
   const [step, setStep] = useState<number | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
 
   const end = useCallback(() => {
     setStep(null);
     try {
-      localStorage.setItem(KEY, "1");
+      localStorage.setItem(seenKey, "1");
     } catch {}
-  }, []);
+  }, [seenKey]);
 
   // First visit: wait for the logo intro to finish, then start.
   useEffect(() => {
     let seen = true;
     try {
-      seen = !!localStorage.getItem(KEY);
+      seen = !!localStorage.getItem(seenKey);
     } catch {}
     const replay = () => setStep(0);
     window.addEventListener("tj-tour", replay);
@@ -65,26 +84,30 @@ export function GuidedTour() {
       clearTimeout(t);
       window.removeEventListener("tj-tour", replay);
     };
-  }, []);
+  }, [seenKey]);
 
   // Keep the highlight on the current stop while the page scrolls or resizes.
   useLayoutEffect(() => {
     if (step == null) return;
-    const el = document.querySelector<HTMLElement>(`[data-tour="${STEPS[step].target}"]`);
+    const el = document.querySelector<HTMLElement>(`[data-tour="${steps[step].target}"]`);
     if (!el) {
-      if (step < STEPS.length - 1) setStep(step + 1);
+      if (step < steps.length - 1) setStep(step + 1);
       else end();
       return;
     }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    el.scrollIntoView({
+      block: "center",
+      inline: steps[step].showEnd ? "end" : "nearest",
+      behavior: reduce ? "auto" : "smooth",
+    });
     const update = () => setRect(el.getBoundingClientRect());
     update();
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape") end();
-      if (e.key === "ArrowRight") setStep((s) => (s != null && s < STEPS.length - 1 ? s + 1 : s));
+      if (e.key === "ArrowRight") setStep((s) => (s != null && s < steps.length - 1 ? s + 1 : s));
       if (e.key === "ArrowLeft") setStep((s) => (s ? s - 1 : s));
     };
     window.addEventListener("keydown", keys);
@@ -93,11 +116,11 @@ export function GuidedTour() {
       window.removeEventListener("resize", update);
       window.removeEventListener("keydown", keys);
     };
-  }, [step, end]);
+  }, [step, steps, end]);
 
   if (step == null || !rect) return null;
-  const s = STEPS[step];
-  const last = step === STEPS.length - 1;
+  const s = steps[step];
+  const last = step === steps.length - 1;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const width = Math.min(340, vw - 24);
@@ -108,7 +131,7 @@ export function GuidedTour() {
   const left = Math.max(12, Math.min(rect.left + rect.width / 2 - width / 2, vw - width - 12));
 
   return createPortal(
-    <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div className="no-print fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-labelledby="tour-title">
       {/* Clicking the dimmed page ends the tour. */}
       <div className="absolute inset-0" onClick={end} />
       <div
@@ -129,7 +152,7 @@ export function GuidedTour() {
       >
         <div className="flex items-start justify-between gap-3">
           <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent-ink">
-            Step {step + 1} of {STEPS.length}
+            Step {step + 1} of {steps.length}
           </p>
           <button type="button" onClick={end} aria-label="Close the tour" className="text-ink-muted hover:text-ink">
             <X className="h-4 w-4" />
@@ -149,8 +172,16 @@ export function GuidedTour() {
                 Back
               </Button>
             )}
-            <Button size="sm" autoFocus onClick={() => (last ? end() : setStep(step + 1))}>
-              {last ? "Done" : "Next"}
+            <Button
+              size="sm"
+              autoFocus
+              onClick={() => {
+                if (!last) return setStep(step + 1);
+                end();
+                finish?.run();
+              }}
+            >
+              {last ? (finish?.label ?? "Done") : "Next"}
             </Button>
           </div>
         </div>
@@ -160,7 +191,7 @@ export function GuidedTour() {
   );
 }
 
-/** Replays the tour (the "Tour" link on the company bar). */
+/** Replays the page's tour (the "Tour" links). */
 export function startTour() {
   window.dispatchEvent(new Event("tj-tour"));
 }

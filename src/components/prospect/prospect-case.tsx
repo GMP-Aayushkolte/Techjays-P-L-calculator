@@ -1,7 +1,9 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
+import { Compass } from "lucide-react";
 import { CxoDeck } from "@/components/cxo/cxo-deck";
 import { EditContext, type Editor } from "@/components/dashboard/chip";
+import { GuidedTour, startTour, type TourStep } from "@/components/dashboard/guided-tour";
 import { HoursTable } from "@/components/dashboard/hours-table";
 import { Legend } from "@/components/dashboard/legend";
 import {
@@ -15,6 +17,39 @@ import {
 import type { StaffTone } from "@/lib/tones";
 import { ShareBar } from "./share-bar";
 import { ProspectTabs } from "./prospect-tabs";
+
+const TOUR: TourStep[] = [
+  {
+    target: "colours",
+    title: "Where each number comes from",
+    text: "The colour of a number shows its source: your company data, a public fact or an assumption to confirm with you.",
+  },
+  {
+    target: "row",
+    title: "One area of work, start to finish",
+    text: "Read it left to right: the hours this work takes today, what it costs you, and what AI could save each year.",
+  },
+  {
+    target: "edit",
+    title: "Make it match your company",
+    text: "Click a staff number, a time on task or a cost per hour, and type your own. Your changes are saved to this link, where your Techjays contact can see them.",
+  },
+  {
+    target: "total",
+    showEnd: true,
+    title: "Your total for the year",
+    text: "Every area added up: hours and cost today, then what AI could save. It updates with every change you make.",
+  },
+  {
+    target: "tab-summary",
+    title: "Your CXO summary",
+    text: "The same numbers as a short business case, ready to share with your leadership or save as a PDF.",
+  },
+];
+const TOUR_FINISH = {
+  label: "Open CXO summary",
+  run: () => document.getElementById("tab-summary")?.click(),
+};
 
 type Saving = { state: "idle" | "saving" | "saved" } | { state: "failed"; message: string };
 
@@ -114,14 +149,26 @@ export function ProspectCase({
 
   return (
     <EditContext.Provider value={editor}>
+      <GuidedTour steps={TOUR} seenKey="tj-tour-prospect" finish={TOUR_FINISH} />
       <ProspectTabs
         status={status}
         calculation={
           <div className="space-y-3">
-            <h1 className="text-2xl font-bold text-deck-ink">
-              What {company.name} spends today, and what AI could save
-            </h1>
-            <Legend />
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <h1 className="text-2xl font-bold text-deck-ink">
+                What {company.name} spends today, and what AI could save
+              </h1>
+              <button
+                type="button"
+                onClick={startTour}
+                className="no-print inline-flex items-center gap-1.5 rounded-full border border-deck-line bg-white px-4 py-1.5 text-sm font-semibold text-deck-blue transition hover:border-deck-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deck-blue"
+              >
+                <Compass className="h-4 w-4" aria-hidden /> Take a tour
+              </button>
+            </div>
+            <div data-tour="colours">
+              <Legend />
+            </div>
             {problem && (
               <p role="alert" className="text-sm font-semibold text-bad">
                 {problem}

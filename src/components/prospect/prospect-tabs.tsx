@@ -43,6 +43,7 @@ export function ProspectTabs({
               type="button"
               role="tab"
               id={`tab-${key}`}
+              data-tour={`tab-${key}`}
               aria-selected={open === key}
               aria-controls={`view-${key}`}
               tabIndex={open === key ? 0 : -1}

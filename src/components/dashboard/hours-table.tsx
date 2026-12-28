@@ -61,11 +61,13 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {rows.map((row, i) => {
               const staff = <StaffChip row={row} tone={staffTone[row.dept]} className={cell} />;
               return (
                 <tr
                   key={row.id}
+                  // The tour points at the first area.
+                  data-tour={i === 0 ? "row" : undefined}
                   className="border-b border-line align-middle transition-colors last:border-0 even:bg-tile/45 hover:bg-bg/60"
                 >
                   <td className="py-2.5 pl-5 pr-3">
@@ -93,7 +95,9 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
                     </>
                   ) : (
                     <>
-                      <td className="px-2 py-2.5 text-center">{staff}</td>
+                      <td data-tour={i === 0 ? "edit" : undefined} className="px-2 py-2.5 text-center">
+                        {staff}
+                      </td>
                       <td className="px-2 py-2.5 text-center">
                         <TimeChip row={row} className={cell} />
                       </td>
@@ -160,7 +164,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-ink/80 bg-bg/60">
+            <tr data-tour="total" className="border-t-2 border-ink/80 bg-bg/60">
               <td className="py-3 pl-5 pr-3 font-heading font-bold text-ink" colSpan={3}>
                 Cost savings a year
               </td>
