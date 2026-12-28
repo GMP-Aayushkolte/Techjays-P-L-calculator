@@ -1,7 +1,7 @@
 "use client";
 import { CountUp, Flash, Pulse } from "@/components/motion/motion";
 import { Bar } from "@/components/motion/reveal";
-import { costToday, type CalcResult } from "@/lib/calculator";
+import { costToday, hoursToday, type CalcResult } from "@/lib/calculator";
 import type { StaffTone } from "@/lib/tones";
 import { fmt } from "@/lib/utils";
 import { RATE_FROM, RateChip, StaffChip, TimeChip } from "./area-cells";
@@ -19,6 +19,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
   const e = useEdits();
   const rows = [...r.rows].sort((a, b) => b.counted - a.counted);
   const live = rows.filter((x) => x.basis !== "missing");
+  const totalToday = live.reduce((a, x) => a + hoursToday(x, r), 0);
   const totalHours = live.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
   const totalCost = live.reduce((a, x) => a + costToday(x, r), 0);
   const maxCounted = Math.max(1, ...live.map((x) => x.counted));
@@ -26,7 +27,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
   return (
     <StepCard
       title="Hours saved by AI, area by area"
-      sub={`Each row: staff × work hours × time on the task × AI time cut${r.safety < 1 ? " × safety cut" : ""}.${e.ed?.client ? " Click a number under Staff in team or Time on task, or a cost per hour, to change it." : e.ed ? " Click any coloured number to change it." : ""}`}
+      sub={`Hours saved = hours today × AI time cut${r.safety < 1 ? " × safety cut" : ""}.${e.ed?.client ? " Click a number under Staff in team or Time on task, or a cost per hour, to change it." : e.ed ? " Click any coloured number to change it." : ""}`}
     >
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-xs text-ink-muted">
         <span className="mr-1 font-semibold text-ink">Same for every row</span>
@@ -39,18 +40,19 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
         {/* Only on links shared before the safety cut was retired. */}
         {r.safety < 1 && <Chip v={r.safety} label="safety cut" tone={e.tone("safety_cut")} />}
         <span className="ml-1">
-          Current spend = staff × {fmt.int(r.hoursYear)} h × time on task × cost per hour · Saved a year = hours saved ×
-          cost per hour
+          Hours today = staff × {fmt.int(r.hoursYear)} h × time on task · Current spend = hours today × cost per hour ·
+          Saved a year = hours saved × cost per hour
           {r.mixedRates ? " (each team's own rate)" : ` ($${r.costPerHour.toFixed(2)})`}
         </span>
       </div>
       <div className="-mx-5 overflow-x-auto">
-        <table className="w-full min-w-[940px] text-sm">
+        <table className="w-full min-w-[980px] text-sm">
           <thead>
             <tr className="border-b border-line text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted">
               <th className="py-2 pl-5 pr-3">Area</th>
               <th className="px-2 py-2 text-center">Staff in team</th>
               <th className="px-2 py-2 text-center">Time on task</th>
+              <th className="px-3 py-2 text-right">Hours today</th>
               <th className="px-3 py-2 text-right">Current spend</th>
               <th className="px-2 py-2 text-center">AI time cut</th>
               <th className="px-3 py-2 text-right">Hours saved</th>
@@ -82,7 +84,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
                   {row.basis === "missing" ? (
                     <>
                       <td className="px-2 py-2.5 text-center">{staff}</td>
-                      <td colSpan={5} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
+                      <td colSpan={6} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
                         {row.staffKnown
                           ? `No ${DEPT_NOUN[row.dept]} found in the company data (0): enter a number if they have some.`
                           : `No ${DEPT_NOUN[row.dept]} count yet: enter it to include this area.`}
@@ -93,6 +95,12 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
                       <td className="px-2 py-2.5 text-center">{staff}</td>
                       <td className="px-2 py-2.5 text-center">
                         <TimeChip row={row} className={cell} />
+                      </td>
+                      {/* What the task takes the team a year today, before AI. */}
+                      <td className="px-3 py-2.5 text-right tnum text-ink">
+                        <Flash value={hours(hoursToday(row, r))} className="px-1 -mx-1">
+                          {hours(hoursToday(row, r))}
+                        </Flash>
                       </td>
                       {/* Current spend on this work, before AI: hours on the task × the team's cost per hour. */}
                       <td className="px-3 py-2.5 text-right tnum text-ink">
@@ -139,7 +147,8 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
                           </p>
                           {/* Share of the biggest area: glides to its new length after every edit. */}
                           <Bar value={row.counted / maxCounted} trackClassName="mt-1 h-1 w-full" />
-                          {row.capFactor < 1 && (
+                          {/* Not when both round to the same figure: "$18k, capped from $18k". */}
+                          {money(row.counted) !== money(row.savedPerYear) && (
                             <p className="text-[11px] text-orange-600">capped from {money(row.savedPerYear)}</p>
                           )}
                         </div>
@@ -155,6 +164,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
               <td className="py-3 pl-5 pr-3 font-heading font-bold text-ink" colSpan={3}>
                 Cost savings a year
               </td>
+              <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalToday)}</td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{money(totalCost)}</td>
               <td />
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalHours)}</td>
