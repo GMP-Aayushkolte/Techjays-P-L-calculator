@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { SETTING_KIND, type SettingKey } from "@/lib/calculator";
+import { SETTING_KIND, deptRateKey, type SettingKey } from "@/lib/calculator";
+import type { DeptKey } from "@/lib/fields";
 import type { Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
@@ -93,7 +94,7 @@ export function Chip({
     };
     return (
       <span className={cn(box, "ring-2 ring-accent")}>
-        <span className="flex items-center gap-0.5 font-heading text-sm font-bold leading-tight">
+        <span className="flex max-w-full items-center gap-0.5 font-heading text-sm font-bold leading-tight">
           {edit.kind === "usd" && "$"}
           <input
             autoFocus
@@ -107,7 +108,7 @@ export function Chip({
               if (e.key === "Enter") done(true);
               if (e.key === "Escape") done(false);
             }}
-            className="w-16 bg-transparent text-center outline-none tnum"
+            className="w-16 min-w-0 bg-transparent text-center outline-none tnum"
           />
           {edit.kind === "pct" && "%"}
         </span>
@@ -142,6 +143,11 @@ export function useEdits() {
       ed && may(key) ? { value, kind, onSave: (v) => ed.setSetting(key, v) } : undefined,
     input: (field: string, value: number | null): ChipEdit | undefined =>
       ed && may(field) ? { value, kind: "num", onSave: (v) => ed.setInput(field, v) } : undefined,
+    /** A team's cost per hour. */
+    rate: (dept: DeptKey, value: number): ChipEdit | undefined => {
+      const key = deptRateKey(dept);
+      return ed && may(key) ? { value, kind: "usd", onSave: (v) => ed.setSetting(key, v) } : undefined;
+    },
     /** A setting keeps the colour of its source until someone changes it for this calculator. */
     tone: (key: SettingKey): Tone => (ed?.overridden.has(key) ? (ed.client ? "yours" : "ae") : SETTING_KIND[key]),
     /** A number from the call: the prospect's own once they change it. */

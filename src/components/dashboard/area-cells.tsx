@@ -1,6 +1,6 @@
 "use client";
 import { Flash } from "@/components/motion/motion";
-import { deptRateKey, type OutputRow } from "@/lib/calculator";
+import type { OutputRow } from "@/lib/calculator";
 import type { Tone } from "@/lib/tones";
 import { fmt } from "@/lib/utils";
 import { DEPT_NOUN, SHARE_NOUN, percent } from "./area-text";
@@ -69,16 +69,8 @@ export const RATE_FROM: Record<OutputRow["rateFrom"], string> = {
  * team's employees work (or the company rate). Under it: where the rate comes from.
  */
 export function RateChip({ row, className }: { row: OutputRow; className?: string }) {
-  const { ed } = useEdits();
-  const key = deptRateKey(row.dept);
-  const yours = !!ed?.client && ed.overridden.has(key);
-  const tone: Tone = yours
-    ? "yours"
-    : row.rateFrom === "set"
-      ? "ae"
-      : row.rateFrom === "people"
-        ? "prospect"
-        : "public";
+  const e = useEdits();
+  const tone: Tone = row.rateFrom === "set" ? "ae" : row.rateFrom === "people" ? "prospect" : "public";
   return (
     <span className="inline-flex flex-col items-end">
       <Flash value={row.rate.toFixed(2)} className="-mx-1 px-1">
@@ -86,14 +78,12 @@ export function RateChip({ row, className }: { row: OutputRow; className?: strin
           v={`$${row.rate.toFixed(2)}`}
           label={`Cost per hour for ${DEPT_NOUN[row.dept]}`}
           tone={tone}
-          edit={ed ? { value: row.rate, kind: "usd", onSave: (v) => ed.setSetting(key, v) } : undefined}
+          edit={e.rate(row.dept, row.rate)}
           className={className}
           compact
         />
       </Flash>
-      <span className="mt-0.5 text-[10px] leading-tight text-ink-muted">
-        {yours ? "changed by you" : ed?.client && row.rateFrom === "set" ? "set by Techjays" : RATE_FROM[row.rateFrom]}
-      </span>
+      <span className="mt-0.5 text-[10px] leading-tight text-ink-muted">{RATE_FROM[row.rateFrom]}</span>
     </span>
   );
 }

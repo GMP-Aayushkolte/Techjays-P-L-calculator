@@ -4,13 +4,11 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** A stop points at the first element marked data-tour="<target>". */
+/** A stop points at the first visible element marked data-tour="<target>". */
 export interface TourStep {
   target: string;
   title: string;
   text: string;
-  /** Wider than a phone, with what matters on the right: slide it to its end. */
-  showEnd?: boolean;
 }
 
 const DASHBOARD_STEPS: TourStep[] = [
@@ -89,7 +87,10 @@ export function GuidedTour({
   // Keep the highlight on the current stop while the page scrolls or resizes.
   useLayoutEffect(() => {
     if (step == null) return;
-    const el = document.querySelector<HTMLElement>(`[data-tour="${steps[step].target}"]`);
+    // Some targets are on the page twice, for phones and for computers.
+    const el = [...document.querySelectorAll<HTMLElement>(`[data-tour="${steps[step].target}"]`)].find(
+      (x) => x.getClientRects().length > 0,
+    );
     if (!el) {
       if (step < steps.length - 1) setStep(step + 1);
       else end();
@@ -98,7 +99,6 @@ export function GuidedTour({
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({
       block: "center",
-      inline: steps[step].showEnd ? "end" : "nearest",
       behavior: reduce ? "auto" : "smooth",
     });
     const update = () => setRect(el.getBoundingClientRect());

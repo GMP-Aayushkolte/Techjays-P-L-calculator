@@ -1,11 +1,10 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import { Compass } from "lucide-react";
+import { CalculationTable } from "@/components/cxo/calculation-table";
 import { CxoDeck } from "@/components/cxo/cxo-deck";
 import { EditContext, type Editor } from "@/components/dashboard/chip";
 import { GuidedTour, startTour, type TourStep } from "@/components/dashboard/guided-tour";
-import { HoursTable } from "@/components/dashboard/hours-table";
-import { Legend } from "@/components/dashboard/legend";
 import {
   NO_EDITS,
   canEdit,
@@ -27,7 +26,7 @@ const TOUR: TourStep[] = [
   {
     target: "row",
     title: "One area of work, start to finish",
-    text: "Read it left to right: the hours this work takes today, what it costs you, and what AI could save each year.",
+    text: "See the hours this work takes today, what it costs you, and what AI could save each year.",
   },
   {
     target: "edit",
@@ -36,7 +35,6 @@ const TOUR: TourStep[] = [
   },
   {
     target: "total",
-    showEnd: true,
     title: "Your total for the year",
     text: "Every area added up: hours and cost today, then what AI could save. It updates with every change you make.",
   },
@@ -166,15 +164,12 @@ export function ProspectCase({
                 <Compass className="h-4 w-4" aria-hidden /> Take a tour
               </button>
             </div>
-            <div data-tour="colours">
-              <Legend />
-            </div>
             {problem && (
               <p role="alert" className="text-sm font-semibold text-bad">
                 {problem}
               </p>
             )}
-            <HoursTable r={r} staffTone={tones} />
+            <CalculationTable r={r} staffTone={tones} capShare={settings.cap_dept_share} editable />
             <p className="no-print text-xs text-deck-ink/60">
               Changes are saved to this link, where your Techjays contact can see them.
             </p>

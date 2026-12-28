@@ -9,7 +9,7 @@ const TABS = [
 ] as const;
 
 /**
- * The prospect's two views. Both stay on the page, so "Save as PDF" prints them together. The CXO summary tab glows
+ * The prospect's two views. "Save as PDF" always prints the CXO summary: it has the calculator's table too. Its tab glows
  * to invite a click: moving light until it is first opened, a still glow after that.
  */
 export function ProspectTabs({
@@ -76,7 +76,7 @@ export function ProspectTabs({
           role="tabpanel"
           id={`view-${key}`}
           aria-labelledby={`tab-${key}`}
-          className={cn("space-y-6", open !== key && "hidden print:block")}
+          className={cn("space-y-6", open !== key && "hidden", key === "summary" ? "print:block" : "print:hidden")}
         >
           {views[key]}
         </div>
