@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
+import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -7,7 +8,10 @@ const TABS = [
   { key: "summary", label: "CXO summary" },
 ] as const;
 
-/** The prospect's two views. Both stay on the page, so "Save as PDF" prints them together. */
+/**
+ * The prospect's two views. Both stay on the page, so "Save as PDF" prints them together. The CXO summary tab glows
+ * to invite a click: moving light until it is first opened, a still glow after that.
+ */
 export function ProspectTabs({
   status,
   ...views
@@ -16,6 +20,11 @@ export function ProspectTabs({
   status?: ReactNode;
 }) {
   const [open, setOpen] = useState<(typeof TABS)[number]["key"]>("calculation");
+  const [seen, setSeen] = useState(false);
+  const show = (key: (typeof TABS)[number]["key"]) => {
+    setOpen(key);
+    if (key === "summary") setSeen(true);
+  };
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   return (
     <>
@@ -23,7 +32,7 @@ export function ProspectTabs({
         <div
           role="tablist"
           aria-label="Business case"
-          className="no-print inline-flex rounded-full bg-white p-1 shadow-sm"
+          className="no-print isolate inline-flex gap-1 rounded-full bg-white p-1 shadow-sm"
         >
           {TABS.map(({ key, label }, i) => (
             <button
@@ -37,18 +46,23 @@ export function ProspectTabs({
               aria-selected={open === key}
               aria-controls={`view-${key}`}
               tabIndex={open === key ? 0 : -1}
-              onClick={() => setOpen(key)}
+              onClick={() => show(key)}
               onKeyDown={(e) => {
                 if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
                 const other = 1 - i;
-                setOpen(TABS[other].key);
+                show(TABS[other].key);
                 buttons.current[other]?.focus();
               }}
               className={cn(
-                "rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4048C8]",
-                open === key ? "bg-[#191A42] text-white" : "text-deck-ink/70 hover:text-deck-ink",
+                "inline-flex items-center gap-1.5 rounded-full border-2 border-transparent px-[18px] py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4048C8]",
+                open === key
+                  ? "bg-[#191A42] text-white"
+                  : key === "summary"
+                    ? cn("cxo-glow text-deck-blue", !seen && "cxo-glow-live")
+                    : "text-deck-ink/70 hover:text-deck-ink",
               )}
             >
+              {key === "summary" && <Sparkles className="h-4 w-4" aria-hidden />}
               {label}
             </button>
           ))}

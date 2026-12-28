@@ -242,6 +242,64 @@ h2,
   }
 }
 
+/* ---------- The prospect's CXO summary tab: a ring of brand light with a glow behind it ---------- */
+@property --cxo-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+.cxo-glow {
+  --cxo-light: conic-gradient(from var(--cxo-angle), #4048c8, #6872ff, #d946ef, #e3a03c, #6872ff, #4048c8);
+  position: relative;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--cxo-light) border-box;
+}
+/* Behind the tab: the tab list is its own layer (isolate), so -1 stays above its white background. */
+.cxo-glow::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  z-index: -1;
+  border-radius: 9999px;
+  background: var(--cxo-light);
+  filter: blur(10px);
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.cxo-glow:hover::after {
+  opacity: 0.95;
+}
+.cxo-glow-live {
+  animation: cxo-turn 4s linear infinite;
+}
+.cxo-glow-live::after {
+  animation: cxo-breathe 2.2s ease-in-out infinite;
+}
+@keyframes cxo-turn {
+  to {
+    --cxo-angle: 360deg;
+  }
+}
+@keyframes cxo-breathe {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.05, 1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cxo-glow-live,
+  .cxo-glow-live::after {
+    animation: none;
+  }
+}
+
 /* ---------- Brand intro (components/motion/brand-intro.tsx) ---------- */
 .brand-intro {
   position: fixed;
