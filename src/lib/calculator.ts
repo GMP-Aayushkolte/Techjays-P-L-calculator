@@ -434,6 +434,11 @@ function hoursOnTask(row: OutputRow, hoursYear: number): number {
     : row.staff * row.timeShare * hoursYear;
 }
 
+/** The hours a year behind costToday (0 for an area with no staff). */
+export function hoursToday(row: OutputRow, { hoursYear }: Pick<CalcResult, "hoursYear">): number {
+  return hoursOnTask(row, hoursYear);
+}
+
 /** What that time costs the company today, before AI, at the row's team rate (0 for an area with no staff). */
 export function costToday(row: OutputRow, { hoursYear }: Pick<CalcResult, "hoursYear">): number {
   return hoursOnTask(row, hoursYear) * row.rate;

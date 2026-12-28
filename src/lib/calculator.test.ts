@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { AREAS, alignStaff, calculate, costToday, DEFAULT_SETTINGS, resolveSettings, type Inputs } from "./calculator";
+import {
+  AREAS,
+  alignStaff,
+  calculate,
+  costToday,
+  DEFAULT_SETTINGS,
+  hoursToday,
+  resolveSettings,
+  type Inputs,
+} from "./calculator";
 
 const s = { ...DEFAULT_SETTINGS };
 
@@ -40,6 +49,14 @@ describe("matches the reference sheet for GPRS", () => {
   it("B1 and B3 together save $1.89M a year", () => {
     expect((row(r, "B1").savedPerYear + row(r, "B3").savedPerYear) / 1e6).toBeCloseTo(1.89, 2);
   });
+});
+
+it("hours today = staff × time on task × work hours, and × the rate = cost today", () => {
+  const r = calculate({ inputs: { dept_customer_service: 5 }, settings: s });
+  const b7 = row(r, "B7");
+  expect(hoursToday(b7, r)).toBeCloseTo(4160, 6); // 5 × 40% × 2,080
+  expect(costToday(b7, r)).toBeCloseTo(4160 * 46.89, 6);
+  expect(hoursToday(row(r, "B1"), r)).toBe(0); // no staff
 });
 
 describe("areas", () => {
