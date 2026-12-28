@@ -133,7 +133,7 @@ h2,
     break-inside: avoid;
   }
   .calc-print {
-    zoom: 0.74;
+    zoom: 0.8;
   }
   /* The calculation table: tight rows, so all 14 areas and one total fit on a page. */
   .calc-table td {

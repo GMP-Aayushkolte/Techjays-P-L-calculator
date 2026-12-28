@@ -171,10 +171,7 @@ export function CxoDeck({
           <p className="mt-1 text-sm text-deck-ink/70">
             Per area, a year: the cost of the work today and what AI saves.
           </p>
-          <CalculationTable r={r} staffTone={staffTone} changed={changed} />
-          <p className="mt-2 text-xs text-deck-ink/60">
-            No team frees more than {Math.round(settings.cap_dept_share * 100)}% of its time.
-          </p>
+          <CalculationTable r={r} staffTone={staffTone} changed={changed} capShare={settings.cap_dept_share} />
         </div>
       </Slide>
 

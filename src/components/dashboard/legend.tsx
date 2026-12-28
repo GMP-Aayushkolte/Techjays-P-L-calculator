@@ -26,7 +26,7 @@ const CLIENT_LABEL: Partial<Record<Tone, string>> = {
 
 export function Legend() {
   const ed = useContext(EditContext);
-  const client = !ed || ed.client || ed.readOnly;
+  const client = !ed || ed.client;
   const items = ed?.client ? [{ tone: "yours" as const, label: "Changed by you" }, ...LEGEND] : LEGEND;
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink">
