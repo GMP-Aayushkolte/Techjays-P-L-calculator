@@ -132,6 +132,20 @@ h2,
   .avoid-break {
     break-inside: avoid;
   }
+  .calc-print {
+    zoom: 0.74;
+  }
+  /* The calculation table: tight rows, so all 14 areas and one total fit on a page. */
+  .calc-table td {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+  .calc-table tr {
+    break-inside: avoid;
+  }
+  .calc-table tfoot {
+    display: table-row-group;
+  }
 }
 
 /* ---------- Motion: quiet, quick, and off for anyone who asks for less ---------- */

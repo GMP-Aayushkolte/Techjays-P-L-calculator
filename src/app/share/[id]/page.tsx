@@ -4,8 +4,6 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { openSavedCase } from "@/lib/saved-case";
 import { CostPerEmployeeStep } from "@/components/dashboard/cost-per-employee";
-import { HoursTable } from "@/components/dashboard/hours-table";
-import { Legend } from "@/components/dashboard/legend";
 import { isUuid } from "@/lib/http";
 import { sampleSavedCase } from "@/lib/samples/sample-company";
 import { DeckShell } from "@/components/cxo/deck-shell";
@@ -53,7 +51,7 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  const { r, settings, staffTone } = saved.figures;
+  const { r, settings, staffTone, changed } = saved.figures;
   if (r.costSavings <= 0) {
     return (
       <DeckShell company={company} date={date}>
@@ -76,17 +74,17 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
         logoUrl={saved.company.logo_url ?? null}
         r={r}
         settings={settings}
+        staffTone={staffTone}
+        changed={changed}
       />
 
       {/* Appendix */}
       <details className="print-break group rounded-[28px] bg-white p-6 shadow-[0_10px_40px_rgb(60_70_160/0.06)] md:p-8">
         <summary className="cursor-pointer list-none text-2xl font-bold text-deck-ink">
           <span className="no-print mr-2 inline-block text-deck-blue transition group-open:rotate-90">›</span>
-          Appendix: <span className="text-deck-blue">how every number is calculated</span>
+          Appendix: <span className="text-deck-blue">how the cost per employee is calculated</span>
         </summary>
         <div className="mt-5 space-y-3">
-          <Legend />
-          <HoursTable r={r} staffTone={staffTone} />
           <CostPerEmployeeStep r={r} />
         </div>
       </details>

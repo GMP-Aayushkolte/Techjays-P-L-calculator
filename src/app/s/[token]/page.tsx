@@ -24,8 +24,13 @@ export default async function SharedSummaryPage({ params }: { params: Promise<{ 
   const share = await openShare(createAdminClient(), token);
   const saved = share && openSavedCase(share.saved);
   if (!share || !saved?.figures) notFound();
-  const { source, settings: original } = saved.figures;
+  const { source, settings: original, staffTone, changed } = saved.figures;
   const { r, settings } = prospectResult(prospectBase(source.inputs, source.origins, original), share.edits);
+  // Staff numbers the prospect typed in are their company's own data to a colleague.
+  const tones = {
+    ...staffTone,
+    ...Object.fromEntries(Object.keys(share.edits.inputs).map((k) => [k, "prospect" as const])),
+  };
   const { name, domain, logo_url } = saved.company;
 
   return (
@@ -35,7 +40,15 @@ export default async function SharedSummaryPage({ params }: { params: Promise<{ 
         Shared by <strong className="font-semibold text-deck-ink">{share.sender}</strong>
       </p>
       <ShareBar token={token} />
-      <CxoDeck company={name} domain={domain} logoUrl={logo_url ?? null} r={r} settings={settings} />
+      <CxoDeck
+        company={name}
+        domain={domain}
+        logoUrl={logo_url ?? null}
+        r={r}
+        settings={settings}
+        staffTone={tones}
+        changed={changed.filter((k) => !(k in share.edits.settings))}
+      />
     </DeckShell>
   );
 }

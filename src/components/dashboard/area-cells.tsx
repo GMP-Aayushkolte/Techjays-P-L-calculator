@@ -86,7 +86,11 @@ export function RateChip({ row, className }: { row: OutputRow; className?: strin
           v={`$${row.rate.toFixed(2)}`}
           label={`Cost per hour for ${DEPT_NOUN[row.dept]}`}
           tone={tone}
-          edit={ed ? { value: row.rate, kind: "usd", onSave: (v) => ed.setSetting(key, v) } : undefined}
+          edit={
+            ed && (ed.canEdit?.(key) ?? true)
+              ? { value: row.rate, kind: "usd", onSave: (v) => ed.setSetting(key, v) }
+              : undefined
+          }
           className={className}
           compact
         />

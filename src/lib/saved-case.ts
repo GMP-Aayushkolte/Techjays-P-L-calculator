@@ -23,6 +23,8 @@ export interface SavedCase {
     r: CalcResult;
     settings: Settings;
     staffTone: StaffTone;
+    /** Settings the AE changed for this company. */
+    changed: string[];
     /** What it was worked out from. Server only: can hold numbers from the call that clients don't see. */
     source: { inputs: Inputs; origins: Record<string, string | null> };
   } | null;
@@ -52,6 +54,7 @@ export function openSavedCase(row: SavedRow): SavedCase {
       // warnings written for the AE.
       r: { ...r, flags: [], caps: [] },
       settings,
+      changed: Object.keys(meta.overrides ?? {}),
       source: { inputs, origins },
       staffTone: Object.fromEntries(
         meta.fields.filter((f) => f.field.startsWith("dept_")).map((f) => [f.field, inputTone(f.origin, f.value)]),

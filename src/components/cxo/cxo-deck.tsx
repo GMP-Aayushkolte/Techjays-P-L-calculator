@@ -14,11 +14,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/brand/company-logo";
-import { Bar, Reveal } from "@/components/motion/reveal";
+import { Reveal } from "@/components/motion/reveal";
 import { costToday, type CalcResult, type Settings } from "@/lib/calculator";
 import { rateLabel, regionForRate, teamRates } from "@/lib/regions";
+import type { StaffTone } from "@/lib/tones";
 import { cn, fmt } from "@/lib/utils";
-import { AREA_ICON, OUTCOME } from "./area-story";
+import { AREA_ICON } from "./area-story";
+import { CalculationTable } from "./calculation-table";
 import { CoverFact, GlassRing, NextStep, Slide, SlideTitle, Stat, lineByLine } from "./deck-parts";
 
 /** $2.35B, $641M, $27.9M, $239k: never more than three significant figures. */
@@ -42,12 +44,18 @@ export function CxoDeck({
   logoUrl = null,
   r,
   settings,
+  staffTone,
+  changed,
 }: {
   company: string;
   domain?: string | null;
   logoUrl?: string | null;
   r: CalcResult;
   settings: Settings;
+  /** Where each staff count came from, for the colours in the table. */
+  staffTone: StaffTone;
+  /** Settings the AE changed, for the same colours. */
+  changed?: string[];
 }) {
   const counted = r.rows.filter((x) => x.counted > 0).sort((a, b) => b.counted - a.counted);
   const hoursBack = counted.reduce((a, x) => a + x.hoursSaved * x.capFactor, 0);
@@ -55,7 +63,6 @@ export function CxoDeck({
   // Where to start: the two biggest areas, or the only one.
   const first = counted.slice(0, 2);
   const firstSaved = first.reduce((a, x) => a + x.counted, 0);
-  const safetyPct = Math.round(r.safety * 100);
   // The calculator's two numbers: what the work costs today, and how much of it AI saves.
   const areas = r.rows
     .filter((x) => x.basis !== "missing")
@@ -113,7 +120,7 @@ export function CxoDeck({
             <CoverFact
               i={6}
               icon={Rocket}
-              label="Time to value"
+              label="Approx. time to value"
               value={`Live in ${r.monthsToLive} months`}
               note={`Savings start in month ${r.monthsToLive + 1}`}
             />
@@ -159,85 +166,16 @@ export function CxoDeck({
           />
         </div>
 
-        <h3 className="mt-10 text-xl font-bold text-deck-blue">What you&apos;re spending at the moment</h3>
-        <p className="mt-1 text-sm text-deck-ink/70">Per area, a year: the cost of the work today and what AI saves.</p>
-        <div className="mt-4 overflow-x-auto rounded-[22px] border border-deck-line bg-white">
-          <table className="w-full min-w-[640px] text-sm tnum">
-            <thead>
-              <tr className="border-b border-deck-line text-left text-xs text-deck-ink/60">
-                <th className="py-3 pl-5 pr-3 font-medium">Area</th>
-                <th className="px-3 py-3 text-right font-medium">Team</th>
-                <th className="px-3 py-3 text-right font-medium">Time on task</th>
-                <th className="px-3 py-3 text-right font-medium">Rate / hour</th>
-                <th className="px-3 py-3 text-right font-medium">Cost today</th>
-                <th className="px-3 py-3 text-right font-semibold text-deck-ink">Saved by AI</th>
-                <th className="py-3 pl-3 pr-5 text-right font-medium">Share saved</th>
-              </tr>
-            </thead>
-            <tbody>
-              {areas.map(({ row, now }) => {
-                const Icon = AREA_ICON[row.id];
-                return (
-                  <tr key={row.id} className="avoid-break border-b border-deck-line last:border-0 even:bg-deck-sky/40">
-                    <td className="py-2.5 pl-5 pr-3">
-                      <span className="flex items-center gap-3">
-                        <Icon className="h-5 w-5 shrink-0 text-deck-blue" strokeWidth={1.7} />
-                        <span className="min-w-0">
-                          <span className="block font-semibold text-deck-ink">{row.name}</span>
-                          <span className="block text-xs text-deck-ink/60">{OUTCOME[row.id]}</span>
-                        </span>
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-right text-deck-ink">
-                      {row.basis === "discovery" ? "from the call" : intl(row.staff)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right text-deck-ink">
-                      {row.basis === "discovery"
-                        ? `${intl(row.estimates ?? 0)} × ${intl(row.minutes ?? 0)} min`
-                        : pctText(row.timeShare)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right text-deck-ink">${row.rate.toFixed(2)}</td>
-                    <td className="px-3 py-2.5 text-right text-deck-ink/80">{money(now)}</td>
-                    <td className="px-3 py-2.5 text-right font-bold text-deck-ink">{money(row.counted)}</td>
-                    <td className="py-2.5 pl-3 pr-5">
-                      <span className="flex items-center justify-end gap-2">
-                        <span className="text-xs text-deck-ink/70">{now > 0 ? pctText(row.counted / now) : "–"}</span>
-                        <Bar
-                          value={now > 0 ? Math.min(1, row.counted / now) : 0}
-                          className="bg-deck-blue"
-                          trackClassName="h-1.5 w-16 bg-deck-lilac"
-                        />
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-deck-ink/70 bg-deck-sky/50">
-                <td className="py-3 pl-5 pr-3 font-bold text-deck-ink" colSpan={4}>
-                  Every area, a year
-                </td>
-                <td className="px-3 py-3 text-right font-semibold text-deck-ink">{money(costNow)}</td>
-                <td className="px-3 py-3 text-right text-base font-bold text-deck-blue">{money(saved)}</td>
-                <td className="py-3 pl-3 pr-5 text-right text-xs font-semibold text-deck-ink">{pctText(savedShare)}</td>
-              </tr>
-            </tfoot>
-          </table>
+        <div className="print-break calc-print mt-10 print:mt-0">
+          <h3 className="text-xl font-bold text-deck-blue">What you&apos;re spending at the moment</h3>
+          <p className="mt-1 text-sm text-deck-ink/70">
+            Per area, a year: the cost of the work today and what AI saves.
+          </p>
+          <CalculationTable r={r} staffTone={staffTone} changed={changed} />
+          <p className="mt-2 text-xs text-deck-ink/60">
+            No team frees more than {Math.round(settings.cap_dept_share * 100)}% of its time.
+          </p>
         </div>
-        <p className="mt-2 text-xs text-deck-ink/60">
-          Cost today = team × work hours × time on task ×{" "}
-          {r.mixedRates
-            ? `the team's rate ($${r.costPerHour.toFixed(2)} an hour; ${teamRates(r)
-                .map((t) => `${t.label} $${t.rate.toFixed(2)}`)
-                .join(", ")})`
-            : `$${r.costPerHour.toFixed(2)} an hour`}
-          . Saved by AI ={" "}
-          {r.safety < 1
-            ? `only ${safetyPct}% of the time Techjays has cut for other clients, and no team frees`
-            : "cost today × the AI time cut for that kind of work, and no team frees"}{" "}
-          more than {Math.round(settings.cap_dept_share * 100)}% of its time.
-        </p>
       </Slide>
 
       {/* Slide 3: why the numbers hold, as the deck's "The Difference We Bring" band */}

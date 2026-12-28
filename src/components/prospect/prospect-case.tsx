@@ -143,6 +143,7 @@ export function ProspectCase({
                 logoUrl={company.logoUrl}
                 r={r}
                 settings={settings}
+                staffTone={tones}
               />
             </>
           ) : (

@@ -36,6 +36,8 @@ export interface Editor {
   /** Set on a prospect's own link: client wording, and only the numbers canEdit allows can change. */
   client?: boolean;
   canEdit?: (key: string) => boolean;
+  /** Nothing can be changed here: the CXO summary. Client wording, no "click to change". */
+  readOnly?: boolean;
 }
 export const EditContext = createContext<Editor | null>(null);
 
