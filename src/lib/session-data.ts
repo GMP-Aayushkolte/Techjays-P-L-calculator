@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEFAULT_SETTINGS, isDeptRateKey } from "./calculator";
+import { DEFAULT_SETTINGS, RETIRED_SETTINGS, isDeptRateKey } from "./calculator";
 import type { DbSource } from "./fields";
 import { isMissingColumn, one } from "./supabase/rows";
 
@@ -203,6 +203,7 @@ export function cleanOverrides(v: unknown): Record<string, number> {
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
     const n = Number(x);
     if (!Number.isFinite(n)) continue;
+    if (RETIRED_SETTINGS.has(k)) continue;
     if (k in DEFAULT_SETTINGS && n >= 0) out[k] = n;
     else if (isDeptRateKey(k) && (n >= 0 || n === -1)) out[k] = n;
   }

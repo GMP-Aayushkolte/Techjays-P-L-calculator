@@ -26,7 +26,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
   return (
     <StepCard
       title="Hours saved by AI, area by area"
-      sub={`Each row: staff × work hours × time on the task × AI time cut × safety cut.${e.ed?.client ? " Click a number under Staff in team or Time on task, or a cost per hour, to change it." : e.ed ? " Click any coloured number to change it." : ""}`}
+      sub={`Each row: staff × work hours × time on the task × AI time cut${r.safety < 1 ? " × safety cut" : ""}.${e.ed?.client ? " Click a number under Staff in team or Time on task, or a cost per hour, to change it." : e.ed ? " Click any coloured number to change it." : ""}`}
     >
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-xs text-ink-muted">
         <span className="mr-1 font-semibold text-ink">Same for every row</span>
@@ -36,12 +36,8 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
           tone={e.tone("work_hours_year")}
           edit={e.setting("work_hours_year", r.hoursYear, "num")}
         />
-        <Chip
-          v={r.safety}
-          label="safety cut"
-          tone={e.tone("safety_cut")}
-          edit={e.setting("safety_cut", r.safety, "num")}
-        />
+        {/* Only on links shared before the safety cut was retired. */}
+        {r.safety < 1 && <Chip v={r.safety} label="safety cut" tone={e.tone("safety_cut")} />}
         <span className="ml-1">
           Current spend = staff × {fmt.int(r.hoursYear)} h × time on task × cost per hour · Saved a year = hours saved ×
           cost per hour

@@ -232,8 +232,11 @@ export function CxoDeck({
                 .map((t) => `${t.label} $${t.rate.toFixed(2)}`)
                 .join(", ")})`
             : `$${r.costPerHour.toFixed(2)} an hour`}
-          . Saved by AI keeps only {safetyPct}% of the time Techjays has cut for other clients, and no team frees more
-          than {Math.round(settings.cap_dept_share * 100)}% of its time.
+          . Saved by AI ={" "}
+          {r.safety < 1
+            ? `only ${safetyPct}% of the time Techjays has cut for other clients, and no team frees`
+            : "cost today × the AI time cut for that kind of work, and no team frees"}{" "}
+          more than {Math.round(settings.cap_dept_share * 100)}% of its time.
         </p>
       </Slide>
 
@@ -246,7 +249,10 @@ export function CxoDeck({
           </div>
           <div className="grid gap-3 md:grid-cols-2 print:grid-cols-2">
             {trustPoints(r, settings).map((t) => (
-              <div key={t.title} className="flex items-start gap-4 rounded-[20px] bg-white p-4">
+              <div
+                key={t.title}
+                className="flex items-start gap-4 rounded-[20px] bg-white p-4 md:last:odd:col-span-2 print:last:odd:col-span-2"
+              >
                 <span
                   className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white", t.tone)}
                 >
@@ -326,12 +332,17 @@ function trustPoints(
   settings: Settings,
 ): { icon: LucideIcon; tone: string; title: string; text: string }[] {
   return [
-    {
-      icon: Percent,
-      tone: "bg-[#6872FF]",
-      title: `Only ${Math.round(r.safety * 100)}% of proven savings counted`,
-      text: "Of the time savings Techjays has delivered for other clients, the rest is left out as a safety margin.",
-    },
+    // Only on summaries shared before the safety cut was retired.
+    ...(r.safety < 1
+      ? [
+          {
+            icon: Percent,
+            tone: "bg-[#6872FF]",
+            title: `Only ${Math.round(r.safety * 100)}% of proven savings counted`,
+            text: "Of the time savings Techjays has delivered for other clients, the rest is left out as a safety margin.",
+          },
+        ]
+      : []),
     {
       icon: Landmark,
       tone: "bg-[#191A42]",

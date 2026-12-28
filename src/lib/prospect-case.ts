@@ -15,7 +15,7 @@ export interface ProspectBase {
 }
 
 // Prospects change facts about their own company: staff, time on the task and cost per hour. The AI time cut
-// and the safety cut are Techjays' to set, so they are shown but locked.
+// is Techjays' to set, so it is shown but locked.
 const INPUTS = new Set<string>([...DEPARTMENTS.map((d) => d.key), "estimates_per_year", "minutes_per_estimate"]);
 const SHARES = new Set<string>(AREAS.map((a) => a.share));
 

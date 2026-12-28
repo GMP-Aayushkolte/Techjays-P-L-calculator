@@ -2,7 +2,7 @@
   Techjays ValueSight calculator: pure functions, no I/O.
   Runs in the browser on every keystroke and on the server when a result is saved.
 
-   • hours saved   = staff × work hours a year × time on the task × AI time cut × safety cut
+   • hours saved   = staff × work hours a year × time on the task × AI time cut
    • people        = hours saved ÷ work hours a year
    • saved a year  = people × cost per employee (cost per hour × work hours a year)
    • year-1 value  = saved a year × (12 − months to go live) ÷ 12
@@ -28,7 +28,8 @@ export const DEFAULT_SETTINGS = {
   cut_documents: 8 / 11, // (11 − 3) ÷ 11 = 72.7%
   // Assumptions, to replace with facts.
   cut_default: 0.4,
-  safety_cut: 0.6,
+  // Retired: 1 = off. Only results saved while it was in use still carry a lower one (see RETIRED_SETTINGS).
+  safety_cut: 1,
   months_to_live: 3,
   // Share of a department's time spent on each task (time on task).
   share_estimating: 0.6,
@@ -82,11 +83,17 @@ export type Settings = Record<SettingKey, number> & {
   [rate: `rate:${string}` | `people:${string}`]: number | undefined;
 };
 
+/**
+ * Settings no calculator uses any more: values still in the database are ignored. Results saved with one keep it,
+ * so a link already shared shows the numbers it was shared with.
+ */
+export const RETIRED_SETTINGS: ReadonlySet<string> = new Set<SettingKey>(["safety_cut"]);
+
 /** The defaults with the values from the calculator_settings table on top. Keys the app doesn't know are ignored. */
 export function resolveSettings(rows: { key: string; value: number | string }[]): Settings {
   const s: Settings = { ...DEFAULT_SETTINGS };
   for (const r of rows) {
-    if (r.key in s) s[r.key as SettingKey] = Number(r.value);
+    if (r.key in s && !RETIRED_SETTINGS.has(r.key)) s[r.key as SettingKey] = Number(r.value);
   }
   return s;
 }
@@ -320,6 +327,7 @@ export interface CalcResult {
   costPerEmployee: number;
   /** True when at least one team uses a rate other than costPerHour. */
   mixedRates: boolean;
+  /** Share of the saved time counted: 1, or lower on results saved before the safety cut was retired. */
   safety: number;
   /** Saved a year, over every area, after the cap. */
   costSavings: number;
@@ -413,7 +421,8 @@ function capTeam(rows: OutputRow[], share: number): CapNote | null {
   const staff = live[0]?.staff ?? 0;
   const people = live.reduce((a, r) => a + r.people, 0);
   const max = staff * share;
-  if (staff <= 0 || people <= max) return null;
+  // The margin ignores rounding: 14% + 16% of a team is 30%, not a hair over it.
+  if (staff <= 0 || people <= max + 1e-9) return null;
 
   const before = live.reduce((a, r) => a + r.counted, 0);
   for (const r of live) {

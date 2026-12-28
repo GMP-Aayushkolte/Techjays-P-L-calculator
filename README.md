@@ -28,7 +28,7 @@ The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook s
 
 1. In the SQL editor, run `supabase-full-setup.sql` (the project's existing setup; it is not in this repo and the app doesn't recreate it).
 2. Optional: run `supabase/security-hardening.sql`. The app itself doesn't need it (the server's secret key bypasses RLS), but it stops anyone who signs up through the Supabase API from writing to `app_users` or the settings.
-3. Run `supabase/calculator-v2.sql` once. It lets an AE's changed percentages and rates be saved with each calculator, and adds the reference-sheet settings (2,080 work hours, 0.6 safety cut, 3 months to go live).
+3. Run `supabase/calculator-v2.sql` once. It lets an AE's changed percentages and rates be saved with each calculator, and adds the reference-sheet settings (2,080 work hours, 3 months to go live).
 4. Optional: run `supabase/extra-settings.sql`, `supabase/new-areas.sql` and `supabase/cxo-caps.sql` to make the time-on-task shares (B1–B10, then B11–B15) and the 30% cap editable: change the values in the `calculator_settings` table (Supabase → Table Editor). Without the rows the app uses the same values as built-in defaults.
 5. **Users:** there is no sign-in. Anyone with the site's address can open every page. Lookups, edits and links are recorded against one shared `Guest` row in `app_users`, created on first use.
 
@@ -129,7 +129,7 @@ and CXO summary, with no links to the rest of the app.
 - Demo: on test sites without them, sending shows the email on screen, marked as not sent. Real sending starts once both are set. The live site never does this.
 - Run `supabase/prospect-links.sql`, then `supabase/prospect-edits.sql`, once first.
 - The prospect can change staff, time on task and cost per hour (`canEdit` in `src/lib/prospect-case.ts`); the AI time
-  cut and safety cut are locked. Changes are saved on the link (`prospect_links.edits`), never in the AE's calculator.
+  cut is locked. Changes are saved on the link (`prospect_links.edits`), never in the AE's calculator.
 - A link shows the numbers saved when it was made (a `calculator_results` row); later edits need a new link.
 - Staff can switch a link off, and on again, in the same panel. Unknown and switched-off links show the same page.
 - Sharing: **Send by email** and **Copy link** on the CXO summary make a link of their own, `/s/{token}`, that shows only
@@ -171,8 +171,9 @@ The site follows the Techjays Brand Guidelines 2026. DRG is the secondary brand.
 All formulas are in `src/lib/calculator.ts` (pure functions, tested in `calculator.test.ts`):
 
 - **Cost today** per area = staff × share of time on the task × work hours a year × cost per hour.
-- **Saved by AI** = that time × the AI time cut × the safety cut, valued at the same cost per hour.
+- **Saved by AI** = that time × the AI time cut, valued at the same cost per hour.
   One department can free at most 30% of its people across all its areas.
+- The 0.6 **safety cut** is retired: `safety_cut` in `calculator_settings` is ignored. Results saved with it keep it, so links already shared don't change.
 - **Year 1** counts nothing for the months it takes to go live; **3 years** = year 1 + two full years.
 - There is no TechJays price, ROI or payback in the calculator: it shows the cost of the work today and what AI saves.
 - Only cost savings count. Extra revenue from a higher win rate (once area B2) was dropped, so the ids go B1, B3–B15.

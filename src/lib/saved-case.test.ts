@@ -27,6 +27,13 @@ describe("openSavedCase", () => {
     expect(figures!.r.rows).toEqual(direct.rows);
     expect(figures!.settings.safety_cut).toBe(0.5);
   });
+  it("keeps the safety cut a result was shared with", () => {
+    const shared = { ...row, inputs: { ...row.inputs, overrides: {} } };
+    const at = (safety_cut: number) =>
+      openSavedCase({ ...shared, settings: { ...DEFAULT_SETTINGS, safety_cut } }).figures!.r;
+    expect(at(0.6).safety).toBe(0.6);
+    expect(at(0.6).rows[1].hoursSaved).toBeCloseTo(at(1).rows[1].hoursSaved * 0.6, 6);
+  });
   it("leaves out what is meant for the AE only", () => {
     expect(direct.flags.length + direct.caps.length).toBeGreaterThan(0);
     const { figures } = openSavedCase(row);

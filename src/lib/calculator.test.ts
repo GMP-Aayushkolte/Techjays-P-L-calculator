@@ -34,20 +34,20 @@ describe("matches the reference sheet for GPRS", () => {
   it("cost per employee = $46.89 × 2,080", () => {
     expect(r.costPerEmployee).toBeCloseTo(97_531.2, 1);
   });
-  it("B1 estimating: 39 × 2,080 × 60% × 70% × 0.6 = 20,442 h → 9.83 people → $959k", () => {
+  it("B1 estimating: 39 × 2,080 × 60% × 70% = 34,070 h → 16.38 people → $1.60M", () => {
     const b1 = row(r, "B1");
-    expect(b1.hoursSaved).toBeCloseTo(20_442.24, 1);
-    expect(b1.people).toBeCloseTo(9.83, 2);
-    expect(b1.savedPerYear / 1000).toBeCloseTo(958.5, 0);
+    expect(b1.hoursSaved).toBeCloseTo(34_070.4, 1);
+    expect(b1.people).toBeCloseTo(16.38, 2);
+    expect(b1.savedPerYear / 1000).toBeCloseTo(1597.6, 0);
   });
-  it("B3 documents: 88 admin × 2,080 × 25% × 72.7% × 0.6 = 19,968 h → $936k", () => {
+  it("B3 documents: 88 admin × 2,080 × 25% × 72.7% = 33,280 h → $1.56M", () => {
     const b3 = row(r, "B3");
-    expect(b3.hoursSaved).toBeCloseTo(19_968, 0);
-    expect(b3.people).toBeCloseTo(9.6, 2);
-    expect(b3.savedPerYear / 1000).toBeCloseTo(936.3, 0);
+    expect(b3.hoursSaved).toBeCloseTo(33_280, 0);
+    expect(b3.people).toBeCloseTo(16, 2);
+    expect(b3.savedPerYear / 1000).toBeCloseTo(1560.5, 0);
   });
-  it("B1 and B3 together save $1.89M a year", () => {
-    expect((row(r, "B1").savedPerYear + row(r, "B3").savedPerYear) / 1e6).toBeCloseTo(1.89, 2);
+  it("B1 and B3 together save $3.16M a year, before the cap", () => {
+    expect((row(r, "B1").savedPerYear + row(r, "B3").savedPerYear) / 1e6).toBeCloseTo(3.16, 2);
   });
 });
 
@@ -76,7 +76,7 @@ describe("discovery inputs replace assumptions", () => {
     const r = calculate({ ...base, inputs: { ...gprs, estimates_per_year: 2400, minutes_per_estimate: 240 } });
     const b1 = row(r, "B1");
     expect(b1.basis).toBe("discovery");
-    expect(b1.hoursSaved).toBeCloseTo(((2400 * 240) / 60) * 0.7 * 0.6, 6);
+    expect(b1.hoursSaved).toBeCloseTo(((2400 * 240) / 60) * 0.7, 6);
   });
 });
 
@@ -94,22 +94,35 @@ describe("edge cases", () => {
     expect(st.cost_per_hour).toBe(50);
     expect(st.work_hours_year).toBe(2080);
   });
+  it("ignores the retired safety cut still in the database", () => {
+    const st = resolveSettings([{ key: "safety_cut", value: "0.6" }]);
+    const b7 = row(calculate({ inputs: { dept_customer_service: 5 }, settings: st }), "B7");
+    expect(b7.hoursSaved).toBeCloseTo(5 * 0.4 * 2080 * 0.4, 6); // 1,664 h, nothing taken off
+  });
 });
 
 describe("credibility caps", () => {
-  it("GPRS needs no cap and raises no flag", () => {
+  it("GPRS: only estimating and admin reach the cap", () => {
     const r = calculate(base);
-    expect(r.caps).toEqual([]);
     expect(r.flags).toEqual([]);
-    expect(row(r, "B1").counted).toBeCloseTo(row(r, "B1").savedPerYear, 6);
+    expect(r.caps).toHaveLength(2);
+    expect(r.caps[0].text).toContain("B1 would free");
+    expect(r.caps[1].text).toContain("B3 + B4 would free");
+    expect(row(r, "B8").counted).toBeCloseTo(row(r, "B8").savedPerYear, 6);
+  });
+
+  it("a team at exactly 30% is not capped", () => {
+    // Finance: 35% × 40% + 20% × 80% = 30%.
+    for (let staff = 1; staff <= 200; staff++)
+      expect(calculate({ inputs: { dept_finance: staff }, settings: s }).caps).toEqual([]);
   });
 
   it("one department frees at most 30% of its people", () => {
     const r = calculate({ ...base, settings: { ...s, share_estimating: 1 } });
     const b1 = row(r, "B1");
-    expect(b1.people).toBeCloseTo(39 * 0.7 * 0.6, 6); // 16.4 people before the cap
+    expect(b1.people).toBeCloseTo(39 * 0.7, 6); // 27.3 people before the cap
     expect(b1.counted).toBeCloseTo(39 * 0.3 * r.costPerEmployee, 2); // 11.7 people counted
-    expect(r.caps).toHaveLength(1);
+    expect(r.caps).toHaveLength(2); // and admin, as above
     expect(r.caps[0].text).toContain("counted at most 30%");
   });
 });
