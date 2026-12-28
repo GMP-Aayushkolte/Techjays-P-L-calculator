@@ -36,9 +36,7 @@ export default async function SharesPage({ searchParams }: { searchParams: Promi
         </p>
       </div>
       {links.length === 0 && (
-        <p className="rounded-card border border-line bg-card p-6 text-sm text-ink-muted">
-          No prospect links yet. Open a company&apos;s calculator and click Share with prospect to make one.
-        </p>
+        <p className="rounded-card border border-line bg-card p-6 text-sm text-ink-muted">No prospect links yet.</p>
       )}
       {links.map((link) => (
         <LinkCard key={link.id} link={link} />

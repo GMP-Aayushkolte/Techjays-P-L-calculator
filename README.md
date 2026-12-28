@@ -120,10 +120,10 @@ Any Node 20+ server works too: `npm run build && npm start`.
 
 ## Prospect links
 
-**Share with prospect** on the calculator makes a private link, `/p/{token}`. It opens that company's Calculation view
+A private link, `/p/{token}`, made with `POST /api/sessions/{id}/links` (the calculator has no button for it), opens that company's Calculation view
 and CXO summary, with no links to the rest of the app.
 
-- **Send** emails the link to the prospect from the sender address, which also gets the replies; **Copy link** makes one to send yourself.
+- With `send: true` the link is emailed to `recipient` from the sender address, which also gets the replies; without it, the link is only made.
 - Email settings: `RESEND_API_KEY` and `EMAIL_FROM`, or the one row of `email_settings` in Supabase (run
   `supabase/email-settings.sql`, then fill it in the Table Editor), which comes first and needs no rebuild.
 - Demo: on test sites without them, sending shows the email on screen, marked as not sent. Real sending starts once both are set. The live site never does this.
@@ -131,7 +131,7 @@ and CXO summary, with no links to the rest of the app.
 - The prospect can change staff, time on task and cost per hour (`canEdit` in `src/lib/prospect-case.ts`); the AI time
   cut and safety cut are locked. Changes are saved on the link (`prospect_links.edits`), never in the AE's calculator.
 - A link shows the numbers saved when it was made (a `calculator_results` row); later edits need a new link.
-- Staff can switch a link off, and on again, in the same panel. Unknown and switched-off links show the same page.
+- A link can be switched off, and on again, through the same route. Unknown and switched-off links show the same page.
 - Sharing: **Send by email** and **Copy link** on the CXO summary make a link of their own, `/s/{token}`, that shows only
   the summary, frozen as it was. Run `supabase/prospect-shares.sql` once first. Each row in `prospect_shares` holds who
   shared it, with whom, and when it was first and last opened; `parent_id` is set when a recipient passes it on.

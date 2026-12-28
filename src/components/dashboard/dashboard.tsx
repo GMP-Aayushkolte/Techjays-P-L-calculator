@@ -20,12 +20,11 @@ import { EditHistory } from "./edit-history";
 import { GuidedTour } from "./guided-tour";
 import { Legend } from "./legend";
 import { ReturnOverview } from "./return-overview";
-import { SharePanel } from "./share-panel";
 import { StaffTable } from "./staff-table";
 import { useSession } from "./use-session";
 
 type View = "overview" | "calculation";
-type Panel = "call" | "share" | "history";
+type Panel = "call" | "history";
 
 /** The AE's calculator for one company: the overview, the Calculation view and the side sheets. */
 export function Dashboard({
@@ -150,7 +149,6 @@ export function Dashboard({
           onCall={() => setPanel("call")}
           onHistory={() => setPanel("history")}
           onSave={() => save("save")}
-          onProspect={() => setPanel("share")}
           onShare={() => save("share")}
         />
         {(api.error || notice) && (
@@ -215,15 +213,6 @@ export function Dashboard({
           <DiscoveryPanel api={api} />
           <FirmographicsPanel api={api} />
         </div>
-      </Sheet>
-
-      <Sheet
-        open={panel === "share"}
-        onOpenChange={(o) => setPanel(o ? "share" : null)}
-        title="Share with prospect"
-        description="A private link that opens only this company's calculator and CXO summary, with no sign-in."
-      >
-        <SharePanel api={api} />
       </Sheet>
 
       <Sheet
