@@ -306,7 +306,7 @@ function trustPoints(
     {
       icon: Hourglass,
       tone: "bg-[#E3A03C]",
-      title: "No value while it is built",
+      title: "We only count savings once you're live",
       text: `Year 1 counts nothing for the ${r.monthsToLive} months it takes to go live.`,
     },
   ];
