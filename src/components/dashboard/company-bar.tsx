@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, History, Loader2, PencilLine, Save } from "lucide-react";
+import { ArrowRight, History, Link2, Loader2, PencilLine, Save } from "lucide-react";
 import { CompanyLogo } from "@/components/brand/company-logo";
 import { Button } from "@/components/ui/button";
 import { timeAgo } from "@/lib/utils";
@@ -14,6 +14,7 @@ export function CompanyBar({
   onCall,
   onHistory,
   onSave,
+  onProspect,
   onShare,
 }: {
   api: SessionApi;
@@ -22,6 +23,7 @@ export function CompanyBar({
   onCall: () => void;
   onHistory: () => void;
   onSave: () => void;
+  onProspect: () => void;
   onShare: () => void;
 }) {
   const { company } = api.data;
@@ -88,6 +90,9 @@ export function CompanyBar({
         </Button>
         <Button variant="outline" size="sm" onClick={onSave} disabled={api.saving}>
           <Save className="h-4 w-4" /> Save
+        </Button>
+        <Button variant="outline" size="sm" onClick={onProspect}>
+          <Link2 className="h-4 w-4" /> Share with prospect
         </Button>
         <Button data-tour="cxo" variant="cta" size="md" onClick={onShare} disabled={api.saving} className="text-[15px]">
           Open CXO summary <ArrowRight className="h-4 w-4" />
