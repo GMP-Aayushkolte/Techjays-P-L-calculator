@@ -58,6 +58,7 @@ export function PeoplePanel({
   preview,
   refreshKey,
   counting,
+  quickOnly,
 }: {
   sessionId: string;
   company: string;
@@ -69,6 +70,8 @@ export function PeoplePanel({
   refreshKey?: string;
   /** A staff count is still running for this lookup. */
   counting?: boolean;
+  /** Only the quick department totals came in, not the full count that carries the names. */
+  quickOnly?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -179,16 +182,17 @@ export function PeoplePanel({
               <>
                 <p className="font-semibold text-ink">Counting the people at {company}…</p>
                 <p className="mt-1">
-                  Apollo, MoltSets and OpenAI take 1 to 5 minutes. The list and the staff numbers fill in here on their
-                  own.
+                  Apollo, MoltSets and OpenAI take 1 to 5 minutes, or up to 30 for very large companies. The list and
+                  the staff numbers fill in here on their own.
                 </p>
               </>
             ) : (
               <>
                 <p className="font-semibold text-ink">No names yet for {company}</p>
                 <p className="mt-1">
-                  No people were found, or the last count is older than the people list. Click Refresh at the top to
-                  count again.
+                  {quickOnly
+                    ? "The full count, which brings the names, has not come in. The staff numbers here are from a quick first count that covers only some departments. Click Refresh at the top to try again."
+                    : "No people were found, or the last count is older than the people list. Click Refresh at the top to count again."}
                 </p>
               </>
             )}

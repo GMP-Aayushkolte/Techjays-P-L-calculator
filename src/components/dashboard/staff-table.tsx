@@ -24,6 +24,9 @@ export function StaffTable({ api, preview }: { api: SessionApi; preview: boolean
   // Folded by default, like a dropdown: the header (total staff) shows, the departments and people open on click.
   const [open, setOpen] = useState(false);
 
+  // Only the quick first count is in: some departments have no number yet, and there are no names.
+  const quickOnly = !preview && !api.staffStamp && total > 0;
+
   const footer = employees ? (
     used.scaled ? (
       <>
@@ -62,9 +65,13 @@ export function StaffTable({ api, preview }: { api: SessionApi; preview: boolean
           <div>
             <h3 className="font-heading text-[17px] font-bold leading-tight text-ink">Staff per department</h3>
             <p className="mt-0.5 text-xs text-ink-muted">
-              {open
-                ? "Apollo, MoltSets and Clay profiles, each person counted once, sorted by job title. Click a department to see its people."
-                : "Click to see the count per department and the people found."}
+              {quickOnly
+                ? api.staffPending
+                  ? "Quick first count. The full count is still running and fills in the other departments and the names."
+                  : "Quick first count only: the full count has not come in, so some departments and the names are missing."
+                : open
+                  ? "Apollo, MoltSets and Clay profiles, each person counted once, sorted by job title. Click a department to see its people."
+                  : "Click to see the count per department and the people found."}
             </p>
           </div>
         </div>
@@ -184,6 +191,7 @@ export function StaffTable({ api, preview }: { api: SessionApi; preview: boolean
                   onDept={setPeopleDept}
                   refreshKey={api.staffStamp}
                   counting={api.staffPending}
+                  quickOnly={quickOnly}
                   preview={preview}
                 />
               </div>

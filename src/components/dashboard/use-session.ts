@@ -5,9 +5,9 @@ import { calculate, resolveSettings, type Inputs } from "@/lib/calculator";
 import { withPeopleRates, type CountryMix } from "@/lib/regions";
 import { inputTone, type InputTone } from "@/lib/tones";
 import type { PeoplePage } from "@/app/api/sessions/[id]/people/route";
+import { fullCountStamp, staffWaitMs } from "@/lib/staff-count";
 import { PREVIEW_MIX, applyLocally } from "./preview-mode";
 
-const STAFF_WAIT_MS = 8 * 60_000; // the staff count (Apollo + MoltSets + OpenAI) takes 1-5 minutes after a lookup
 const CLAY_WAIT_MS = 45_000; // stop showing "loading" if Clay hasn't called back in 45 seconds
 const POLL_MS = 5_000;
 const STAFF_POLL_MS = 10_000;
@@ -137,16 +137,14 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   usePoll(clayPending, POLL_MS, openedAt + CLAY_WAIT_MS, reload, () => setClayTimedOut(true));
 
   // The staff count and the people list land a few minutes after a lookup: poll until they do, so nobody
-  // has to reload. "Arrived" = department counts saved at or after this lookup.
-  const staffStamp = data.facts
-    .filter((f) => f.field_key.startsWith("dept_") && f.source === "apollo")
-    .reduce((m, f) => (f.fetched_at && f.fetched_at > m ? f.fetched_at : m), "");
+  // has to reload. "Arrived" = the full count (not the quick department totals) saved at or after this lookup.
+  const staffStamp = fullCountStamp(data.facts);
+  const staffWait = staffWaitMs(inputs.total_employees, !!staffStamp);
   const staffArrived = !!staffStamp && new Date(staffStamp).getTime() >= lookupAt - 1000;
   const [staffTimedOut, setStaffTimedOut] = useState(false);
-  const staffPending =
-    !offline && lookupAt > 0 && Date.now() - lookupAt < STAFF_WAIT_MS && !staffArrived && !staffTimedOut;
+  const staffPending = !offline && lookupAt > 0 && Date.now() - lookupAt < staffWait && !staffArrived && !staffTimedOut;
 
-  usePoll(staffPending, STAFF_POLL_MS, openedAt + STAFF_WAIT_MS, reload, () => setStaffTimedOut(true));
+  usePoll(staffPending, STAFF_POLL_MS, openedAt + staffWait, reload, () => setStaffTimedOut(true));
 
   // People by country, read again when a new staff count lands. MoltSets' country totals land a minute or two
   // after a fresh lookup, so while they are missing it is asked again a few times.
@@ -162,7 +160,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
         .then((p) => {
           if (!live) return;
           if (p) setMix({ countries: p.countries ?? {}, companyCountries: p.companyCountries ?? {} });
-          const fresh = lookupAt > 0 && Date.now() - lookupAt < STAFF_WAIT_MS;
+          const fresh = lookupAt > 0 && Date.now() - lookupAt < staffWait;
           if (fresh && !Object.keys(p?.companyCountries ?? {}).length && ++tries < 6) t = setTimeout(load, 45_000);
         })
         .catch(() => {});
@@ -171,7 +169,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
       live = false;
       clearTimeout(t);
     };
-  }, [sessionId, offline, staffStamp, lookupAt]);
+  }, [sessionId, offline, staffStamp, staffWait, lookupAt]);
 
   const saveResult = async (action: "save" | "share") => {
     if (offline) {
