@@ -29,11 +29,11 @@ function Limited() {
   return <sup className="absolute -right-2 top-0.5 text-[10px] font-semibold">†</sup>;
 }
 
-const TH = "whitespace-nowrap px-3 pb-3 pt-1 text-right text-xs font-medium text-deck-ink/60";
+const TH = "text-balance px-3 align-bottom leading-4 pb-3 pt-1 text-right text-xs font-medium text-deck-ink/60";
 const TD = "px-3 py-3 text-right text-sm text-deck-ink/80";
 /** Coloured tiles are one size and centred under their heading. */
 const TILE = "px-1.5 py-2 text-center";
-const CHIP = "w-[72px] whitespace-nowrap";
+const CHIP = "w-[72px] shrink-0 whitespace-nowrap";
 
 /** The heading of a column of tiles; a pencil when its numbers can be changed. */
 function TileHead({ edit, children }: { edit?: boolean; children: ReactNode }) {
@@ -172,7 +172,7 @@ export function CalculationTable({
     />
   );
   // Room for the pencils.
-  const tileCol = editable ? "w-[98px]" : "w-[84px]";
+  const tileCol = editable ? "w-[108px]" : "w-[90px]";
   const key = (
     <p
       data-tour={editable ? "colours" : undefined}
@@ -201,10 +201,16 @@ export function CalculationTable({
                 <div className="min-w-0">
                   <p className="text-sm font-semibold leading-snug text-deck-ink">{x.row.name}</p>
                   <p className="mt-1 text-xs text-deck-ink/60 tnum">
-                    <span className="block sm:inline">
-                      {fmt.int(x.now)} hours today<span className="hidden sm:inline">, </span>
-                    </span>
-                    <span className="block sm:inline">{fmt.int(x.saved)} saved</span>
+                    {editable ? (
+                      <>{fmt.int(x.saved)} hours saved a year</>
+                    ) : (
+                      <>
+                        <span className="block sm:inline">
+                          {fmt.int(x.now)} hours today<span className="hidden sm:inline">, </span>
+                        </span>
+                        <span className="block sm:inline">{fmt.int(x.saved)} saved</span>
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className={cn("min-w-[84px] shrink-0 rounded-xl px-3 py-1.5 text-right tnum", GLOW)}>
@@ -222,9 +228,18 @@ export function CalculationTable({
                 >
                   {(
                     [
-                      ["Staff", staffTile(x)],
+                      ["Staff in team", staffTile(x)],
                       ["Time on task", timeTile(x)],
-                      ["Cost / hour", rateTile(x)],
+                      [
+                        "Hours a year",
+                        <span
+                          key="hours"
+                          className="flex h-8 items-center justify-center text-sm text-deck-ink/80 tnum"
+                        >
+                          <Live>{fmt.int(x.now)}</Live>
+                        </span>,
+                      ],
+                      ["Cost per hour", rateTile(x)],
                     ] as const
                   ).map(([label, tile]) => (
                     <div key={label}>
@@ -274,9 +289,9 @@ export function CalculationTable({
               <col />
               <col className={tileCol} />
               <col className={tileCol} />
-              <col className={tileCol} />
               <col className="w-[98px]" />
-              <col className="w-[88px]" />
+              <col className={tileCol} />
+              <col className="w-[100px]" />
               <col className="w-[84px]" />
               <col className="w-[94px]" />
               <col className="w-[138px]" />
@@ -295,14 +310,14 @@ export function CalculationTable({
                 <th scope="col" className={cn(TH, "pl-6 text-left")}>
                   Area of work
                 </th>
-                <TileHead edit={editable}>Staff</TileHead>
+                <TileHead edit={editable}>Staff in team</TileHead>
                 <TileHead edit={editable}>Time on task</TileHead>
-                <TileHead edit={editable}>Cost / hour</TileHead>
                 <th scope="col" className={TH}>
                   Hours a year
                 </th>
+                <TileHead edit={editable}>Cost per hour</TileHead>
                 <th scope="col" className={TH}>
-                  Cost a year
+                  Cost this represents
                 </th>
                 <TileHead>Time cut</TileHead>
                 <th scope="col" className={TH}>
@@ -329,10 +344,10 @@ export function CalculationTable({
                       {staffTile(x)}
                     </td>
                     <td className={TILE}>{timeTile(x)}</td>
-                    <td className={TILE}>{rateTile(x)}</td>
                     <td className={TD}>
                       <Live>{fmt.int(x.now)}</Live>
                     </td>
+                    <td className={TILE}>{rateTile(x)}</td>
                     <td className={cn(TD, "font-semibold text-deck-ink")}>
                       <Live>{money(x.cost)}</Live>
                     </td>
@@ -380,10 +395,11 @@ export function CalculationTable({
                   );
                 })}
               <tr data-tour="total" className="avoid-break border-t-2 border-deck-ink/80 bg-deck-sky/50 text-deck-ink">
-                <th scope="row" colSpan={4} className="py-4 pl-6 pr-3 text-left text-sm font-semibold">
+                <th scope="row" colSpan={3} className="py-4 pl-6 pr-3 text-left text-sm font-semibold">
                   Total a year
                 </th>
                 <td className="px-3 py-4 text-right text-sm font-semibold">{fmt.int(now)}</td>
+                <td />
                 <td className="px-3 py-4 text-right text-sm font-semibold">{cost}</td>
                 <td className="px-1.5 py-4 text-center text-sm font-semibold">{share}</td>
                 <td className="px-3 py-4 text-right text-sm font-semibold">{fmt.int(saved)}</td>
@@ -400,8 +416,8 @@ export function CalculationTable({
         {!editable && key}
         <p>
           Hours a year = staff × {fmt.int(r.hoursYear)} work hours × time on task. Hours saved = hours a year × time cut
-          {r.safety < 1 && ` × ${percent(r.safety)}, kept low as a safety margin`}. Cost and savings = hours × cost per
-          hour.
+          {r.safety < 1 && ` × ${percent(r.safety)}, kept low as a safety margin`}. Cost this represents = hours a year
+          × cost per hour.
         </p>
         <p>
           {rows.some((x) => x.capped) && "† Limited: "}No team is counted as freeing more than {percent(capShare)} of

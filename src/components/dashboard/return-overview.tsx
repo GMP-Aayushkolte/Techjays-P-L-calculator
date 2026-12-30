@@ -32,7 +32,7 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
   const max = Math.max(1, ...rows.map(costOf));
   const counted = rows.filter((x) => x.basis !== "missing").length;
   const grid =
-    "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_104px_minmax(120px,168px)] sm:gap-x-4 lg:grid-cols-[minmax(0,1fr)_104px_104px_104px_96px_minmax(120px,168px)]";
+    "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_104px_104px_104px_minmax(120px,168px)] sm:gap-x-4 lg:grid-cols-[minmax(0,1fr)_104px_104px_96px_104px_minmax(120px,168px)]";
   return (
     <section data-tour="spend" className="overflow-hidden rounded-card border border-line bg-card">
       <div
@@ -43,9 +43,9 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
       >
         <span>Project</span>
         <span className="text-center">Staff in team</span>
-        <span className="text-right">Cost per hour</span>
         <span className="text-center">Time on task</span>
         <span className="hidden text-right lg:block">Hours a year</span>
+        <span className="text-right">Cost per hour</span>
         <span className="text-right">Cost this represents</span>
       </div>
       <ul className="divide-y divide-line">
@@ -75,16 +75,16 @@ export function ReturnOverview({ r, staffTone, onOpen }: { r: CalcResult; staffT
               <div className="flex justify-start sm:justify-center">
                 <StaffChip row={row} tone={staffTone[row.dept]} className="w-[88px]" />
               </div>
-              {/* The cost per hour this area's cost uses, and where it comes from. */}
-              <div className="hidden text-right tnum sm:block">
-                {missing ? <span className="text-ink-muted">–</span> : <RateChip row={row} className="w-[88px]" />}
-              </div>
               <div className="flex justify-start sm:justify-center">
                 {missing ? <span className="text-ink-muted">–</span> : <TimeChip row={row} className="w-[88px]" />}
               </div>
               {/* Staff × time on the task × work hours a year. */}
               <div className="hidden text-right font-semibold text-ink tnum lg:block">
                 {missing ? <span className="font-normal text-ink-muted">–</span> : <Flash value={hours}>{hours}</Flash>}
+              </div>
+              {/* The cost per hour this area's cost uses, and where it comes from. */}
+              <div className="hidden text-right tnum sm:block">
+                {missing ? <span className="text-ink-muted">–</span> : <RateChip row={row} className="w-[88px]" />}
               </div>
               <div className="text-right">
                 {missing ? (

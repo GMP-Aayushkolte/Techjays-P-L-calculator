@@ -4,7 +4,7 @@ import { Bar } from "@/components/motion/reveal";
 import { costToday, hoursToday, type CalcResult } from "@/lib/calculator";
 import type { StaffTone } from "@/lib/tones";
 import { fmt } from "@/lib/utils";
-import { RATE_FROM, StaffChip, TimeChip } from "./area-cells";
+import { RateChip, StaffChip, TimeChip } from "./area-cells";
 import { DEPT_NOUN, PROOF, areaDetail, money, percent } from "./area-text";
 import { Chip, useEdits } from "./chip";
 import { StepCard } from "./step-card";
@@ -28,7 +28,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
   return (
     <StepCard
       title="Hours saved by AI, area by area"
-      sub={`Hours saved = hours today × AI time cut${r.safety < 1 ? " × safety cut" : ""}. Click any coloured number to change it.`}
+      sub={`Hours saved = hours a year × AI time cut${r.safety < 1 ? " × safety cut" : ""}. Click any coloured number to change it.`}
     >
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-xs text-ink-muted">
         <span className="mr-1 font-semibold text-ink">Same for every row</span>
@@ -41,20 +41,21 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
         {/* Only on links shared before the safety cut was retired. */}
         {r.safety < 1 && <Chip v={r.safety} label="safety cut" tone={e.tone("safety_cut")} />}
         <span className="ml-1">
-          Hours today = staff × {fmt.int(r.hoursYear)} h × time on task · Current spend = hours today × cost per hour ·
-          Saved a year = hours saved × cost per hour
+          Hours a year = staff × {fmt.int(r.hoursYear)} h × time on task · Cost this represents = hours a year × cost
+          per hour · Saved a year = hours saved × cost per hour
           {r.mixedRates ? " (each team's own rate)" : ` ($${r.costPerHour.toFixed(2)})`}
         </span>
       </div>
       <div className="-mx-5 overflow-x-auto">
-        <table className="calc-table w-full min-w-[980px] text-sm print:min-w-0">
+        <table className="calc-table w-full min-w-[1060px] text-sm print:min-w-0">
           <thead>
             <tr className="border-b border-line text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-muted">
               <th className="py-2 pl-5 pr-3">Area</th>
               <th className="px-2 py-2 text-center">Staff in team</th>
               <th className="px-2 py-2 text-center">Time on task</th>
-              <th className="px-3 py-2 text-right">Hours today</th>
-              <th className="px-3 py-2 text-right">Current spend</th>
+              <th className="px-3 py-2 text-right">Hours a year</th>
+              <th className="px-3 py-2 text-right">Cost per hour</th>
+              <th className="px-3 py-2 text-right">Cost this represents</th>
               <th className="px-2 py-2 text-center">AI time cut</th>
               <th className="px-3 py-2 text-right">Hours saved</th>
               <th className="py-2 pl-3 pr-5 text-right">Saved a year</th>
@@ -85,7 +86,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
                   {row.basis === "missing" ? (
                     <>
                       <td className="px-2 py-2.5 text-center">{staff}</td>
-                      <td colSpan={6} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
+                      <td colSpan={7} className="py-2.5 pl-2 pr-5 text-xs text-ink-muted">
                         {row.staffKnown
                           ? `No ${DEPT_NOUN[row.dept]} found in the company data (0): enter a number if they have some.`
                           : `No ${DEPT_NOUN[row.dept]} count yet: enter it to include this area.`}
@@ -103,14 +104,14 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
                           {hours(hoursToday(row, r))}
                         </Flash>
                       </td>
-                      {/* Current spend on this work, before AI: hours on the task × the team's cost per hour. */}
+                      <td className="px-3 py-2.5 text-right">
+                        <RateChip row={row} className={cell} />
+                      </td>
+                      {/* What this work costs today, before AI: hours on the task × the team's cost per hour. */}
                       <td className="px-3 py-2.5 text-right tnum text-ink">
                         <Flash value={money(costToday(row, r))} className="px-1 -mx-1">
                           <span className="font-semibold">{money(costToday(row, r))}</span>
                         </Flash>
-                        <p className="text-[10px] leading-tight text-ink-muted">
-                          at ${row.rate.toFixed(2)}/h · {RATE_FROM[row.rateFrom]}
-                        </p>
                       </td>
                       <td className="px-2 py-2.5 text-center">
                         <Chip
@@ -159,6 +160,7 @@ export function HoursTable({ r, staffTone }: { r: CalcResult; staffTone: StaffTo
                 Cost savings a year
               </td>
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalToday)}</td>
+              <td />
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{money(totalCost)}</td>
               <td />
               <td className="px-3 py-3 text-right font-semibold tnum text-ink">{hours(totalHours)}</td>
