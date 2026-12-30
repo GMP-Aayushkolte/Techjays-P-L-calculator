@@ -423,9 +423,7 @@ export function CalculationTable({
           {rows.some((x) => x.capped) && "† Limited: "}No team is counted as freeing more than {percent(capShare)} of
           its time.
         </p>
-        {proof.length > 0 && (
-          <p>Already delivered: {proof.map((x) => `${x.row.name} (${PROOF[x.row.id]})`).join("; ")}.</p>
-        )}
+        {proof.length > 0 && <p>Already delivered: {proof.map((x) => x.row.name).join(", ")}.</p>}
         {!editable && left.length > 0 && (
           <p>Not counted, no staff found: {left.map((x) => `${x.name} (${DEPT_NOUN[x.dept]})`).join(", ")}.</p>
         )}
