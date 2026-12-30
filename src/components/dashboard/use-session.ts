@@ -139,12 +139,24 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
   // The staff count and the people list land a few minutes after a lookup: poll until they do, so nobody
   // has to reload. "Arrived" = the full count (not the quick department totals) saved at or after this lookup.
   const staffStamp = fullCountStamp(data.facts);
+  // A count the AE started from the people list is waited for like a new lookup.
+  const [countAt, setCountAt] = useState(0);
+  const countFrom = Math.max(lookupAt, countAt);
+  const startCount = async () => {
+    setError(null);
+    const res = await fetch(`/api/sessions/${data.session.id}/count`, { method: "POST" }).catch(() => null);
+    if (res?.ok) {
+      setCountAt(Date.now());
+      setStaffTimedOut(false);
+    } else setError("The people count could not start. Try again in a minute.");
+  };
   const staffWait = staffWaitMs(inputs.total_employees, !!staffStamp);
-  const staffArrived = !!staffStamp && new Date(staffStamp).getTime() >= lookupAt - 1000;
+  const staffArrived = !!staffStamp && new Date(staffStamp).getTime() >= countFrom - 1000;
   const [staffTimedOut, setStaffTimedOut] = useState(false);
-  const staffPending = !offline && lookupAt > 0 && Date.now() - lookupAt < staffWait && !staffArrived && !staffTimedOut;
+  const staffPending =
+    !offline && countFrom > 0 && Date.now() - countFrom < staffWait && !staffArrived && !staffTimedOut;
 
-  usePoll(staffPending, STAFF_POLL_MS, openedAt + staffWait, reload, () => setStaffTimedOut(true));
+  usePoll(staffPending, STAFF_POLL_MS, Math.max(openedAt, countAt) + staffWait, reload, () => setStaffTimedOut(true));
 
   // People by country, read again when a new staff count lands. MoltSets' country totals land a minute or two
   // after a fresh lookup, so while they are missing it is asked again a few times.
@@ -212,6 +224,7 @@ export function useSession(initial: SessionData, pendingFromLookup: string[], of
     result,
     clayPending,
     staffPending,
+    startCount,
     staffStamp,
     error,
     saving,

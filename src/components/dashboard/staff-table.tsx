@@ -192,6 +192,7 @@ export function StaffTable({ api, preview }: { api: SessionApi; preview: boolean
                   refreshKey={api.staffStamp}
                   counting={api.staffPending}
                   quickOnly={quickOnly}
+                  onCount={api.startCount}
                   preview={preview}
                 />
               </div>

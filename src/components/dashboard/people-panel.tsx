@@ -59,6 +59,7 @@ export function PeoplePanel({
   refreshKey,
   counting,
   quickOnly,
+  onCount,
 }: {
   sessionId: string;
   company: string;
@@ -72,6 +73,8 @@ export function PeoplePanel({
   counting?: boolean;
   /** Only the quick department totals came in, not the full count that carries the names. */
   quickOnly?: boolean;
+  /** Starts the full count. */
+  onCount?: () => Promise<void>;
 }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -79,6 +82,7 @@ export function PeoplePanel({
   const [items, setItems] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [starting, setStarting] = useState(false);
   const req = useRef(0);
 
   // Wait for a pause in typing before searching.
@@ -191,9 +195,23 @@ export function PeoplePanel({
                 <p className="font-semibold text-ink">No names yet for {company}</p>
                 <p className="mt-1">
                   {quickOnly
-                    ? "The full count, which brings the names, has not come in. The staff numbers here are from a quick first count that covers only some departments. Click Refresh at the top to try again."
+                    ? "The full count, which brings the names, has not come in. The staff numbers here are from a quick first count that covers only some departments. Counting the people is free and takes a few minutes."
                     : "No people were found, or the last count is older than the people list. Click Refresh at the top to count again."}
                 </p>
+                {quickOnly && onCount && (
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={async () => {
+                      setStarting(true);
+                      await onCount();
+                      setStarting(false);
+                    }}
+                    className="mt-3 rounded-btn border border-line bg-card px-3.5 py-2 text-xs font-semibold text-ink transition hover:border-accent/50 hover:text-accent-ink disabled:opacity-60"
+                  >
+                    {starting ? "Starting…" : "Count the people"}
+                  </button>
+                )}
               </>
             )}
           </div>

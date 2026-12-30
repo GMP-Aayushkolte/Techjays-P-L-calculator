@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { json, readBody, openServer } from "@/lib/http";
 import { detectInput, unqualifiedReason } from "@/lib/input-kind";
 import { overHourlyLimit, refreshAllowed } from "@/lib/lookup-guard";
+import { startCount } from "@/lib/services/people-count";
 import { latestSessionId } from "@/lib/session-data";
 
 // Forwards a prospect lookup to the n8n workflow and passes back its JSON.
@@ -68,6 +69,8 @@ export async function POST(req: Request) {
 
   // n8n answers 200 (done / needs_choice), 404 (not_found) or 400 (error) with a JSON body.
   const data = parseJson(text);
+  // A company without a full staff count gets one from our own workflow, whatever happens in the lookup's own count.
+  if (typeof data?.session_id === "string") await startCount(supabase, data.session_id).catch(() => null);
   if (typeof data?.status === "string") return json(data, res.ok || res.status === 404 ? 200 : res.status);
 
   // Anything else is a workflow failure.

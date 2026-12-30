@@ -18,7 +18,14 @@ AE ──► /sessions/[id] ──► Supabase (server-side, secret key)
          save   → calculator_results
 Clay ──► n8n /webhook/techjays-clay-callback ──► ingest_facts_by_domain() → refresh_open_sessions()
          (the dashboard polls every 5 s until Clay's values land)
+/api/lookup or "Count the people" ──► Techjays n8n /webhook/techjays-staff-count  { pass }
+         GET  /api/staff-count?pass=  → the domain to count (only for a pass this app signed, valid 45 min)
+         POST /api/staff-count        → ingest_facts() → refresh_open_sessions()
 ```
+
+The people count ("TJ Workflow 40 - Calculator People Count") uses Apollo's free people search. It starts only for a
+company without a full staff count, and a count saved by the lookup workflow in the meantime wins. Its address is in
+`src/lib/services/people-count.ts`; `STAFF_COUNT_URL` overrides it. The workflow calls the staging site back.
 
 The app never calls Apollo, Clay or MoltSets directly. The n8n URL and webhook secret stay on the server.
 
